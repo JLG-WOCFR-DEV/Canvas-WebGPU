@@ -140,6 +140,11 @@ details.sec[open]>summary::after{content:"−"}
 .aglist .w{font-size:15px;line-height:1.25;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aglist .w small{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .aglist .empty{padding:14px 8px;font-size:14px}
+.bplist li{display:grid;grid-template-columns:4px minmax(0,1fr);gap:10px;align-items:center;min-height:30px;padding:3px 8px;font-size:14px}
+.bplist li i{align-self:stretch;border-radius:2px;background:var(--sw)}
+.bplist li small{color:var(--muted);font-size:12px;margin-left:4px}
+.bplist:focus{outline:none}
+#bandPop{width:312px}
 .stackpop{width:268px;max-width:calc(100vw - 16px);box-sizing:border-box;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;margin:0;
   box-shadow:0 12px 30px rgba(0,0,0,.16);padding:10px 4px 6px;display:flex;flex-direction:column;gap:4px;outline:none}
 .stackpop[hidden]{display:none}
@@ -208,11 +213,12 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
 .asst-p small{color:var(--muted);font-size:11px;font-family:var(--font-data)}
 .asst-d{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
 .asst-d .tw-v{min-width:4.2em}
-.asst-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:11.5px}
-.asst-leg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.asst-leg small{flex:1 0 100%;font-size:11.5px}
-.asst-leg i{display:inline-block;width:14px;height:10px;border-radius:2px;background:var(--accent)}
-.asst-leg .lg0{opacity:.08}.asst-leg .lg1{opacity:.18}.asst-leg .lg2{opacity:.3;box-shadow:inset 3px 0 0 var(--accent)}
+.asst-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--fg);margin:0}
+.asst-leg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.asst-leg small{flex:1 0 100%;font-size:11.5px;color:var(--muted)}
+.asst-leg i{display:inline-flex;align-items:flex-start;width:30px;height:18px;box-sizing:border-box;background:var(--heat1)}
+.asst-leg .lg2{background:var(--heat2)}.band-leg i{width:8px;height:18px;background:var(--band1)}.band-leg .bl2{background:var(--band2)}.band-leg .bl3{background:var(--band3)}.band-leg{margin:-2px 0 6px}.asst-leg .lg3{background:var(--heat3);border:2px solid var(--accent);padding:2px}
+.asst-leg .lg3 b{font:600 8.5px/1 var(--font-ui);background:var(--accent);color:var(--accent-ink);border-radius:2px;padding:1px 2px;letter-spacing:.01em}
 .res button[aria-current="true"]{background:var(--panel-2);box-shadow:inset 2px 0 0 var(--accent)}
 #btnShare[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .share-t{margin:0;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
@@ -331,6 +337,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         </ui-command>
       </ui-dialog-content></ui-dialog>
       <ui-popover id="stackRoot"><ui-popover-content class="stackpop" id="stackPop" hidden side="bottom" align="end" side-offset="6" collision-padding="8"><ui-popover-title class="sp-t" id="spTitle">—</ui-popover-title><ul class="aglist" id="spList"></ul></ui-popover-content></ui-popover>
+      <ui-popover id="bandRoot"><ui-popover-content class="stackpop" id="bandPop" hidden side="left" align="start" side-offset="8" collision-padding="8"><ui-popover-title class="sp-t" id="bpTitle">—</ui-popover-title><ul class="aglist bplist" id="bpList" tabindex="-1"></ul></ui-popover-content></ui-popover>
       <ui-tooltip id="barTipRoot"><ui-tooltip-content class="bar-tip" id="barTipDom" side="right" align="center" side-offset="6" collision-padding="8" hidden></ui-tooltip-content></ui-tooltip>
       <ui-toast-region id="toasts" side="bottom" align="center" aria-label="Notifications"><template><ui-toast class="toast"><ui-toast-title></ui-toast-title><ui-toast-action><button type="button" class="btn primary"></button></ui-toast-action><ui-toast-close><button type="button" class="btn icon" aria-label="Fermer la notification">×</button></ui-toast-close></ui-toast></template></ui-toast-region>
       <section class="agenda" id="agenda" aria-label="Agenda du jour">
@@ -371,14 +378,15 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
       <h2>Rencontrer… <span id="meetInfo"></span></h2>
       <ul class="cals" id="people"></ul>
       <div class="row meet-opts"><label>Heures ouvrées <input type="time" id="meetH0" value="09:00" step="900"> – <input type="time" id="meetH1" value="18:00" step="900"></label><label>Durée min. <select id="meetDur"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 h</option></select></label></div>
-      <p class="note">Plages occupées : une fine bande hachurée par personne, à sa couleur, au bord droit de chaque jour, interrompue par vos événements ; les trois plus longs créneaux libres communs du jour en pointillés (les autres au survol et dans la version accessible), vue Semaine et Jour.</p>
+      <p class="note">Plages occupées : jusqu'à 4 personnes, une fine bande hachurée par personne, à sa couleur, au bord droit de chaque jour ; au-delà, une seule bande grise dont l'intensité dit combien sont occupés (clic : qui). Bandes interrompues par vos événements ; les trois plus longs créneaux libres communs du jour en pointillés (les autres au survol et dans la version accessible), vue Semaine et Jour.</p>
+      <div class="asst-leg band-leg" id="bandLeg" hidden role="group" aria-label="Légende de la bande agrégée"><span><i class="bl1" aria-hidden="true"></i>1 ou plus</span><span><i class="bl2" aria-hidden="true"></i>un quart</span><span><i class="bl3" aria-hidden="true"></i>la moitié ou plus occupés</span></div>
       <div class="row"><button type="button" class="btn" id="btnAsst" aria-expanded="false" aria-controls="asst">Trouver un créneau</button></div>
       <div class="asst" id="asst" hidden role="region" aria-labelledby="asstTitle">
         <div class="asst-h"><b id="asstTitle">Trouver un créneau</b><span id="asstInfo"></span><button type="button" class="btn icon" id="btnAsstClose" aria-label="Fermer l'assistant">×</button></div>
         <div class="asst-d"><span id="durLbl">Durée</span>
           <div class="tw" id="twDur" role="group" aria-labelledby="durLbl" title="Durée (flèches, Page, Début, Fin)"><button type="button" class="tw-b" data-step="-1" tabindex="-1" aria-label="15 minutes de moins">−</button><span class="tw-track" role="slider" tabindex="0" aria-label="Durée de la réunion" aria-valuemin="15" aria-valuemax="180" aria-valuenow="60" aria-valuetext="1 h"><canvas class="tw-cv"></canvas></span><output class="tw-v">1 h</output><button type="button" class="tw-b" data-step="1" tabindex="-1" aria-label="15 minutes de plus">+</button></div>
         </div>
-        <p class="note asst-leg"><span><i class="lg0"></i> moins d'un quart libres</span><span><i class="lg1"></i> la plupart</span><span><i class="lg2"></i> tous libres</span><small>Teinte = part des participants libres pour une réunion qui commence là.</small></p>
+        <div class="asst-leg" id="asstLeg" role="group" aria-label="Légende de la carte de chaleur"><span data-lv="1"><i class="lg1" aria-hidden="true"></i>la moitié au moins</span><span data-lv="2"><i class="lg2" aria-hidden="true"></i>trois quarts au moins</span><span data-lv="3"><i class="lg3" aria-hidden="true"><b>tous</b></i>tous libres</span><small>Part des participants libres pour une réunion qui commence là.</small></div>
         <ul class="res" id="asstSugg" aria-label="Meilleurs créneaux"></ul>
         <div class="row" id="asstAct" hidden><button type="button" class="btn primary" id="asstCreate">Créer la réunion</button><button type="button" class="btn" id="asstCancel">Annuler</button></div>
         <details class="asst-pd" id="asstPd" open><summary>Participants <span id="asstPn"></span></summary><ul class="asst-p" id="asstPeople" aria-label="Participants"></ul></details>
@@ -444,7 +452,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         <div class="verdict" id="vC7">(a) plages occupées et créneaux communs = oracle (Intl, fusion d'intervalles) sur 5 journées dont l'écart de 5 h ; (b) activer une personne ne rastérise que ses tuiles, image = référence ; (c) pan avec couches.</div>
       </div>
       <div class="utest">
-        <div class="row"><button type="button" class="btn primary" id="btnC8">UC-C8 Fuseaux et ICS</button><label class="chk"><input type="checkbox" id="bugfixedOffset"> Défaut : écart Paris–New York fixe</label><label class="chk"><input type="checkbox" id="bugdropRecurrenceId"> Défaut : RECURRENCE-ID ignoré</label></div>
+        <div class="row"><button type="button" class="btn primary" id="btnC8">UC-C8 Fuseaux et ICS</button><label class="chk"><input type="checkbox" id="bugfixedOffset"> Défaut : écart Paris–New York fixe</label><label class="chk"><input type="checkbox" id="bugdropRecurrenceId"> Défaut : RECURRENCE-ID ignoré</label><label class="chk"><input type="checkbox" id="bugicsDropsOverride"> Défaut : occurrence modifiée perdue à l'export</label></div>
         <div class="row"><button type="button" class="btn primary" id="btnC9">UC-C9 Molettes jours et heures</button><label class="chk"><input type="checkbox" id="buganchorDrift"> Défaut : le jour d'ancrage dérive</label><label class="chk"><input type="checkbox" id="bugstripReflow"> Défaut : tous les jours re-mis en page à chaque frame</label><label class="chk"><input type="checkbox" id="bughourAnchorDrift"> Défaut : l'heure d'ancrage dérive</label><label class="chk"><input type="checkbox" id="bugdstBandShift"> Défaut : ancien modèle à 25 créneaux (« bis »), bande décalée d'un créneau</label><label class="chk"><input type="checkbox" id="bugslotNotWall"> Défaut : jour de 25 h placé en heures écoulées (pas murales)</label></div>
         <div class="verdict" id="vC9">Molettes des jours et des heures : ancrage du jour et de l'heure, accroche, bande de jours, journées de 25 h, téléphone.</div>
         <div class="verdict" id="vC8">(a) double gouttière New York = oracle Intl, saisie dans l'autre fuseau ; (b) export → import identique, fichier ICS de référence = oracle ; (c) partage de disponibilités : texte = oracle.</div>
@@ -470,8 +478,12 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         <div class="verdict" id="vC14">(a) correspondances à chaque frappe = force brute (normalisation à part) ; (b) vue Année : cellules allumées = oracle ; (c) coût par frappe : 0 tuile, JS mesuré ; (d) Entrée : vol continu, sélection, focus dans l'arbre, annonce ; (e) Échap : image au bit près.</div>
       </div>
       <div class="utest">
-        <div class="row"><button type="button" class="btn primary" id="btnC15">UC-C15 Trouver un créneau</button><label class="chk"><input type="checkbox" id="bugslotTzIgnored"> Défaut : New York à l'heure de Paris</label><label class="chk"><input type="checkbox" id="bugslotHeatStale"> Défaut : chaleur non recalculée</label><label class="chk"><input type="checkbox" id="bugslotOffByOne"> Défaut : fenêtre d'un quart d'heure trop courte</label></div>
+        <div class="row"><button type="button" class="btn primary" id="btnC15">UC-C15 Trouver un créneau</button><label class="chk"><input type="checkbox" id="bugslotTzIgnored"> Défaut : New York à l'heure de Paris</label><label class="chk"><input type="checkbox" id="bugslotHeatStale"> Défaut : chaleur non recalculée</label><label class="chk"><input type="checkbox" id="bugslotOffByOne"> Défaut : fenêtre d'un quart d'heure trop courte</label><label class="chk"><input type="checkbox" id="bugheatFlat"> Défaut : niveaux trop proches</label><label class="chk"><input type="checkbox" id="bugheatAllMissing"> Défaut : contour « tous » absent</label><label class="chk"><input type="checkbox" id="bugheatLegendMismatch"> Défaut : légende ≠ rendu</label></div>
         <div class="verdict" id="vC15">12 participants (Paris, New York, heures ouvrées propres, « libre / occupé ») : (a) carte de chaleur = force brute à la minute (Intl) ; (b) recalculée en direct à chaque cran de durée ; (c) 3 suggestions = oracle ; (d) coût par changement de durée ; (e) fantôme avec invités, Entrée crée, Échap au bit près.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC16">UC-C16 Bande agrégée des agendas</button><label class="chk"><input type="checkbox" id="bugbandsUnmerged"> Défaut : bandes individuelles au-delà de 4</label><label class="chk"><input type="checkbox" id="bugbandCountWrong"> Défaut : une personne non comptée</label></div>
+        <div class="verdict" id="vC16">11 personnes : (a) largeur des bandes mesurée à l'image ≤ 10 px ; (b) intensité de la bande agrégée lue dans les pixels = niveau de l'oracle ; (c) popover au clic et info-bulle au survol = personnes occupées (oracle) ; (d) arbre accessible ; (e) 3 personnes : bandes individuelles compactes.</div>
       </div>
       <div class="row"><button type="button" class="btn" id="btnAll">Lancer tous les tests</button></div>
       <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Verdict</th><th>Checks</th><th>Tuiles</th><th>Oracle px</th></tr></thead><tbody></tbody></table></div>
@@ -717,7 +729,9 @@ function indexSingle(s, on) {
 // occurrences est dérivée de l'instant UTC de DTSTART + n × 24 h (au lieu de l'heure locale), d'où 1 h de décalage après un changement d'heure.
 const bugs = { plusPrev: false, srcPack: false, utc: false, isoPinch: false, yearJump: false, overlapFade: false, lateHost: false, noLayoutCache: false, noEvict: false, noScissor: false, staticChrome: false, jeudiPasse: false, fixedOffset: false, groupPartialUndo: false, freeOffByDst: false, dropRecurrenceId: false, ghostLabels: false, blurText: false, anchorDrift: false, stripReflow: false, hourAnchorDrift: false, dstBandShift: false, slotNotWall: false, meetOverlay: false, ghostUnpacked: false, groupPanelStale: false, mirrorStale: false, focusLost: false, ringDesync: false,
   // passe 12
-  ghostInPlusN: false, cascadeBleed: false, bandWeekJump: false, recurScopeAll: false, slotNoise: false, bandOverlap: false, searchStaleMask: false, searchAccent: false, searchRetile: false, slotTzIgnored: false, slotHeatStale: false, slotOffByOne: false };
+  ghostInPlusN: false, cascadeBleed: false, bandWeekJump: false, recurScopeAll: false, slotNoise: false, bandOverlap: false, searchStaleMask: false, searchAccent: false, searchRetile: false, slotTzIgnored: false, slotHeatStale: false, slotOffByOne: false,
+  // passe 13
+  heatFlat: false, heatAllMissing: false, heatLegendMismatch: false, bandsUnmerged: false, bandCountWrong: false, icsDropsOverride: false };
 const work = { expand_weeks: 0, candidates: 0, days_packed: 0, rows_laned: 0, glyphs_emitted: 0, nodes_generated: 0 };
 const packedLog = { on: false, days: new Set() };
 function* candidates(s) {
@@ -825,8 +839,22 @@ function makePal(dark) {
   // texte secondaire des blocs (horaires, lieux, détails) : encre opaque (token), pas un alpha — le masque de glyphe reste celui d'un texte
   // opaque ; 0,88 vers l'encre : contraste ≥ 4,5:1 (AA) sur le fond et le fond surligné des 4 calendriers, en clair et en sombre (min 4,64)
   P.calInk2 = cal.map((c, i) => mixc(P.fill[i], P.calInk[i], 0.88));
+  // passe 13 : 3 niveaux (carte de chaleur de l'assistant : outremer dilué ; bande agrégée des agendas : encre diluée) à luminance cible
+  // (L* CIE) écartée de 9 à 9,5 entre niveaux voisins ; posés en alpha sur le fond (filets d'heure visibles dessous) : f = alpha qui donne la cible
+  const T = heatTargets(dark);
+  P.heatF = T.map((L) => alphaForL(bg, acc, L)); P.heatC = P.heatF.map((f) => mixc(bg, acc, f));
+  P.bandF = LV_L[dark ? 1 : 0].map((L) => alphaForL(bg, ink, L)); P.bandC = P.bandF.map((f) => mixc(bg, ink, f));
   return P;
 }
+// luminance CIE L* d'une couleur sRGB (moteur) et alpha de c sur bg qui atteint une luminance cible (dichotomie)
+const LV_L = [[89, 80, 71], [20, 31, 42]];   // clair, sombre : niveaux 1, 2, 3
+const heatTargets = (dark) => (typeof bugs !== "undefined" && bugs.heatFlat ? (dark ? [16, 18, 20] : [92, 90, 88]) : LV_L[dark ? 1 : 0]);   // défaut heatFlat : niveaux trop proches
+function lstarOf(c) { const li = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), Y = 0.2126 * li(c[0]) + 0.7152 * li(c[1]) + 0.0722 * li(c[2]); return Y > 216 / 24389 ? 116 * Math.cbrt(Y) - 16 : Y * 24389 / 27; }
+function alphaForL(bg, c, L) { const s = Math.sign(lstarOf(c) - lstarOf(bg)); let lo = 0, hi = 1; for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2; if ((lstarOf(mixc(bg, c, m)) - L) * s < 0) lo = m; else hi = m; } return (lo + hi) / 2; }
+// niveau 0..3 d'une part x sur T — chaleur (libres) : 1 = la moitié au moins, 2 = trois quarts au moins, 3 = tous ;
+// bande agrégée (occupés, mêmes bornes au quart et à la moitié) : 1 = au moins un, 2 = un quart au moins, 3 = la moitié au moins
+const heatLevel = (n, N) => (n >= N && N > 0 ? 3 : 4 * n >= 3 * N ? 2 : 2 * n >= N ? 1 : 0);
+const busyLevel = (m, P) => (m <= 0 ? 0 : 2 * m >= P ? 3 : 4 * m >= P ? 2 : 1);
 const PALS = { light: makePal(false), dark: makePal(true) };
 let theme = "light", PAL = PALS.light;
 
@@ -2042,6 +2070,9 @@ function labelsFor(M, v, I, skip, g = GEO) {
     const lx0 = r.x0 + 6 * dpr, ly0 = r.y0 + 3 * dpr, lx1 = lx0 + tw, ly1 = ly0 + lineOf("sm");   // passe 12 : pas de libellé sur un bloc (événement « libre » dans le créneau)
     if (I.items.some((it) => it.kind === "t" && it.a > 0.5 && it.x0 < lx1 && it.x1 > lx0 && it.y0 < ly1 && it.y1 > ly0)) continue;
     if (r.y1 - r.y0 >= lineOf("sm") + 6 * dpr && r.x1 - r.x0 >= tw + 12 * dpr) pushGlyphs(gl, M, "sm", s, r.x0 + 6 * dpr, r.y0 + 3 * dpr, P.acc, u * fade); } glKind = "ev"; }
+  // passe 13 : pastille « tous » des créneaux où tous les participants sont libres (assistant)
+  if (asst.open && !bugs.heatAllMissing && u * fade >= minA) { glKind = "tous"; const ink = [P.onAcc[0], P.onAcc[1], P.onAcc[2], 1];
+    for (const sg of heatSegs(v)) if (sg.pill) { glTag = sg.d; pushGlyphs(gl, M, "plus", "tous", sg.pill.x0 + pxi(5), sg.pill.y0 + pxi(1), ink, u * fade); } glKind = "ev"; }
   return gl;
 }
 function itemLabel(gl, M, v, it, a) {
@@ -2262,10 +2293,10 @@ function encodeTiled(enc, view, fmt, live, ex = {}) {
   if (live && L && !moving && meetVisible() && !bugs.noEvict) {
     meetTiled = true; const TE = INNER / L.S, TF = INNER / L.Sy, LY = L.id + EXY;
     const e0 = Math.floor((wx0 - L.ax) * L.S / INNER + 1e-6), e1 = Math.floor((wx1 - L.ax) * L.S / INNER - 1e-6), f0 = Math.floor((wy0 - L.ay) * L.Sy / INNER + 1e-6), f1 = Math.floor((wy1 - L.ay) * L.Sy / INNER - 1e-6);
-    for (const pp of [...meet.on].sort()) for (let ey = f0; ey <= f1; ey++) for (let exx = e0; exx <= e1; exx++) {
+    for (const { p: pp, key: lk } of meetLayers()) for (let ey = f0; ey <= f1; ey++) for (let exx = e0; exx <= e1; exx++) {
       const x0 = L.ax + exx * TE, y0 = L.ay + ey * TF, K = [Math.max(x0, wx0), Math.max(y0, wy0), Math.min(x0 + TE, wx1), Math.min(y0 + TF, wy1)];
       if (K[2] <= K[0] || K[3] <= K[1]) continue;
-      const k = `P${pp}:${L.id}:${exx}:${ey}`; let t = cache.get(k);
+      const k = `${lk}:${L.id}:${exx}:${ey}`; let t = cache.get(k);
       if (!t && pJobs.length < MAX_PJOBS) { const slot = allocSlot(); if (slot >= 0) { t = { ox: L.id, oy: LY, tx: exx, ty: ey, slot, rev: revision, lastUsed: frameNo, person: pp }; cache.set(k, t); pJobs.push({ key: k, p: pp, L, tx: exx, ty: ey, slot }); } }
       if (t) { pushInst(t, K[0], K[1], K[2], K[3], 4); displayed.add(k); } else meetMissing++;
     }
@@ -2353,6 +2384,7 @@ function readTokens() {
   const cs = getComputedStyle(document.documentElement), dark = PAL.dark, g = (v, d) => { const x = (cs.getPropertyValue(v) || "").trim(); return x || d; };
   tok = { bg: g("--bg", dark ? "#16181d" : "#f6f7f4"), panel: g("--panel", dark ? "#1b1e24" : "#eef0ec"), line: g("--line", dark ? "#2e323a" : "#d6dad3"), fg: g("--fg", dark ? "#e7e8ec" : "#1b1e25"),
     muted: g("--muted", dark ? "#9ba1ab" : "#626872"), accent: g("--accent", dark ? "#8a98ff" : "#2a43e0"), accentInk: g("--accent-ink", dark ? "#0c0f2e" : "#ffffff") };
+  heatVars();   // passe 13 : pastilles de légende = couleurs du rendu du thème courant
 }
 function rgba(hex, a) { if (!hex || hex[0] !== "#") return `rgba(0,0,0,${a})`; const c = hexc(hex); return `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`; }
 const mw = (t) => { const m = c2.measureText(t); return (m && m.width) || t.length * 6 * cam.dpr; };
@@ -2528,6 +2560,23 @@ function drawBarTip(I, v) {
   c2.strokeStyle = tok.line; c2.lineWidth = Math.max(1, Math.round(dpr)); if (c2.roundRect) { c2.beginPath(); c2.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 7 * dpr); c2.stroke(); }
   lines.forEach((t, i) => { c2.font = font(i === 0 ? 600 : 400, 12); c2.fillStyle = tok.fg; c2.fillText(t, x + pad, Math.round(y + pad - 2 * dpr + (i + 0.5) * lh)); });
   barTip = { id: it.o.id, lines, rect: { x0: x, y0: y, x1: x + w, y1: y + h }, bar: { x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1 } };
+}
+// passe 13 : info-bulle de la bande agrégée au survol (souris) : « N personnes occupées sur P, début – fin » puis les noms
+let bandTip = null;
+function drawBandTip(I, v) {
+  bandTip = null; if (barTip || !hover.on || (hover.type || "mouse") === "touch" || I.u < 0.5 || I.v > 0 || drag.active || creating || pal.open || !meetAgg()) return;
+  const r = aggBandAt(hover.x, hover.y, v); if (!r) return;
+  const dpr = cam.dpr, W = toolsCv.width, H = toolsCv.height, names = r.who.map((p) => AGENDAS[p].name), lines = [aggTitle(r), ...names], pad = 8 * dpr, lh = 17 * dpr;
+  c2.setTransform(1, 0, 0, 1, 0, 0); c2.textBaseline = "middle"; let tw = 0;
+  lines.forEach((t, i) => { c2.font = font(i === 0 ? 600 : 400, 12); tw = Math.max(tw, c2.measureText(t).width); });
+  const w = Math.ceil(Math.min(tw, 280 * dpr) + 2 * pad), h = Math.ceil(lines.length * lh + 2 * pad - 4 * dpr), sc = sceneRect(v.Sy);
+  let x = Math.round(r.x0 - 8 * dpr - w); if (x < sc[0] + 2 * dpr) x = Math.round(r.x1 + 8 * dpr); x = Math.min(x, W - w - 2 * dpr);
+  const y = Math.round(Math.min(H - h - 4 * dpr, Math.max(sc[1] + 4 * dpr, hover.y - 12 * dpr)));
+  c2.save(); c2.shadowColor = "rgba(0,0,0,.18)"; c2.shadowBlur = 12 * dpr; c2.shadowOffsetY = 3 * dpr; c2.fillStyle = tok.panel || tok.bg;
+  if (c2.roundRect) { c2.beginPath(); c2.roundRect(x, y, w, h, 7 * dpr); c2.fill(); } else c2.fillRect(x, y, w, h); c2.restore();
+  c2.strokeStyle = tok.line; c2.lineWidth = Math.max(1, Math.round(dpr)); if (c2.roundRect) { c2.beginPath(); c2.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 7 * dpr); c2.stroke(); }
+  lines.forEach((t, i) => { c2.font = font(i === 0 ? 600 : 400, 12); c2.fillStyle = i === 0 ? tok.fg : tok.fg; c2.fillText(t, x + pad, Math.round(y + pad - 2 * dpr + (i + 0.5) * lh)); });
+  bandTip = { lines, seg: r, rect: { x0: x, y0: y, x1: x + w, y1: y + h } };
 }
 function renderDetail() {
   if (msel.ids.size > 1) { const occs = groupOccs(), key = [...msel.ids].sort().join();
@@ -3067,8 +3116,8 @@ function revealFocus() {
 const AGENDAS = [
   { id: 0, name: "Camille Roux", tz: "paris", col: "#4f6f8f", wh: [540, 1080] }, { id: 1, name: "Hugo Martin", tz: "paris", col: "#7a6a4f", wh: [570, 1110] },
   { id: 2, name: "Nora Haddad", tz: "ny", col: "#6f5b86", city: "New York", wh: [540, 1020] }, { id: 3, name: "Inès Benali", tz: "paris", col: "#4f7a66", wh: [510, 1050] },
-  { id: 4, name: "Jeanne Petit", tz: "paris", col: "#8a5f5a", wh: [480, 990] }, { id: 5, name: "Malik Diallo", tz: "ny", col: "#5d6f7f", city: "New York", wh: [480, 960] },
-  { id: 6, name: "Lucas Moreau", tz: "paris", col: "#6a7550", wh: [600, 1140] }, { id: 7, name: "Sarah Klein", tz: "ny", col: "#7b5f7a", city: "New York", wh: [600, 1080] },
+  { id: 4, name: "Jeanne Petit", tz: "paris", col: "#8a5f5a", wh: [480, 1050] }, { id: 5, name: "Malik Diallo", tz: "ny", col: "#5d6f7f", city: "New York", wh: [480, 960] },
+  { id: 6, name: "Lucas Moreau", tz: "paris", col: "#6a7550", wh: [600, 1140] }, { id: 7, name: "Sarah Klein", tz: "ny", col: "#7b5f7a", city: "New York", wh: [540, 1080] },
   { id: 8, name: "Théo Laurent", tz: "paris", col: "#56707a", wh: [540, 1080] }, { id: 9, name: "Paul Girard", tz: "paris", col: "#7d6a55", wh: [540, 1020] },
   { id: 10, name: "Sofia Marquez", tz: "ny", col: "#665a80", city: "New York", wh: [510, 1050] },
 ];
@@ -3085,6 +3134,11 @@ function peopleLocalBusy0(p, dl) {   // [[m0, m1], …] minutes locales du jour 
   if (wd >= 5) { if (r() < 0.3) out.push([600 + 60 * Math.floor(r() * 6), 0]); for (const x of out) x[1] = x[0] + 120; return out; }
   if (p === 0) out.push([720, 780]); if (p === 3) out.push([540, 570]);
   const n = 1 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const s = 480 + 30 * Math.floor(r() * 18), d = [30, 60, 60, 90, 120][Math.floor(r() * 5)]; out.push([s, Math.min(1320, s + d)]); }
+  // passe 13 : plage d'équipe protégée le lundi et le vendredi, 15 h – 17 h à Paris (9 h – 12 h à New York : couvre aussi les semaines où l'écart
+  // vaut 5 h) — plages occupées rognées autour : l'assistant trouve des créneaux où les 12 participants sont libres (si mon agenda l'est aussi)
+  if (wd === 0 || wd === 4) { const [a, b] = AGENDAS[p].tz === "ny" ? [540, 720] : [900, 1020], cut = [];
+    for (const [x, y] of out) { if (y <= a || x >= b) { cut.push([x, y]); continue; } if (x < a) cut.push([x, a]); if (y > b) cut.push([b, y]); }
+    return cut; }
   return out;
 }
 function personToUtc(p, dl, m) {
@@ -3114,11 +3168,51 @@ function freeSlotsUtc(d, people = [...meet.on]) {
 // personne ne touche pas aux tuiles des autres ; créneaux communs = contour pointillé sans fond (retrait MEET_IN), libellé « libre · 1 h 30 »
 // dans la passe texte quand la place le permet. Défaut meetOverlay : l'ancien recouvrement de toute la colonne et le voile à barre d'accent.
 const MEET_BW = 5, MEET_GAP = 6, MEET_R0 = 2, MEET_IN = 2, MEET_DASH = 4;
-const meetReserve = () => (meet.on.size ? MEET_R0 + MEET_GAP * Math.max(...meet.on) + MEET_BW + 2 : 0);   // px CSS réservés à droite pour le texte des blocs
+// passe 13 : jusqu'à 4 personnes, bandes individuelles placées par rang (personnes affichées triées) et non plus par identifiant ; au-delà,
+// une seule bande agrégée de AGG_BW px dont l'intensité (3 niveaux, busyLevel, PAL.bandF) = nombre de personnes occupées. Défaut bandsUnmerged :
+// l'ancien placement (bande par personne à bord − MEET_R0 − MEET_GAP·id, jusqu'à 67 px avec 11 personnes).
+const AGG_MIN = 5, AGG_BW = 8;
+const meetAgg = () => meet.on.size >= AGG_MIN && !bugs.bandsUnmerged;
+const meetSorted = () => [...meet.on].sort((a, b) => a - b);
+const meetRank = (p) => (bugs.bandsUnmerged ? p : meetSorted().indexOf(p));
+function bandsWidthCss() { if (!meet.on.size) return 0; if (meetAgg()) return MEET_R0 + AGG_BW; const n = bugs.bandsUnmerged ? Math.max(...meet.on) + 1 : meet.on.size; return MEET_R0 + MEET_GAP * (n - 1) + MEET_BW; }
+const meetReserve = () => (meet.on.size ? bandsWidthCss() + 2 : 0);   // px CSS réservés à droite (carte de chaleur)
+// couches « personne » (tuiles) : une par personne affichée (clé = personne + rang), ou la bande agrégée (clé = ensemble des personnes)
+function meetLayers() { if (meetAgg()) return [{ p: "A", key: "PA" + meetSorted().join(".") + (bugs.bandCountWrong ? "w" : "") }]; return meetSorted().map((p) => ({ p, key: `P${p}r${meetRank(p)}` })); }
+// intervalles élémentaires (UTC) du jour d où l'ensemble des personnes occupées est constant et non vide : [[u0, u1, [personnes…]]]
+const aggCache = new Map(); let aggKey = "";
+function aggBusy(d) {
+  const ppl = meetSorted(), key = `${ppl.join(".")}|${bugs.bandCountWrong}|${bugs.freeOffByDst}`; if (key !== aggKey) { aggKey = key; aggCache.clear(); }
+  let r = aggCache.get(d); if (r) return r;
+  const iv = (bugs.bandCountWrong ? ppl.slice(0, -1) : ppl).map((p) => [p, busyUtc(p, d)]), ts = new Set();   // défaut bandCountWrong : la dernière personne n'est pas comptée
+  for (const [, L] of iv) for (const [a, b] of L) { ts.add(a); ts.add(b); }
+  const T = [...ts].sort((a, b) => a - b); r = [];
+  for (let i = 0; i + 1 < T.length; i++) { const a = T[i], b = T[i + 1], who = iv.filter(([, L]) => L.some(([x, y]) => x < b && y > a)).map(([p]) => p); if (!who.length) continue;
+    const last = r[r.length - 1]; if (last && last[1] === a && last[2].join() === who.join()) last[1] = b; else r.push([a, b, who]); }
+  aggCache.set(d, r); return r;
+}
+function aggNodes(d, out, g = GEO, alpha = 1, Wpx = cam.S) {
+  const w = weekOf(d), k = dow(d), N = meet.on.size, cuts = bandCuts("A", d, Wpx), top = g.rowTop(w) + A_BAND, off = pxi(MEET_R0), bw = pxi(AGG_BW);
+  for (const [u0, u1, who] of aggBusy(d)) { const L = busyLevel(who.length, N); if (!L) continue; const s0 = g.slotOfUtc(d, u0), s1 = g.slotOfUtc(d, u1); if (s1 <= s0) continue;
+    for (const [a, b] of cutIv(s0, s1, cuts)) if (b - a >= 1e-6) out.push(k + 1, top + a, k + 1, top + b, PAL.ink, K_HATCH, 1, off, bw, PAL.bandF[L - 1] * alpha); }
+}
+// segments visibles de la bande agrégée (px écran, après coupure sur les blocs) : survol, clic, banc
+function aggBandRects(v) {
+  const R = []; if (!meetAgg() || uOf(v.Sy) < 0.5 || vOf(v.Sy) > 0) return R; const N = meet.on.size;
+  forWeeks(v, (pv) => {
+    const x1v = pv.x0 + cam.W / pv.S, y1v = pv.y0 + cam.H / pv.Sy, wA = Math.max(model.w0, weekAtY(pv.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
+    for (let w = wA; w <= wB; w++) for (let k = Math.max(0, Math.floor(pv.x0)); k <= Math.min(6, Math.floor(x1v)); k++) { const d = 7 * w + k, cuts = bandCuts("A", d, pv.S), top = rowTop(w) + A_BAND, xr = Math.round(X(k + 1, pv)) - pxi(MEET_R0);
+      for (const [u0, u1, who] of aggBusy(d)) { const L = busyLevel(who.length, N); if (!L) continue; const s0 = slotOfUtc(d, u0), s1 = slotOfUtc(d, u1);
+        for (const [a, b] of cutIv(s0, s1, cuts)) if (b - a >= 1e-6) R.push({ d, u0, u1, who, N, L, x0: xr - pxi(AGG_BW), x1: xr, y0: Y(top + a, pv), y1: Y(top + b, pv) }); } }
+  });
+  return R;
+}
+const aggBandAt = (x, y, v = lastView) => (v ? aggBandRects(v).find((r) => x >= r.x0 - 2 * cam.dpr && x <= r.x1 + 2 * cam.dpr && y >= r.y0 && y <= r.y1) || null : null);
+const aggTitle = (r) => `${r.who.length} personne${r.who.length > 1 ? "s" : ""} occupée${r.who.length > 1 ? "s" : ""} sur ${r.N}, ${a11yHm(r.u0)} – ${a11yHm(r.u1)}`;
 // passe 12 : la bande d'une personne s'interrompt sur mes blocs qui atteignent sa position (marge droite des blocs respectée, aucune hachure
 // sur un bloc) ; défaut bandOverlap : bandes par-dessus les blocs (comportement d'avant)
 function bandCuts(p, d, Wpx) {
-  if (bugs.bandOverlap || bugs.meetOverlay) return null; const dpr = cam.dpr, bx0 = Wpx - pxi(MEET_R0 + MEET_GAP * p) - pxi(MEET_BW), cuts = [];
+  if (bugs.bandOverlap || bugs.meetOverlay) return null; const dpr = cam.dpr, bx0 = p === "A" ? Wpx - pxi(MEET_R0) - pxi(AGG_BW) : Wpx - pxi(MEET_R0 + MEET_GAP * meetRank(p)) - pxi(MEET_BW), cuts = [];
   for (const it of dayLayout(d).items) { if (it.host && blockX(it, Wpx)[2]) continue; const [, x1, cas] = blockX(it, Wpx); if (x1 * Wpx - 2 * dpr <= bx0) continue; cuts.push([it.y0, cas && it.hidden.length && it.y1d > it.y1 ? it.y1d : it.y1]); }
   return cuts;
 }
@@ -3131,7 +3225,7 @@ function busyNodes(p, d, list, out, g = GEO, alpha = 1, Wpx = cam.S) {
       out.push(k, y0, k + 1, y1, [c[0], c[1], c[2], 0.10], K_BOX, 0, 0, 0, alpha); out.push(k, y0, k + 1, y1, [c[0], c[1], c[2], 0.42], K_HATCH, step, 0, 0, alpha); }
     return;
   }
-  const off = pxi(MEET_R0 + MEET_GAP * p), bw = pxi(MEET_BW), st = Math.max(3, pxi(3)), cuts = bandCuts(p, d, Wpx), top = g.rowTop(w) + A_BAND;
+  const off = pxi(MEET_R0 + MEET_GAP * meetRank(p)), bw = pxi(MEET_BW), st = Math.max(3, pxi(3)), cuts = bandCuts(p, d, Wpx), top = g.rowTop(w) + A_BAND;
   for (const [u0, u1] of list) { const s0 = g.slotOfUtc(d, u0), s1 = g.slotOfUtc(d, u1); if (s1 <= s0) continue;
     for (const [a, b] of cutIv(s0, s1, cuts)) { if (b - a < 1e-6) continue; const y0 = top + a, y1 = top + b;
       out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.28], K_HATCH, 1, off, bw, alpha); out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.9], K_HATCH, st, off, bw, alpha); } }
@@ -3162,7 +3256,7 @@ function meetFreeRects(v) {
 // région monde d'une personne (tuiles et direct)
 function emitBusyRegion(p, x0, y0, x1, y1, out, Wpx = cam.S) {
   const wA = Math.max(model.w0, weekAtY(y0)), wB = Math.min(model.w1 - 1, weekAtY(y1)), kA = Math.max(0, Math.floor(x0)), kB = Math.min(6, Math.floor(x1));
-  for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) busyNodes(p, 7 * w + k, busyUtc(p, 7 * w + k), out, GEO, 1, Wpx);
+  for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) { if (p === "A") aggNodes(7 * w + k, out, GEO, 1, Wpx); else busyNodes(p, 7 * w + k, busyUtc(p, 7 * w + k), out, GEO, 1, Wpx); }
 }
 const meetVisible = () => meet.on.size > 0 && uOf() >= 0.5 && vOf() <= 0;
 function meetLiveNodes(v, out, tiled) {   // passe directe : personnes (si pas en tuiles) puis créneaux communs
@@ -3172,7 +3266,7 @@ function meetLiveNodes(v, out, tiled) {   // passe directe : personnes (si pas e
   const wA = Math.max(model.w0, weekAtY(y0)), wB = Math.min(model.w1 - 1, weekAtY(y1)), kA = Math.max(0, Math.floor(x0)), kB = Math.min(6, Math.floor(x1));
   for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) {
     const d = 7 * w + k;
-    if (!tiled) for (const p of meet.on) busyNodes(p, d, busyUtc(p, d), out, GEO, u, v.S);
+    if (!tiled) { if (meetAgg()) aggNodes(d, out, GEO, u, v.S); else for (const p of meet.on) busyNodes(p, d, busyUtc(p, d), out, GEO, u, v.S); }
     freeNodes(d, freeShown(d), out, GEO, u);
   }
   out.ox = ox; out.oy = oy;
@@ -3182,6 +3276,7 @@ function renderPeople() {
   const el = $("people"); if (!el) return;
   el.innerHTML = AGENDAS.map((q) => `<li><button type="button" class="chipbtn" data-p="${q.id}" aria-pressed="${meet.on.has(q.id)}" style="--sw:${q.col}"><i></i><span>${esc(q.name)}${q.city ? ` <small>· ${q.city}</small>` : ""}</span><small>${meet.on.has(q.id) ? "affiché" : ""}</small></button></li>`).join("");
   const n = meet.on.size; $("meetInfo").textContent = n ? `${n} personne${n > 1 ? "s" : ""}` : "";
+  const bl = $("bandLeg"); if (bl) bl.hidden = !meetAgg();
 }
 
 // ============================================================ passe 12 — assistant « Trouver un créneau »
@@ -3270,25 +3365,58 @@ function asstCommit() {
 }
 function asstCancel() { if (!asst.ghost) return; palSetGhost(null); asst.ghost = null; asst.pick = -1; asstRender(); }
 // passe vivante : carte de chaleur (Semaine, Jour, bande) ; débuts consécutifs de même valeur fusionnés ; asst.drawn = ce qui est posé (banc)
-function slotHeatNodes(v0, out) {
-  asst.drawn = []; if (!asst.open || uOf(v0.Sy) < 0.5 || vOf(v0.Sy) > 0) return;
-  const P = PAL, N = asstParts().length, ox = out.ox, oy = out.oy, u = uOf(v0.Sy), bar = pxi(3);
-  const lo = P.dark ? 0.05 : 0.04, hi = P.dark ? 0.2 : 0.15, allA = P.dark ? 0.3 : 0.22;
+// passe 13 : 3 niveaux nettement séparés (heatLevel : la moitié au moins, trois quarts au moins, tous ; luminances PAL.heatF) ; la teinte est
+// découpée autour de mes blocs (rect du bloc, en px entiers : le bloc et son texte restent intacts, un liseré de fond les sépare) et s'arrête
+// avant les bandes des agendas des autres ; « tous » = contour plein d'accent (2 px) + pastille « tous » en haut à gauche si la place le permet.
+// heatSegs(v) : géométrie écran (px) partagée par la passe vivante, la passe texte (libellé) et le banc.
+function rectMinus(L, b) {   // rects [x0, y0, x1, y1] moins le rect b (jusqu'à 4 morceaux par rect touché)
+  const out = [];
+  for (const r of L) { if (b[0] >= r[2] || b[2] <= r[0] || b[1] >= r[3] || b[3] <= r[1]) { out.push(r); continue; }
+    if (b[1] > r[1]) out.push([r[0], r[1], r[2], b[1]]); if (b[3] < r[3]) out.push([r[0], b[3], r[2], r[3]]);
+    const y0 = Math.max(r[1], b[1]), y1 = Math.min(r[3], b[3]); if (b[0] > r[0]) out.push([r[0], y0, b[0], y1]); if (b[2] < r[2]) out.push([b[2], y0, r[2], y1]); }
+  return out.filter((r) => r[2] - r[0] >= 1 && r[3] - r[1] >= 1);
+}
+function heatSegs(v0) {
+  const R = []; if (!asst.open || uOf(v0.Sy) < 0.5 || vOf(v0.Sy) > 0) return R;
+  const N = asstParts().length, dpr = cam.dpr, res = meet.on.size ? pxi(meetReserve()) : 0, M = glyphAtlas(), pw = textW(M, "plus", "tous") + pxi(10), ph = M.ms.plus.h + pxi(2);
   forWeeks(v0, (v) => {
-    out.ox = v.x0; out.oy = v.y0; const x1v = v.x0 + cam.W / v.S, y1v = v.y0 + cam.H / v.Sy, wA = Math.max(model.w0, weekAtY(v.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
+    const x1v = v.x0 + cam.W / v.S, y1v = v.y0 + cam.H / v.Sy, wA = Math.max(model.w0, weekAtY(v.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
     for (let w = wA; w <= wB; w++) for (let k = Math.max(0, Math.floor(v.x0)); k <= Math.min(6, Math.floor(x1v)); k++) {
-      const d = 7 * w + k, c = asstCounts(d), a = localToUtc(d, 0), top = rowTop(w) + A_BAND;
-      for (let q = 0; q < c.length;) { const n = c[q]; let r = q + 1; while (r < c.length && c[r] === n) r++; if (n > 0) asst.drawn.push({ d, k0: q, k1: r, n }); q = r; }   // valeurs exactes (banc)
-      // teinte par quart de participants libres (débuts consécutifs du même palier fusionnés : pas de rayures au quart d'heure)
-      const lvl = (n) => (n === N ? 5 : n > 0 ? Math.ceil(4 * n / N) : 0);
-      for (let q = 0; q < c.length;) { const L = lvl(c[q]); let r = q + 1; while (r < c.length && lvl(c[r]) === L) r++; if (L > 0) {
-        const y0 = top + slotOfUtc(d, a + q * Q_MS), y1 = top + slotOfUtc(d, a + r * Q_MS), all = L === 5;
-        out.push(k, y0, k + 1, y1, P.acc, K_BOX, 0, insetCode(pxi(1), 0, pxi(2), 0), 0, (all ? allA : lo + hi * (L / 4) ** 1.6) * u);
-        if (all) out.push(k, y0, k + 1, y1, P.acc, K_BOX, 0, insetCode(pxi(1), 0, 0, 0), bar, 0.9 * u); }
+      const d = 7 * w + k, c = asstCounts(d), a = localToUtc(d, 0), top = rowTop(w) + A_BAND, cx0 = Math.round(X(k, v)) + pxi(1), cx1 = Math.round(X(k + 1, v)) - pxi(1) - res;
+      const blk = []; for (const it of dayLayout(d).items) { const [bx0, bx1, cas] = blockX(it, v.S); if (cas && it.host) continue; const yb = cas && it.hidden.length && it.y1d > it.y1 ? it.y1d : it.y1;
+        blk.push([Math.floor(X(k + bx0, v)), Math.floor(Y(top + it.y0, v)), Math.ceil(X(k + bx1, v)), Math.ceil(Y(top + yb, v))]); }
+      for (let q = 0; q < c.length;) { const L = heatLevel(c[q], N); let r = q + 1; while (r < c.length && heatLevel(c[r], N) === L) r++;
+        if (L > 0) { const y0 = Math.round(Y(top + slotOfUtc(d, a + q * Q_MS), v)), y1 = Math.round(Y(top + slotOfUtc(d, a + r * Q_MS), v));
+          if (y1 > y0 && cx1 > cx0) { let pieces = [[cx0, y0, cx1, y1]]; for (const b of blk) pieces = rectMinus(pieces, b);
+            const seg = { d, k0: q, k1: r, L, x0: cx0, y0, x1: cx1, y1, pieces, v, pill: null };
+            if (L === 3 && pieces.length === 1 && pieces[0][1] === y0 && y1 - y0 >= ph + pxi(10) && pieces[0][2] - pieces[0][0] >= pw + pxi(12)) seg.pill = { x0: pieces[0][0] + pxi(5), y0: y0 + pxi(5), x1: pieces[0][0] + pxi(5) + pw, y1: y0 + pxi(5) + ph };
+            R.push(seg); } }
         q = r; }
     }
   });
+  return R;
+}
+function slotHeatNodes(v0, out) {
+  asst.drawn = []; if (!asst.open || uOf(v0.Sy) < 0.5 || vOf(v0.Sy) > 0) return;
+  const P = PAL, ox = out.ox, oy = out.oy, u = uOf(v0.Sy), sw = Math.max(1, pxi(2));
+  forWeeks(v0, (v) => { const x1v = v.x0 + cam.W / v.S, y1v = v.y0 + cam.H / v.Sy, wA = Math.max(model.w0, weekAtY(v.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
+    for (let w = wA; w <= wB; w++) for (let k = Math.max(0, Math.floor(v.x0)); k <= Math.min(6, Math.floor(x1v)); k++) { const d = 7 * w + k, c = asstCounts(d);
+      for (let q = 0; q < c.length;) { const n = c[q]; let r = q + 1; while (r < c.length && c[r] === n) r++; if (n > 0) asst.drawn.push({ d, k0: q, k1: r, n }); q = r; } } });   // valeurs exactes (banc)
+  for (const s of heatSegs(v0)) {
+    const v = s.v, wx = (x) => x / v.S, wy = (y) => y / v.Sy; out.ox = 0; out.oy = 0;   // px écran / densité (convention de pxRect)
+    for (const [x0, y0, x1, y1] of s.pieces) {
+      out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_BOX, 0, 0, 0, P.heatF[s.L - 1] * u);
+      if (s.L === 3 && !bugs.heatAllMissing) out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_DASH, 1e5, sw, 0, u);   // contour plein (période infinie)
+    }
+    if (s.pill && !bugs.heatAllMissing) out.push(wx(s.pill.x0), wy(s.pill.y0), wx(s.pill.x1), wy(s.pill.y1), P.acc, K_BOX, 3 * cam.dpr, 0, 0, u);
+  }
   out.ox = ox; out.oy = oy;
+}
+// légende : pastilles = mêmes couleurs que le rendu (fond + alpha du niveau), « tous » avec le contour d'accent (variables CSS posées ici)
+function heatVars() {
+  const de = document.documentElement; if (!de || !de.style || !de.style.setProperty) return; const P = PAL, css = (c) => `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
+  const H = bugs.heatLegendMismatch ? [0.08, 0.18, 0.3].map((f) => mixc(P.bg, P.acc, f)) : P.heatC;   // défaut : anciennes opacités pâles
+  H.forEach((c, i) => de.style.setProperty(`--heat${i + 1}`, css(c))); P.bandC.forEach((c, i) => de.style.setProperty(`--band${i + 1}`, css(c)));
 }
 // molette de durée : même geste que les molettes de la barre (glisser, molette, clavier du motif slider), valeur au quart d'heure
 const DUR_PX = 1.2;   // px CSS par minute
@@ -3476,9 +3604,10 @@ function icsExport(list = [...model.series.values()].filter((s) => s.id >= 0)) {
     const tz = s.tz === "ny" ? "America/New_York" : "Europe/Paris", toU = (d, m) => (s.tz === "ny" ? nyToUtc(d, m) : localToUtc(d, m));
     const endLocal = (d, m, dur) => { const u = toU(d, m) + dur * MIN_MS; if (s.tz === "ny") { const [ed, em] = utcToNy(u); return [ed, em]; } return utcToLocal(u); };
     const when = (pfx, d, m, dur) => s.sec && !s.rr && !s.allDay ? [`${pfx === "S" ? "DTSTART" : "DTEND"}:${icsUtc(localToUtc(d, m) + 3600000 + (pfx === "S" ? 0 : dur * MIN_MS))}`] : s.allDay ?   /* seconde occurrence : instant UTC (l'heure locale est ambiguë) */ [`${pfx === "S" ? "DTSTART" : "DTEND"};VALUE=DATE:${icsDate(pfx === "S" ? d : d + dur)}`] : pfx === "S" ? [`DTSTART;TZID=${tz}:${icsLocal(d, m)}`] : (() => { const [ed, em] = endLocal(d, m, dur); return [`DTEND;TZID=${tz}:${icsLocal(ed, em)}`]; })();
-    const head = [`UID:s${s.id}@calendrier-continu`, "DTSTAMP:20260101T000000Z", `SUMMARY:${icsEsc(s.title)}`];
-    if (s.loc) head.push(`LOCATION:${icsEsc(s.loc)}`); if (s.desc) head.push(`DESCRIPTION:${icsEsc(s.desc)}`); head.push(`CATEGORIES:${icsEsc(CALS[s.cal].name)}`);
-    for (const p of s.who || []) head.push(`ATTENDEE;CN=${JSON.stringify(p)}:mailto:invite@calendrier.invalid`);
+    const headOf = (title, cal) => { const h = [`UID:s${s.id}@calendrier-continu`, "DTSTAMP:20260101T000000Z", `SUMMARY:${icsEsc(title)}`];
+      if (s.loc) h.push(`LOCATION:${icsEsc(s.loc)}`); if (s.desc) h.push(`DESCRIPTION:${icsEsc(s.desc)}`); h.push(`CATEGORIES:${icsEsc(CALS[cal].name)}`);
+      for (const p of s.who || []) h.push(`ATTENDEE;CN=${JSON.stringify(p)}:mailto:invite@calendrier.invalid`); return h; };
+    const head = headOf(s.title, s.cal);
     L.push("BEGIN:VEVENT", ...head, ...when("S", s.d0, s.min, s.dur), ...when("E", s.d0, s.min, s.dur));
     if (s.rr) {
       const r = s.rr, parts = [`FREQ=${{ D: "DAILY", W: "WEEKLY", M: "MONTHLY" }[r.f]}`, `INTERVAL=${r.i}`];
@@ -3491,7 +3620,9 @@ function icsExport(list = [...model.series.values()].filter((s) => s.id >= 0)) {
     L.push("END:VEVENT");
     for (const k of Object.keys(s.ov).sort((a, b) => a - b)) {
       const o = s.ov[k], orig = +k;
-      L.push("BEGIN:VEVENT", ...head, s.allDay ? `RECURRENCE-ID;VALUE=DATE:${icsDate(orig)}` : `RECURRENCE-ID;TZID=${tz}:${icsLocal(orig, s.min)}`, ...when("S", o.day, o.min, o.dur), ...when("E", o.day, o.min, o.dur), "END:VEVENT");
+      // passe 13 : l'exception porte ses propres champs (titre, calendrier) — défaut icsDropsOverride : ceux de la série (comportement d'avant)
+      const oh = bugs.icsDropsOverride ? head : headOf(o.title !== undefined ? o.title : s.title, o.cal !== undefined ? o.cal : s.cal);
+      L.push("BEGIN:VEVENT", ...oh, s.allDay ? `RECURRENCE-ID;VALUE=DATE:${icsDate(orig)}` : `RECURRENCE-ID;TZID=${tz}:${icsLocal(orig, s.min)}`, ...when("S", o.day, o.min, o.dur), ...when("E", o.day, o.min, o.dur), "END:VEVENT");
     }
   }
   L.push("END:VCALENDAR");
@@ -3546,7 +3677,9 @@ function icsImport(text, nextId = model.nextId) {
       if (!bugs.dropRecurrenceId) for (const o of g.ovs) {   // défaut C8 : les exceptions RECURRENCE-ID sont ignorées
         const Q = (n) => o.props.find((p) => p.name === n), rid = icsWhen(Q("RECURRENCE-ID").value, Q("RECURRENCE-ID").params), os = icsWhen(Q("DTSTART").value, Q("DTSTART").params), oe = Q("DTEND") ? icsWhen(Q("DTEND").value, Q("DTEND").params) : null;
         if (!rid || !os) continue;
-        s.ov[rid.day] = st.allDay ? { day: os.day, min: 0, dur: oe ? oe.day - os.day : s.dur } : { day: os.day, min: os.min, dur: oe ? Math.round((toU(oe) - toU(os)) / MIN_MS) : s.dur };
+        const ov = st.allDay ? { day: os.day, min: 0, dur: oe ? oe.day - os.day : s.dur } : { day: os.day, min: os.min, dur: oe ? Math.round((toU(oe) - toU(os)) / MIN_MS) : s.dur };
+        const oc = Q("CATEGORIES") ? Math.max(0, CALS.findIndex((c) => c.name === icsUnesc(Q("CATEGORIES").value))) : s.cal, ot = Q("SUMMARY") ? icsUnesc(Q("SUMMARY").value) : s.title;   // passe 13 : champs de l'exception
+        if (oc !== s.cal) ov.cal = oc; if (ot !== s.title) ov.title = ot; s.ov[rid.day] = ov;
       }
     }
     out.push(s);
@@ -4650,7 +4783,7 @@ const TESTS = {
     ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { nav, afterV, afterH, Sy1, S2, vy0, inertiaFrames: fl.length, dCy, dayView, hashGot, hashExp, holes, phase, frames: log.length } };
   },
 };
-const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15"];
+const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16"];
 let benchFull = false;   // banc --full : tous les contrôles sont joués même après un échec (diagnostic) ; par défaut, arrêt au premier groupe en échec
 // ------------------------------------------------------------ cibles de C2, choisies par règle (indépendantes de la densité du palier)
 // Règles (écrites deux fois : côté banc sur le modèle du moteur, côté oracle sur l'expansion de l'oracle) :
@@ -5449,14 +5582,29 @@ function oFreeSlots(ctx, d, people, wh0, wh1, minDur) {
 // passe 11 — géométrie écran des agendas, écrite à part (spécification, px) : bande de 5 px par personne p, bord droit à
 // arrondi(x du bord droit de la colonne) − arrondi((2 + 6 p)·dpr), hauteur = plage occupée (Intl) ; créneau commun = contour pointillé
 // retiré de arrondi(2·dpr) dans la colonne arrondie, trait arrondi(dpr) ≥ 1, tirets de arrondi(4·dpr) ; aucun fond.
+// passe 13 : intervalles maximaux du jour d (Intl) où l'ensemble des personnes occupées est constant et non vide : [[a, b, [personnes]]]
+function oAggIv(d, ppl) {
+  const L = ppl.map((p) => oBusyUtc(p, d)), ts = [...new Set(L.flat(2))].sort((a, b) => a - b), out = [];
+  for (let i = 0; i + 1 < ts.length; i++) { const a = ts[i], b = ts[i + 1], who = ppl.filter((p, j) => L[j].some(([x, y]) => x < b && y > a)); if (!who.length) continue;
+    const q = out[out.length - 1]; if (q && q[1] === a && q[2].length === who.length && q[2].every((x, j) => x === who[j])) q[1] = b; else out.push([a, b, who]); }
+  return out;
+}
 function oMeetPx(ctx, v) {
   let all = null;
-  const dpr = cam.dpr, R = Math.round, Xo = (x) => (x - v.x0) * v.S, Yo = (y) => (y - v.y0) * v.Sy, y1v = v.y0 + cam.H / v.Sy, x1v = v.x0 + cam.W / v.S, bands = [], free = [];
+  const dpr = cam.dpr, R = Math.round, Xo = (x) => (x - v.x0) * v.S, Yo = (y) => (y - v.y0) * v.Sy, y1v = v.y0 + cam.H / v.Sy, x1v = v.x0 + cam.W / v.S, bands = [], free = [], agg = [];
   for (let w = Math.max(model.w0, OGEO.weekAtY(v.y0)); w <= Math.min(model.w1 - 1, OGEO.weekAtY(y1v)); w++) for (let k = Math.max(0, Math.floor(v.x0)); k <= Math.min(6, Math.floor(x1v)); k++) {
     const d = 7 * w + k, top = oRowTop(w) + A_BAND, yOf = (u) => Yo(top + oSlotOfUtc(d, u));
     // passe 12 (spécification) : une bande s'interrompt sur mes blocs affichés dont le bord droit (− 2 px) dépasse son bord gauche
     const P = oPack(ctx, d), blk = [...P.values()].map((q) => ({ q, bx: oBlockX(q, v.S) })).filter(({ q, bx }) => !(bx.cas && q.hostId !== null));
-    for (const p of [...meet.on].sort()) { const x1 = R(Xo(k + 1)) - R((2 + 6 * p) * dpr), x0 = x1 - R(5 * dpr);
+    // passe 13 (spécification) : ≤ 4 personnes, bande de la personne de rang i (ordre croissant des identifiants) à bord − (2 + 6 i) px ;
+    // ≥ 5, une bande agrégée de 8 px à bord − 2 px, niveau = f(nombre d'occupés m sur P) : 3 si 2m ≥ P, 2 si 4m ≥ P, sinon 1 (m ≥ 1)
+    const ppl = [...meet.on].sort((a, b) => a - b);
+    if (ppl.length >= 5) { const x1 = R(Xo(k + 1)) - R(2 * dpr), x0 = x1 - R(8 * dpr), cuts = blk.filter(({ bx }) => Xo(k + bx.x1) - 2 * dpr > x0).map(({ q, bx }) => [Yo(top + q.y0), Yo(top + (bx.cas && q.hiddenIds.length && q.y1d > q.y1 ? q.y1d : q.y1))]);
+      for (const [a, b, who] of oAggIv(d, ppl)) { const m = who.length;
+        const lv = 2 * m >= ppl.length ? 3 : 4 * m >= ppl.length ? 2 : 1, y0 = yOf(a), y1 = yOf(b); if (y1 <= y0) continue; let segs = [[y0, y1]];
+        for (const [c0, c1] of cuts) segs = segs.flatMap(([s0, s1]) => (c1 <= s0 || c0 >= s1 ? [[s0, s1]] : [...(c0 > s0 ? [[s0, c0]] : []), ...(c1 < s1 ? [[c1, s1]] : [])]));
+        for (const [s0, s1] of segs) if (s1 - s0 > 1e-6 * v.Sy) agg.push({ d, x0, x1, y0: s0, y1: s1, u0: a, u1: b, who, lv, P: ppl.length }); } }
+    else for (const [i, p] of ppl.entries()) { const x1 = R(Xo(k + 1)) - R((2 + 6 * i) * dpr), x0 = x1 - R(5 * dpr);
       const cuts = blk.filter(({ bx }) => Xo(k + bx.x1) - 2 * dpr > x0).map(({ q, bx }) => [Yo(top + q.y0), Yo(top + (bx.cas && q.hiddenIds.length && q.y1d > q.y1 ? q.y1d : q.y1))]);
       for (const [a, b] of oBusyUtc(p, d)) { const y0 = yOf(a), y1 = yOf(b); if (y1 <= y0) continue; let segs = [[y0, y1]];
         for (const [c0, c1] of cuts) segs = segs.flatMap(([s0, s1]) => (c1 <= s0 || c0 >= s1 ? [[s0, s1]] : [...(c0 > s0 ? [[s0, c0]] : []), ...(c1 < s1 ? [[c1, s1]] : [])]));
@@ -5465,12 +5613,27 @@ function oMeetPx(ctx, v) {
     const m = R(2 * dpr), fl = oFreeSlots(ctx, d, [...meet.on], meet.wh0, meet.wh1, meet.minDur), keep = new Set(fl.slice().sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0]).slice(0, 3).map((x) => x[0]));
     for (const [a, b] of fl) { const r = { d, x0: R(Xo(k)) + m, x1: R(Xo(k + 1)) - m, y0: R(yOf(a)) + m, y1: R(yOf(b)) - m, min: R((b - a) / 60000), u0: a }; (all ||= []).push(r); if (keep.has(a)) free.push(r); }
   }
-  return { bands, free, all: all || [] };
+  return { bands, free, all: all || [], agg };
+}
+// passe 13 (spécification des niveaux, écrite à part) : luminance CIE L* visée par niveau — clair 89 / 80 / 71, sombre 20 / 31 / 42 ;
+// couleur = fond + alpha·(teinte − fond) en sRGB 8 bits ; alpha trouvé ici sur la luminance relative Y (sécante), pas sur L*
+const O_LV = { light: [89, 80, 71], dark: [20, 31, 42] };
+function oLab(r, g, b) {   // sRGB 0–255 → [L*, a*, b*] (D65)
+  const f = (c) => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; }, R = f(r), G = f(g), B = f(b);
+  const X = (0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047, Y = 0.2126729 * R + 0.7151522 * G + 0.072175 * B, Z = (0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883;
+  const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), fx = h(X), fy = h(Y), fz = h(Z); return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+function oLvlColor(bgHex, tintHex, Lt) {
+  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), B = hx(bgHex), T = hx(tintHex), at = (a) => B.map((c, i) => c + a * (T[i] - c)), Lof = (a) => oLab(...at(a))[0];
+  let a0 = 0, a1 = 1; for (let i = 0; i < 40; i++) { const l0 = Lof(a0), l1 = Lof(a1), a = a1 - (l1 - Lt) * (a1 - a0) / (l1 - l0 || 1e-9); a0 = a1; a1 = Math.min(1, Math.max(0, a)); if (Math.abs(Lof(a1) - Lt) < 1e-4) break; }
+  return { a: a1, rgb: at(a1) };
 }
 function oMeetNodes(ctx, v, u, out) {   // nœuds de la référence, posés depuis les rects px de l'oracle (aucun émetteur du moteur)
   const G = oMeetPx(ctx, v), dpr = cam.dpr, wx = (x) => v.x0 + x / v.S, wy = (y) => v.y0 + y / v.Sy, hx = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   for (const b of G.bands) { const c = hx(AGENDAS[b.p].col); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [c[0], c[1], c[2], 0.28], 8, 1, 0, 0, u); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [c[0], c[1], c[2], 0.9], 8, Math.max(3, Math.round(3 * dpr)), 0, 0, u); }
   for (const f of G.free) out.push(wx(f.x0), wy(f.y0), wx(f.x1), wy(f.y1), PAL.acc, 9, Math.round(4 * dpr), Math.max(1, Math.round(dpr)), 0, 0.85 * u);
+  const dk = PAL.dark, ink = dk ? "#e7e8ec" : "#1b1e25", bg = dk ? "#16181d" : "#f6f7f4";
+  for (const b of G.agg) { const c = oLvlColor(bg, ink, O_LV[dk ? "dark" : "light"][b.lv - 1]), t = hx(ink); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [t[0], t[1], t[2], c.a], 0, 0, 0, 0, u); }
 }
 const oLibre = (min) => "libre · " + (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? " " + String(min % 60).padStart(2, "0") : ""}` : `${min} min`);
 // UC-C7 : agendas des autres. (a) plages occupées et créneaux communs = oracle (Intl, fusion d'intervalles) sur 5 journées dont les semaines
@@ -5488,9 +5651,12 @@ TESTS.C7 = async function C7() {
   const aOk = rowsA.length === 5 && rowsA.every((r) => r.ok) && rowsA.some((r) => r.n > 0);
   // (b) tuiles par personne
   const W = days[0], vw = levelTarget("W", W, 8 * 60); setCam(vw); nudge(); await settle(); await settle();
-  const tog = async (p, on) => { trace.tiles = []; trace.on = true; const r0 = stats.rasterTotal; setPerson(p, on); const st = await settle(); trace.on = false; const L = trace.tiles.map((t) => t.L); return { st, n: stats.rasterTotal - r0, own: L.filter((x) => x === "P" + p).length, other: L.filter((x) => x !== "P" + p).length }; };
+  const tog = async (p, on) => { trace.tiles = []; trace.on = true; const r0 = stats.rasterTotal; setPerson(p, on); const st = await settle(); trace.on = false; const L = trace.tiles.map((t) => t.L); return { st, n: stats.rasterTotal - r0, own: L.filter((x) => x === "P" + p).length, other: L.filter((x) => x !== "P" + p).length, L }; };
   const t1 = await tog(0, true), t2 = await tog(2, true), img = await sampleFrame(ctx), t3 = await tog(0, false), t4 = await tog(0, true);
-  const bOk = t1.st > 0 && t1.own > 0 && t1.other === 0 && t2.own > 0 && t2.other === 0 && t3.n === 0 && t4.n === 0 && img.ratio <= 1e-4;
+  // passe 13 : bandes placées par rang — retirer Camille fait passer Nora du rang 1 au rang 0 : seules les tuiles de Nora sont refaites (attente
+  // ajustée : v19 exigeait 0 tuile) ; la remettre retrouve les tuiles (Camille rang 0, Nora rang 1) en cache
+  const t3Nora = t3.L.filter((x) => x === "P2").length, t3Ok = t3.n === t3Nora && t3.L.length === t3Nora;
+  const bOk = t1.st > 0 && t1.own > 0 && t1.other === 0 && t2.own > 0 && t2.other === 0 && t3Ok && t4.n === 0 && img.ratio <= 1e-4;
   // (c) pan pur d'une demi-journée puis retour au repos : tuiles des personnes réutilisées hors des bandes entrantes, image = référence
   trace.tiles = []; trace.on = true; const r0 = stats.rasterTotal; testGesture = true;
   try { for (let f = 1; f <= 20; f++) { setCam({ ...vw, cy: vw.cy + 3 * f / 20 }); await nextFrame(); } } finally { testGesture = false; }
@@ -5502,7 +5668,10 @@ TESTS.C7 = async function C7() {
   const vD = lastView || view(), GD = oMeetPx(ctx, vD), glD = lastGl || [], hD = (q) => glyphAtlas().ms[q.st].h, hit = (q, r) => q.x + 1 < r.x1 && q.x + 1 + q.w > r.x0 && q.y < r.y1 && q.y + hD(q) > r.y0;
   const D = { bands: GD.bands.length, free: GD.free.length, onBand: 0, onFree: 0, ex: null, labels: 0, labBad: 0, labEx: null, glyphs: 0 };
   const evG = glD.filter((q) => q.k === "ev" && q.iid != null); D.glyphs = evG.length;
-  for (const q of evG) { const b = GD.bands.find((r) => hit(q, r)), f = GD.free.find((r) => hit(q, r)); if (b) D.onBand++; if (f) D.onFree++; if ((b || f) && !D.ex) D.ex = `« ${q.ch} » de ${q.iid} sur ${b ? "la bande de " + AGENDAS[b.p].name : "un créneau commun"}`; }
+  // passe 13 (attente ajustée, signalée) : un événement « libre » (TRANSP, passe 12) se trouve légitimement dans un créneau commun — ses glyphes
+  // ne comptent pas comme « texte sous un créneau commun » ; v19 passait parce qu'aucun ne tombait dans les créneaux des jours testés
+  const trFree = (q) => { const sr = ctx.series.get(+String(q.iid).split(":")[0]); return !!sr && sr.transp === "free"; }; D.trFree = 0;
+  for (const q of evG) { const b = GD.bands.find((r) => hit(q, r)), f0 = GD.free.find((r) => hit(q, r)), f = f0 && trFree(q) ? null : f0; if (f0 && !f) D.trFree++; if (b) D.onBand++; if (f) D.onFree++; if ((b || f) && !D.ex) D.ex = `« ${q.ch} » de ${q.iid} sur ${b ? "la bande de " + AGENDAS[b.p].name : "un créneau commun"}`; }
   const labs = new Map(); for (const q of glD) if (q.k === "free") { if (!labs.has(q.lb)) labs.set(q.lb, []); labs.get(q.lb).push(q); }
   for (const L of labs.values()) { D.labels++; const txt = L.map((q) => q.ch).join(""), x0 = Math.min(...L.map((q) => q.x)), y0 = L[0].y, f = GD.free.find((r) => x0 >= r.x0 && x0 < r.x1 && y0 >= r.y0 && y0 + hD(L[0]) <= r.y1);
     if (!f || txt.replace(/\s/g, "") !== oLibre(f.min).replace(/\s/g, "")) { D.labBad++; if (!D.labEx) D.labEx = `« ${txt} » ${f ? "≠ « " + oLibre(f.min) + " »" : "hors des contours de l'oracle"}`; } }
@@ -5521,9 +5690,9 @@ TESTS.C7 = async function C7() {
   for (const p of [0, 2]) setPerson(p, false);
   return { test: "C7", checks: [
     chk("a", "plages occupées et créneaux communs = oracle (Intl, fusion d'intervalles), dont l'écart de 5 h et un changement d'heure", aOk, rowsA.map((r) => `${dayLabelShort(r.d)} ${ymd(r.d)[0]} : ${r.ok ? "=" : "≠"} oracle (${r.n} créneau(x) libres${r.ok ? "" : ` ; moteur ${r.fe} / oracle ${r.fo}`}${r.busyOk ? "" : ", plages occupées ≠"})`).join(" ; ") + ` — Camille (Paris) + Nora (New York), ${hm(meet.wh0)}–${hm(meet.wh1)}, ≥ ${meet.minDur} min, heures UTC`),
-    chk("b", "activer une personne ne rastérise que ses tuiles, la désactiver aucune ; image = référence", bOk, `Camille : ${t1.own} tuiles à elle, ${t1.other} autres ; Nora : ${t2.own} à elle, ${t2.other} autres ; image (deux couches + créneaux) ${pct(img.ratio)} ; retirer Camille : ${t3.n} tuile(s) ; la remettre : ${t4.n} (cache)`),
+    chk("b", "activer une personne ne rastérise que ses tuiles, la désactiver aucune ; image = référence", bOk, `Camille : ${t1.own} tuiles à elle, ${t1.other} autres ; Nora : ${t2.own} à elle, ${t2.other} autres ; image (deux couches + créneaux) ${pct(img.ratio)} ; retirer Camille : ${t3.n} tuile(s) (${t3Nora} de Nora, qui change de rang) ; la remettre : ${t4.n} (cache)`),
     chk("d", "bandes par personne au bord droit et contours pointillés des créneaux communs = oracle px ; aucun texte d'événement dessous ; libellés « libre · durée » = oracle", dOk,
-      `${D.bands} bandes, ${D.free} créneaux communs, image ${pct(imgD.ratio)} ; ${D.glyphs} glyphes d'événements : ${D.onBand} sur une bande, ${D.onFree} sur un créneau commun${D.ex ? " (" + D.ex + ")" : ""} ; ${D.labels} libellés « libre », ${D.labBad} ≠${D.labEx ? " (" + D.labEx + ")" : ""}`),
+      `${D.bands} bandes, ${D.free} créneaux communs, image ${pct(imgD.ratio)} ; ${D.glyphs} glyphes d'événements : ${D.onBand} sur une bande, ${D.onFree} sur un créneau commun${D.ex ? " (" + D.ex + ")" : ""} (${D.trFree} d'événements « libre », admis) ; ${D.labels} libellés « libre », ${D.labBad} ≠${D.labEx ? " (" + D.labEx + ")" : ""}`),
     chk("e", "créneaux communs : seuls les 3 plus longs de chaque jour sont dessinés (oracle), les autres dans l'arbre ; aucune bande d'occupation sur un bloc", eOk7,
       `${shownE.length} créneaux dessinés / ${shownO.length} attendus (sur ${GD.all.length} libres, ${busyDays} jour(s) à plus de 3) ${shownE.join() === shownO.join() ? "=" : "≠"} oracle ; ${GD.bands.length} segments de bande (oracle, interrompus sur ${blocks.length} blocs) ; ${onBlock} pixel(s) de la capture ≠ référence au bord droit des blocs${obEx ? " (" + obEx + ")" : ""}`),
     chk("c", "pan avec les couches actives : image = référence au repos", cOk, `pan de 3 unités de rangée en 20 frames : ${pT} tuiles de personne rastérisées (bandes entrantes), repos ${stP > 0 ? "atteint" : "NON atteint"}, image ${pct(img2.ratio)}`),
@@ -5563,6 +5732,23 @@ TESTS.C8 = async function C8() {
   let firstDiff = null; if (canonA !== canonB) { const a = canonA.split("\n"), b = canonB.split("\n"); for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { firstDiff = `${(a[i] || "").slice(0, 160)} ≠ ${(b[i] || "").slice(0, 160)}`; break; } }
   const aOk = canonA === canonB && back.length === model.series.size && /RECURRENCE-ID/.test(text) && /TZID=America\/New_York/.test(text), nSer = model.series.size;
   undo(); const undoOk = modelCanon() === H0;
+  // (d) passe 13 : une occurrence modifiée seule (calendrier, titre, horaire) et une autre supprimée d'un hebdomadaire → VEVENT avec RECURRENCE-ID
+  // portant ses champs, EXDATE dans la série ; oracle = lecture du texte écrite ici (dépliage, VEVENT, propriétés), réimport = série identique
+  const D = { ok: false, ex: "" }; {
+    const sr = [...model.series.values()].find((x) => x.title === "Revue produit" && x.rr && !x.rr.count && x.rr.until > todayDay + 60);
+    const occ = (orig) => findOcc(sr.id + ":" + orig), fut = []; for (let d = todayDay + 14; d < todayDay + 60 && fut.length < 3; d++) { const o = dayOccs(d).find((q) => q.sid === sr.id && q.orig === d && !sr.ov[d]); if (o) fut.push(o.orig); }
+    const [o1, o2] = fut, T1 = "Revue produit (client Halde)", hb = history.undo.length;
+    applyEdit(occ(o1), { cal: 2 }, "one"); applyEdit(occ(o1), { title: T1 }, "one"); const q = occ(o1); moveOcc(q, q.day, q.min + 60, 60, "one"); deleteOcc(occ(o2), "one");
+    const txt = icsExport([sr]), dt = (d, m) => { const c = oCivil(d); return `${c[0]}${String(c[1]).padStart(2, "0")}${String(c[2]).padStart(2, "0")}T${String(Math.floor(m / 60)).padStart(2, "0")}${String(m % 60).padStart(2, "0")}00`; };
+    const lines = txt.split("\r\n").reduce((a, l) => { if (l.startsWith(" ") && a.length) a[a.length - 1] += l.slice(1); else if (l) a.push(l); return a; }, []), evs = []; let cur = null;
+    for (const l of lines) { if (l === "BEGIN:VEVENT") cur = []; else if (l === "END:VEVENT") { evs.push(cur); cur = null; } else if (cur) cur.push(l); }
+    const prop = (e, n) => e.filter((l) => l.split(/[;:]/)[0] === n).map((l) => l.slice(l.indexOf(":") + 1)), master = evs.find((e) => !prop(e, "RECURRENCE-ID").length), ovE = evs.find((e) => prop(e, "RECURRENCE-ID")[0] === dt(o1, 840));
+    const okOv = !!ovE && prop(ovE, "SUMMARY")[0] === T1 && prop(ovE, "CATEGORIES")[0] === "Famille" && prop(ovE, "DTSTART")[0] === dt(o1, 900) && prop(ovE, "DTEND")[0] === dt(o1, 960) && ovE.some((l) => l.startsWith("RECURRENCE-ID;TZID=Europe/Paris:"));
+    const okEx = !!master && prop(master, "EXDATE").includes(dt(o2, 840)) && !evs.some((e) => prop(e, "RECURRENCE-ID")[0] === dt(o2, 840));
+    const back = icsImport(txt), okRt = back.length === 1 && canonSeries(back[0]) === canonSeries(model.series.get(sr.id));
+    while (history.undo.length > hb) undo(); const okU = modelCanon() === H0;
+    D.ok = okOv && okEx && okRt && okU;
+    D.ex = `${evs.length} VEVENT ; exception du ${dayLabelShort(o1)} : ${ovE ? `« ${prop(ovE, "SUMMARY")[0]} », ${prop(ovE, "CATEGORIES")[0]}, ${prop(ovE, "DTSTART")[0]}–${prop(ovE, "DTEND")[0]}` : "absente"} ${okOv ? "= oracle" : "≠ oracle"} ; EXDATE du ${dayLabelShort(o2)} ${okEx ? "✓" : "✗"} ; réimport ${okRt ? "= série" : "≠ série"} ; annuler ${okU ? "✓" : "✗"}`; }
   // (c) partage : deux glisser en mode « Partager » (jeu. 14:00 → ven. 15:30 ; lun. 9:00 → 10:00) ; texte Paris et New York = oracle
   const A = 7 * (weekOf(todayDay) + 2); setCam(levelTarget("W", A, 8 * 60)); nudge(); await settle(); setShare(true);
   const drag = async (d0, m0, d1, m1) => { const a = pxAt(d0, m0, 0.5), b = pxAt(d1, m1, 0.5); HANDLERS.pointerdown(ev(a[0], a[1], { id: 95 })); for (let i = 1; i <= 8; i++) { await nextFrame(); HANDLERS.pointermove(ev(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8, { id: 95 })); } await nextFrame(); HANDLERS.pointerup(ev(b[0], b[1], { id: 95 })); await nextFrame(); };
@@ -5573,6 +5759,7 @@ TESTS.C8 = async function C8() {
   return { test: "C8", checks: [
     chk("a", "aller-retour modèle → .ics → modèle identique (RRULE, EXDATE, RECURRENCE-ID, Paris et New York, journées entières)", aOk, `${nSer} séries, ${text.length} octets, ${(text.match(/BEGIN:VEVENT/g) || []).length} VEVENT dont ${(text.match(/RECURRENCE-ID/g) || []).length} exceptions : ${canonA === canonB ? "identique bit à bit" : "DIFFÉRENT (" + firstDiff + ")"} ; import annulé ${undoOk ? "✓" : "✗"}`),
     chk("b", "fichier .ics de référence (écrit à la main) importé = occurrences attendues", bOk, `${n} séries importées, ${got.length} occurrences / ${C8_WANT.length} attendues, ${miss.length} manquantes${miss.length ? " (" + miss[0] + ")" : ""}, ${extra.length} en trop${extra.length ? " (" + extra[0] + ")" : ""}`),
+    chk("d", "occurrence modifiée seule (calendrier, titre, horaire) → VEVENT RECURRENCE-ID avec ses champs ; occurrence supprimée → EXDATE ; réimport = série identique", D.ok, D.ex),
     chk("c", "partage de disponibilités : texte (Paris et New York) = oracle", cOk, `« ${tP} » ${tP === wP ? "=" : "≠ « " + wP + " »"} ; « ${tN} » ${tN === wN ? "=" : "≠ « " + wN + " »"}`),
   ], rastered: NaN, oracle: 0, extra: { got } };
 };
@@ -6208,6 +6395,37 @@ function oAsstSugg(ctx, parts, from, days, D, now) {
   part.sort((x, y) => y.n - x.n || x.d - y.d || x.k - y.k);
   return [...best, ...part].slice(0, 3).map((q) => `${q.d}@${q.k}:${q.n}`);
 }
+// passe 13 — UC-C15 (f–i) : niveaux de la carte de chaleur lus DANS LES PIXELS. Oracle : comptages à la minute (oAsstCounts, Intl), niveau de la
+// spécification (tous ; ≥ ¾ ; ≥ ½ ; sinon rien), géométrie écrite ici (oRowTop, oSlotOfUtc), luminance L* et ΔE calculés ici (oLab), luminances
+// cibles de la spécification (O_LV) ; échantillon au milieu de chaque quart d'heure, à 60 % de la colonne, hors des rects de blocs de l'oracle.
+function oPix(cap, x, y) { const o = y * cap.bpr + x * 4, b = String(cap.fmt).startsWith("bgra"); return [cap.px[o + (b ? 2 : 0)], cap.px[o + 1], cap.px[o + (b ? 0 : 2)]]; }
+const oHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const oDE = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+async function oHeatImage(ctx, cnt, N, dark) {
+  await settle(); await nextFrame(); await nextFrame(); const cap = await captureNext(), v = cap.view, dpr = cam.dpr, R = Math.round, Q = 900000, gl = (lastGl || []).slice();
+  const T = [oLab(...oHex(dark ? "#16181d" : "#f6f7f4"))[0], ...O_LV[dark ? "dark" : "light"]], acc = oLab(...oHex(dark ? "#8a98ff" : "#2a43e0"));
+  const blocks = oItems(ctx, v).items.filter((it) => it.kind === "t" && it.a > 0.5), inBlk = (x, y, m) => blocks.some((b) => x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m);
+  const byL = [[], [], [], []], out = { n: 0, bad: 0, ex: null, tous: { checked: 0, bad: 0, skipped: 0, labels: 0, ex: null } }, Xo = (x) => (x - v.x0) * v.S;
+  for (const [d, c] of cnt) {
+    const dk = oCivil(d)[3], w = (d - dk) / 7, top = oRowTop(w) + A_BAND, yOf = (u) => (top + oSlotOfUtc(d, u) - v.y0) * v.Sy, a = oLocalToUtc(d, 0), xs = R(Xo(dk) + 0.6 * (Xo(dk + 1) - Xo(dk)));
+    if (xs < 0 || xs >= cap.W) continue;
+    for (let k = 0; k < c.length; k++) { const ys = R(yOf(a + k * Q + Q / 2)); if (ys < 52 * dpr || ys >= cap.H - 2 || inBlk(xs, ys, 3 * dpr)) continue;
+      const want = c[k] === N ? 3 : 4 * c[k] >= 3 * N ? 2 : 2 * c[k] >= N ? 1 : 0, lab = oLab(...oPix(cap, xs, ys)); let got = 0; for (let i = 1; i < 4; i++) if (Math.abs(lab[0] - T[i]) < Math.abs(lab[0] - T[got])) got = i;
+      out.n++; byL[want].push(lab); if (got !== want) { out.bad++; if (!out.ex) out.ex = `${dayLabelShort(d)} ${hm(15 * k)} : niveau lu ${got} (L* ${lab[0].toFixed(1)}), oracle ${want} (${c[k]} libres sur ${N})`; } }
+    for (let k = 0; k < c.length;) { if (c[k] !== N) { k++; continue; } let r = k; while (r < c.length && c[r] === N) r++;
+      const x0 = R(Xo(dk)) + R(dpr), x1 = R(Xo(dk + 1)) - R(dpr), y0 = R(yOf(a + k * Q)), y1 = R(yOf(a + r * Q)), k0 = k; k = r;
+      if (y0 < 52 * dpr || y1 > cap.H - 2 || blocks.some((b) => b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0)) { out.tous.skipped++; continue; }
+      const eL = oDE(oLab(...oPix(cap, x0 + Math.floor(dpr / 2), R((y0 + y1) / 2))), acc), eT = oDE(oLab(...oPix(cap, R((x0 + x1) / 2), y0 + Math.floor(dpr / 2))), acc);
+      const lab = gl.filter((g) => g.k === "tous" && g.x >= x0 && g.x < x1 && g.y >= y0 && g.y < y1).map((g) => g.ch).join(""), needLab = y1 - y0 >= 30 * dpr;
+      out.tous.checked++; if (lab === "tous") out.tous.labels++;
+      if (eL > 12 || eT > 12 || (needLab && lab !== "tous")) { out.tous.bad++; if (!out.tous.ex) out.tous.ex = `${dayLabelShort(d)} ${hm(15 * k0)} : contour ΔE ${eL.toFixed(1)} (gauche) / ${eT.toFixed(1)} (haut), pastille « ${lab} »`; } }
+  }
+  const med = (L, i) => { const s = L.map((q) => q[i]).sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  out.med = byL.map((L) => (L.length ? [med(L, 0), med(L, 1), med(L, 2)] : null)); out.cnt = byL.map((L) => L.length);
+  out.dL = [0, 1, 2].map((i) => (out.med[i] && out.med[i + 1] ? out.med[i][0] - out.med[i + 1][0] : NaN)).map((x) => Math.abs(x));
+  return out;
+}
+function oLegendLab() { return [1, 2, 3].map((i) => { const el = document.querySelector(`#asstLeg .lg${i}`), m = el ? getComputedStyle(el).backgroundColor.match(/[\d.]+/g) : null; return m ? oLab(+m[0], +m[1], +m[2]) : null; }); }
 TESTS.C15 = async function C15() {
   freshModel(); if (asst.open) asstOpen(false); asst.people = new Set(AGENDAS.map((a) => a.id)); asst.dur = 60; const ctx = oCtx(cloneSeries()), H0 = modelCanon(), dpr = cam.dpr;
   let A = todayDay + 7; A -= oCivil(A)[3];   // lundi de la semaine prochaine
@@ -6218,12 +6436,25 @@ TESTS.C15 = async function C15() {
     let dBad = 0; for (const s of asst.drawn) { const o = oAsstCounts(ctx, parts, s.d, D); for (let k = s.k0; k < s.k1; k++) if (o[k] !== s.n) { dBad++; if (!ex) ex = `posé ${dayLabelShort(s.d)} ${hm(15 * k)} : ${s.n}, oracle ${o[k]}`; break; } }
     return { bad, dBad, ex, drawn: asst.drawn.length, all: vdays.reduce((a, d) => a + [...oAsstCounts(ctx, parts, d, D)].filter((x) => x === parts.length).length, 0) }; };
   const h60 = heatCheck(60), aOk = h60.bad === 0 && h60.dBad === 0 && h60.drawn > 0;
+  // passe 13 : (f) niveaux lus à l'image = oracle, clair puis sombre, écarts de luminance ; (g) « tous » ; (h) légende = rendu ; (i) données de démo
+  const cnt60 = new Map(vdays.filter((d) => oCivil(d)[3] < 5).map((d) => [d, oAsstCounts(ctx, parts, d, 60)])), NP = parts.length;
+  const IL = await oHeatImage(ctx, cnt60, NP, false), legL = oLegendLab(), th0 = themePref; setTheme("dark"); await settle(); const ID = await oHeatImage(ctx, cnt60, NP, true), legD = oLegendLab(); setTheme(th0); await settle();
+  const fOk = [IL, ID].every((I) => I.n > 60 && I.bad === 0 && I.cnt[1] > 0 && I.cnt[2] > 0 && I.cnt[3] > 0 && I.dL[1] >= 8 && I.dL[2] >= 8);
+  const gOk = [IL, ID].every((I) => I.tous.checked >= 2 && I.tous.bad === 0 && I.tous.labels >= 1);
+  const legE = (leg, I) => [1, 2, 3].map((i) => (leg[i - 1] && I.med[i] ? oDE(leg[i - 1], I.med[i]) : 99)), eLL = legE(legL, IL), eLD = legE(legD, ID), hOk = [...eLL, ...eLD].every((e) => e < 3);
+  let nAll = 0; const allTxt = []; for (const [d, c] of cnt60) for (let k = 0; k < c.length;) { if (c[k] !== NP) { k++; continue; } let r = k; while (r < c.length && c[r] === NP) r++; const m = Math.floor((r - k - 1) / 4) + 1; nAll += m; allTxt.push(`${dayLabelShort(d)} ${hm(15 * k)}–${hm(15 * (r - 1) + 60)}`); k = r; }
+  const iOk = nAll >= 2;
+  const fmtI = (I, nm) => `${nm} : ${I.n} débuts lus, ${I.bad} ≠ oracle (par niveau ${I.cnt.join("/")}), L* médians ${I.med.map((m) => (m ? m[0].toFixed(1) : "—")).join(" / ")}, ΔL* fond→1 ${I.dL[0].toFixed(1)}, 1→2 ${I.dL[1].toFixed(1)}, 2→3 ${I.dL[2].toFixed(1)}${I.ex ? " ; " + I.ex : ""}`;
   // (b) molette au clavier : → (+15), → (+15), Fin (3 h), Début (15 min) ; après chaque cran, la frame suivante = oracle de la nouvelle durée
   const tr = $("twDur").querySelector(".tw-track"), steps = [["ArrowRight", 75], ["ArrowRight", 90], ["End", 180], ["Home", 15], ["PageUp", 75]], B = [];
   for (const [key, D] of steps) { const ev2 = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }); tr.dispatchEvent(ev2); const ms = asst.lastMs; await nextFrame(); await nextFrame(); const h = heatCheck(D); B.push({ key, D, got: asst.dur, ms, ...h, aria: tr.getAttribute("aria-valuetext") }); }
   const bOk = B.every((b) => b.got === b.D && b.bad === 0 && b.dBad === 0 && b.aria === durTxt(b.D));
   // (c) suggestions = oracle (durée 75 min)
   const now = nowUtc(), sE = asst.sugg.map((q) => `${q.d}@${q.k}:${q.n}`), sO = oAsstSugg(ctx, parts, asst.from, asst.horizon, asst.dur, now), cOk = sE.join() === sO.join() && sE.length === 3;
+  // (j) passe 13 : suggestions des jours affichés présentes dans l'arbre accessible, texte = oracle (jour par Intl, heures par Intl)
+  await mirrorWait(); const treeS = [...document.querySelectorAll('#a11yTree [data-kind="sugg"]')].map((e) => e.textContent);
+  const wantS = sO.map((x, i) => { const [d, r] = x.split("@"), [k, n] = r.split(":").map(Number), u0 = oLocalToUtc(+d, 0) + k * 900000; return { d: +d, t: `Suggestion ${i + 1}, ${oA11yDay(+d)}, ${oHmU(u0)} – ${oHmU(u0 + 75 * 60000)}, ${n === parts.length ? "tous libres" : `${n} participants libres sur ${parts.length}`}` }; }).filter((q) => vdays.includes(q.d)).map((q) => q.t);
+  const jOk = wantS.length >= 1 && treeS.length === wantS.length && wantS.every((t) => treeS.includes(t));
   // (d) coût d'un changement de durée : 12 participants × 8 semaines (56 jours), courses mémorisées
   asstRecalc(56); const T = []; for (const D of [30, 45, 60, 90, 120, 75]) { asst.dur = D; T.push(asstRecalc(56)); } asstSetDur(75, false); asstRecalc();
   const tMax = Math.max(...T), tMed = T.slice().sort((a, b) => a - b)[3], dOk = tMax < 16.7;
@@ -6246,7 +6477,92 @@ TESTS.C15 = async function C15() {
     chk("c", "3 meilleures suggestions = oracle", cOk, `moteur ${sE.map((x) => { const [d, r] = x.split("@"); return dayLabelShort(+d) + " " + hm(15 * +r.split(":")[0]) + " (" + r.split(":")[1] + ")"; }).join(", ")} / oracle ${sO.map((x) => { const [d, r] = x.split("@"); return dayLabelShort(+d) + " " + hm(15 * +r.split(":")[0]) + " (" + r.split(":")[1] + ")"; }).join(", ")}`),
     chk("d", "coût d'un changement de durée < 1 frame (12 participants × 8 semaines)", dOk, `${T.map((t) => t.toFixed(2)).join(" / ")} ms (médiane ${tMed.toFixed(2)}, max ${tMax.toFixed(2)})`),
     chk("e", "clic : fantôme avec les invités ; Échap annule au bit près ; Entrée crée la série attendue ; annuler au bit près", eOk, `fantôme ${ghostOk ? "= suggestion (11 invités)" : "≠"}, Échap ${pxd === 0 ? "image identique" : pxd + " octet(s) ≠"}, Entrée ${created ? "série créée" : "≠"}, annuler ${undoOk ? "=" : "≠"}`),
+    chk("f", "niveaux de la carte lus dans les pixels (hors blocs) = niveau de l'oracle pour chaque début ; ΔL* ≥ 8 entre niveaux voisins, clair et sombre", fOk, `${fmtI(IL, "clair")} — ${fmtI(ID, "sombre")}`),
+    chk("g", "créneaux « tous » : contour plein d'accent (bords gauche et haut, ΔE < 12) et pastille « tous » lue dans la passe texte, clair et sombre", gOk, `clair : ${IL.tous.checked} zone(s) contrôlée(s), ${IL.tous.bad} ≠, ${IL.tous.labels} pastille(s), ${IL.tous.skipped} écartée(s) (bloc) ; sombre : ${ID.tous.checked}, ${ID.tous.bad} ≠, ${ID.tous.labels} pastille(s)${IL.tous.ex ? " ; " + IL.tous.ex : ""}${ID.tous.ex ? " ; " + ID.tous.ex : ""}`),
+    chk("h", "légende : pastilles des 3 niveaux = couleur lue dans le rendu (ΔE < 3), clair et sombre", hOk, `ΔE clair ${eLL.map((e) => e.toFixed(2)).join(" / ")}, sombre ${eLD.map((e) => e.toFixed(2)).join(" / ")}`),
+    chk("j", "arbre accessible : suggestions des jours affichés = oracle (texte complet)", jOk, `arbre [${treeS.join(" ; ")}] / oracle [${wantS.join(" ; ")}]`),
+    chk("i", "semaine de démo : au moins 2 réunions d'une heure où les 12 participants sont libres (oracle)", iOk, `${nAll} réunion(s) d'1 h sans chevauchement : ${allTxt.join(", ") || "aucune"}`),
   ], rastered: stats.rasterTotal, oracle: 0, extra: { B, T } };
+};
+
+// ============================================================ passe 13 — UC-C16 : bande agrégée des agendas des autres
+// Oracle : plages occupées par Intl (oBusyUtc), intervalles maximaux à ensemble constant (oAggIv), niveau et géométrie px de la spécification
+// (oMeetPx), luminance lue dans les pixels (oLab), textes et heures formatés ici (Intl). Ne lit pas les défauts ; du moteur, seulement ce qui est
+// montré : pixels, DOM du popover, lignes de l'info-bulle dessinée, arbre accessible.
+const OFR_DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const oA11yDay = (d) => { const c = oCivil(d); return OFR_DAY.format(new Date(Date.UTC(c[0], c[1] - 1, c[2]))); };
+const oHmU = (u) => { const p = oParts(u); return `${String(p[3]).padStart(2, "0")}:${String(p[4]).padStart(2, "0")}`; };
+const oAggText = (m, P, a, b) => `${m} personne${m > 1 ? "s" : ""} occupée${m > 1 ? "s" : ""} sur ${P}, ${oHmU(a)} – ${oHmU(b)}`;
+function oBandWidth(capOff, capOn, v, GD) {   // largeur (px CSS) entre le bord droit d'une colonne et le pixel le plus à gauche changé par les agendas
+  const dpr = cam.dpr, R = Math.round, free = GD.all.map((r) => [r.x0 - 3 * dpr, r.y0 - 3 * dpr, r.x1 + 3 * dpr, r.y1 + 3 * dpr]), b = String(capOn.fmt).startsWith("bgra");
+  let maxW = 0, n = 0, ex = null;
+  for (let y = R(52 * dpr); y < capOn.H; y++) for (let x = 0; x < capOn.W; x++) { const o = y * capOn.bpr + 4 * x;
+    if (Math.abs(capOn.px[o] - capOff.px[o]) <= 12 && Math.abs(capOn.px[o + 1] - capOff.px[o + 1]) <= 12 && Math.abs(capOn.px[o + 2] - capOff.px[o + 2]) <= 12) continue;
+    if (free.some((f) => x >= f[0] && x <= f[2] && y >= f[1] && y <= f[3])) continue;
+    const k = Math.floor(v.x0 + (x + 0.5) / v.S); if (k < 0 || k > 6) continue; const wpx = (R((k + 1 - v.x0) * v.S) - x) / dpr; n++; if (wpx > maxW) { maxW = wpx; ex = `x ${x}, y ${y}`; } }
+  void b; return { maxW, n, ex };
+}
+TESTS.C16 = async function C16() {
+  freshModel(); if (asst.open) asstOpen(false); for (const p of [...meet.on]) setPerson(p, false); closeBandPop();
+  const ctx = oCtx(cloneSeries()), dpr = cam.dpr; let A = todayDay + 7; A -= oCivil(A)[3];
+  const vw = levelTarget("W", A, 8 * 60); setCam(vw); nudge(); await settle(); await settle(); await nextFrame();
+  const capOff = await captureNext();
+  const all = AGENDAS.map((a) => a.id); for (const p of all) setPerson(p, true); await settle(); await settle(); await nextFrame();
+  const img = await sampleFrame(ctx), capOn = img.cap, v = capOn.view, GD = oMeetPx(ctx, v), P = all.length;
+  // (a) largeur des bandes mesurée à l'image (différence avec / sans agendas, hors contours des créneaux communs)
+  const W11 = oBandWidth(capOff, capOn, v, GD), aOk = W11.n > 0 && W11.maxW <= 10;
+  // (b) intensité : pour chaque segment de la bande (oracle), luminance au centre → niveau le plus proche des cibles = niveau de l'oracle ; image = référence
+  const T = [oLab(...oHex("#f6f7f4"))[0], ...O_LV.light]; let nB = 0, badB = 0, exB = null; const seen = new Set();
+  for (const r of GD.agg) { const dk = oCivil(r.d)[3]; if (dk >= 5 || r.y1 - r.y0 < 4 * dpr || r.y0 < 52 * dpr || r.y1 > cam.H - 2) continue;
+    // point d'échantillonnage : le plus proche du centre à plus de 2 px des filets d'heure (le filet, sous la bande, l'assombrit)
+    const top = oRowTop((r.d - dk) / 7) + A_BAND, hl = []; for (let h = 0; h <= 25; h++) hl.push((top + h - v.y0) * v.Sy); let ys = null;
+    for (let y = Math.ceil(r.y0 + dpr); y <= Math.floor(r.y1 - dpr - 1); y++) if (!hl.some((q) => Math.abs(y - q) <= 2 * dpr) && (ys === null || Math.abs(y - (r.y0 + r.y1) / 2) < Math.abs(ys - (r.y0 + r.y1) / 2))) ys = y;
+    if (ys === null) continue;
+    const lab = oLab(...oPix(capOn, Math.round((r.x0 + r.x1) / 2), ys)); let got = 0; for (let i = 1; i < 4; i++) if (Math.abs(lab[0] - T[i]) < Math.abs(lab[0] - T[got])) got = i;
+    nB++; seen.add(r.lv); if (got !== r.lv) { badB++; if (!exB) exB = `${dayLabelShort(r.d)} ${oHmU(r.u0)} : niveau lu ${got} (L* ${lab[0].toFixed(1)}), oracle ${r.lv} (${r.who.length} occupés sur ${P})`; } }
+  const bOk = nB >= 10 && badB === 0 && seen.size >= 2 && img.ratio <= 1e-4;
+  // (c) clic = popover UI SDK, survol = info-bulle : personnes occupées = oracle (segment choisi : avec la dernière personne si possible)
+  const cand = GD.agg.filter((r) => oCivil(r.d)[3] < 5 && r.y1 - r.y0 >= 12 * dpr && r.y0 > 60 * dpr && r.y1 < cam.H - 10 * dpr), tg = cand.find((r) => r.who.includes(P - 1)) || cand[0];
+  let C = { ok: false, ex: "aucun segment cliquable" };
+  if (tg) { const cx = Math.round((tg.x0 + tg.x1) / 2), cy = Math.round((tg.y0 + tg.y1) / 2), want = tg.who.map((p) => AGENDAS[p].name), wantT = oAggText(tg.who.length, P, tg.u0, tg.u1);
+    HANDLERS.pointerdown(ev(cx, cy, { id: 61 })); HANDLERS.pointerup(ev(cx, cy, { id: 61 })); await nextFrame(); await nextFrame(); await waitMs(60);
+    const pop = $("bandPop"), open = !!pop && !pop.hidden, got = [...$("bpList").querySelectorAll("li")].map((li) => li.firstElementChild.nextElementSibling.firstChild.textContent), gotT = $("bpTitle").textContent;
+    closeBandPop(); await nextFrame();
+    HANDLERS.pointermove(ev(cx, cy, { id: 91, type: "mouse" })); await nextFrame(); await nextFrame(); const tip = bandTip ? bandTip.lines.slice() : null; hover.on = false; await nextFrame();
+    const popOk = open && gotT === wantT && got.join("|") === want.join("|"), tipOk = !!tip && tip[0] === wantT && tip.slice(1).join("|") === want.join("|");
+    C = { ok: popOk && tipOk, ex: `segment ${dayLabelShort(tg.d)} ${oHmU(tg.u0)}–${oHmU(tg.u1)} (${tg.who.length} occupés) : popover ${open ? "ouvert" : "FERMÉ"} « ${gotT} » [${got.join(", ")}] ${popOk ? "= oracle" : `≠ oracle « ${wantT} » [${want.join(", ")}]`} ; info-bulle ${tip ? `« ${tip[0]} » + ${tip.length - 1} nom(s)` : "absente"} ${tipOk ? "= oracle" : "≠ oracle"}` }; }
+  // (d) arbre accessible : un élément par intervalle (jours ouvrés visibles), texte = oracle ; Entrée sur le premier ouvre le popover correspondant
+  await mirrorWait(); let nD = 0, badD = 0, exD = null; const ppl = all.slice();
+  for (let d = A; d < A + 5; d++) { const want = oAggIv(d, ppl).map(([a, b, who]) => oAggText(who.length, P, a, b)), got = [...document.querySelectorAll(`#a11yTree [data-kind="busy"][data-day="${d}"]`)].map((e) => e.textContent);
+    nD += want.length; if (want.join("|") !== got.join("|")) { badD++; if (!exD) exD = `${dayLabelShort(d)} : arbre [${got.slice(0, 3).join(" ; ")}…] (${got.length}) / oracle [${want.slice(0, 3).join(" ; ")}…] (${want.length})`; } }
+  let actOk = false; { const el = document.querySelector(`#a11yTree [data-kind="busy"][data-day="${A}"]`); if (el) { el.click(); await nextFrame(); await waitMs(60); actOk = !$("bandPop").hidden && $("bpTitle").textContent === el.textContent; closeBandPop(); await nextFrame(); } }
+  const dOk = nD > 0 && badD === 0 && actOk;
+  // (e) 3 personnes (identifiants 0, 5, 9) : bandes individuelles compactes par rang (≤ 2 + 6·2 + 5 = 19 px), image = référence
+  for (const p of all) if (![0, 5, 9].includes(p)) setPerson(p, false); await settle(); await settle(); await nextFrame();
+  const img3 = await sampleFrame(ctx), G3 = oMeetPx(ctx, img3.cap.view), W3 = oBandWidth(capOff, img3.cap, img3.cap.view, G3), eOk = G3.bands.length > 0 && G3.agg.length === 0 && W3.maxW <= 19 && img3.ratio <= 1e-4;
+  // (f) créneaux libres communs (3 personnes) : arbre accessible = oracle (tous les créneaux, « affiché au survol » pour les autres) ; survol d'un
+  // créneau non dessiné → contour et libellé « libre · durée » = oracle, dans son contour
+  await mirrorWait(); let nF = 0, badF = 0, exF = null;
+  for (let d = A; d < A + 5; d++) { const fl = oFreeSlots(ctx, d, [0, 5, 9], meet.wh0, meet.wh1, meet.minDur), keep = new Set(fl.slice().sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0]).slice(0, 3).map((x) => x[0]));
+    const want = fl.map(([a, b]) => `Créneau libre commun, ${oA11yDay(d)}, ${oHmU(a)} – ${oHmU(b)}, ${oLibre(Math.round((b - a) / 60000)).slice(8)}${keep.has(a) ? "" : ", affiché au survol"}`), got = [...document.querySelectorAll(`#a11yTree [data-kind="free"][data-day="${d}"]`)].map((e) => e.textContent);
+    nF += want.length; if (want.join("|") !== got.join("|")) { badF++; if (!exF) exF = `${dayLabelShort(d)} : arbre [${got.join(" ; ")}] / oracle [${want.join(" ; ")}]`; } }
+  const hid = G3.all.filter((r) => !G3.free.some((f) => f.d === r.d && f.u0 === r.u0) && r.y1 - r.y0 > 20 * dpr && r.y0 > 60 * dpr && r.y1 < cam.H - 4 * dpr)[0] || G3.free.find((r) => r.y1 - r.y0 > 20 * dpr && r.y0 > 60 * dpr && r.y1 < cam.H - 4 * dpr);
+  let hovOk = false, hovEx = "aucun créneau visible";
+  if (hid) { HANDLERS.pointermove(ev(Math.round((hid.x0 + hid.x1) / 2), Math.round((hid.y0 + hid.y1) / 2), { id: 92, type: "mouse" })); await nextFrame(); await nextFrame(); await nextFrame();
+    const L = new Map(); for (const g of lastGl || []) if (g.k === "free") { if (!L.has(g.lb)) L.set(g.lb, []); L.get(g.lb).push(g); }
+    const lab = [...L.values()].find((G) => G[0].x >= hid.x0 && G[0].x < hid.x1 && G[0].y >= hid.y0 && G[0].y < hid.y1), txt = lab ? lab.map((g) => g.ch).join("") : "";
+    hovOk = txt.replace(/\s/g, "") === oLibre(hid.min).replace(/\s/g, ""); hovEx = `créneau ${dayLabelShort(hid.d)} ${oHmU(hid.u0)} ${G3.free.includes(hid) ? "(dessiné)" : "(non dessiné au repos)"} : libellé au survol « ${txt} » / oracle « ${oLibre(hid.min)} »`;
+    hover.on = false; HANDLERS.pointermove(ev(5, 5, { id: 92, type: "mouse" })); hover.on = false; await nextFrame(); }
+  const fOk = nF > 0 && badF === 0 && hovOk;
+  for (const p of [...meet.on]) setPerson(p, false); await settle();
+  return { test: "C16", checks: [
+    chk("a", "11 personnes : largeur totale des bandes mesurée à l'image ≤ 10 px (bord droit de chaque jour)", aOk, `${W11.maxW.toFixed(1)} px CSS au plus (${W11.n} pixels changés hors créneaux communs${W11.ex ? ", le plus à gauche en " + W11.ex : ""})`),
+    chk("b", "intensité de la bande agrégée lue dans les pixels = niveau de l'oracle (nombre d'occupés) ; image = référence", bOk, `${nB} segments lus, ${badB} ≠, niveaux vus ${[...seen].sort().join(", ")}, image ${pct(img.ratio)}${exB ? " ; " + exB : ""}`),
+    chk("c", "clic : popover UI SDK = personnes occupées (oracle) ; survol : info-bulle = oracle", C.ok, C.ex),
+    chk("d", "arbre accessible : « N personnes occupées sur 11, début – fin » = oracle ; activer ouvre le popover", dOk, `${nD} intervalles sur 5 jours ouvrés, ${badD} jour(s) ≠, activation ${actOk ? "✓" : "✗"}${exD ? " ; " + exD : ""}`),
+    chk("f", "créneaux libres communs : arbre accessible = oracle ; survol d'un créneau → libellé « libre · durée » = oracle dans son contour", fOk, `${nF} créneaux sur 5 jours ouvrés, ${badF} jour(s) ≠${exF ? " (" + exF + ")" : ""} ; ${hovEx}`),
+    chk("e", "3 personnes : bandes individuelles par rang (≤ 19 px), aucune bande agrégée, image = référence", eOk, `${G3.bands.length} segments individuels, ${W3.maxW.toFixed(1)} px CSS au plus, image ${pct(img3.ratio)}`),
+  ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { W11, W3 } };
 };
 
 // ============================================================ boucle de frame
@@ -6323,7 +6639,7 @@ function frameBody(now, pan, dc, dtIn) {
   tele.last = rec;
   if (testLog) testLog.push(rec);
   if (frameHook) frameHook(rec);
-  drawChrome(I, v); drawBarTip(I, v);
+  drawChrome(I, v); drawBarTip(I, v); drawBandTip(I, v);
   updateUI(now, v);
 }
 // glyphes « sous le seuil » : glyphe dont l'élément porteur (puce, bloc, barre, +N) est plus bas que la ligne de texte (moteur, compté par frame)
@@ -6653,6 +6969,7 @@ function bindInput() {
     if (lastItems && lastItems.compact && uOf() < 0.5 && y > HDR() * cam.dpr) { const [wx, wy] = screenToWorld(x, y); openAgenda(dayAtWorld(wx, wy)); return; }   // Mois étroit : agenda du jour
     if (lastItems) for (const q of lastItems.items) { const b = badgeRect(q); if (b && x >= b.x0 - 4 * cam.dpr && x <= b.x1 + 4 * cam.dpr && y >= b.y0 - 4 * cam.dpr && y <= b.y1 + 4 * cam.dpr) { openStack(q, x, y); return; } }
     closeStack();
+    if (!tool.it) { const ab = aggBandAt(x, y); if (ab) { openBandPop(ab); return; } }   // passe 13 : bande agrégée des agendas
     const it = tool.it;
     if (it && tool.shift) { selToggle(it.o.id); return; }   // Maj-clic : bascule dans la sélection
     msel.ids.clear(); sel.id = it ? it.o.id : null; sel.sid = it ? it.o.sid : 0; renderDetail();   // segment « suite » : même sélection que l'événement
@@ -6782,6 +7099,17 @@ function openStack(it, x, y) {
   const anchor = { getBoundingClientRect: () => { const rc = cv.getBoundingClientRect(); return new DOMRect(rc.left + b.x0 / cam.dpr, rc.top + b.y0 / cam.dpr, (b.x1 - b.x0) / cam.dpr, (b.y1 - b.y0) / cam.dpr); } };
   if (R && R.api && R.api.open) { if (R.open) R.open = false; R.api.open({ anchor }); }
 }
+// passe 13 : bande agrégée — clic (ou Entrée dans l'arbre accessible) = popover UI SDK avec les personnes occupées sur ce segment
+const bandPop = { open: false, seg: null };
+function openBandPop(r) {
+  bandPop.open = true; bandPop.seg = r; $("bpTitle").textContent = aggTitle(r);
+  $("bpList").innerHTML = r.who.map((p) => { const q = AGENDAS[p]; return `<li data-p="${p}"><i style="--sw:${q.col}"></i><span>${esc(q.name)}${q.city ? `<small>${esc(q.city)}</small>` : ""}</span></li>`; }).join("");
+  const R = $("bandRoot"), cv = $("gpu"), b = r.x1 !== undefined ? r : { x0: cam.W / 2 - 1, y0: cam.H / 2 - 1, x1: cam.W / 2 + 1, y1: cam.H / 2 + 1 };
+  const anchor = { getBoundingClientRect: () => { const rc = cv.getBoundingClientRect(); return new DOMRect(rc.left + b.x0 / cam.dpr, rc.top + b.y0 / cam.dpr, Math.max(1, (b.x1 - b.x0) / cam.dpr), Math.max(1, (b.y1 - b.y0) / cam.dpr)); } };
+  if (R && R.api && R.api.open) { if (R.open) R.open = false; R.api.open({ anchor }); }
+  return r;
+}
+function closeBandPop() { if (!bandPop.open) return; bandPop.open = false; const R = $("bandRoot"); if (R && R.open) R.open = false; }
 function closeStackState() { if (!stack.open) return; stack.open = false; if (agenda.open && agenda.day === null) closeAgenda(); }
 function closeStack() { if (!stack.open) return; closeStackState(); const R = $("stackRoot"); if (R && R.open) R.open = false; }
 function closeAgenda() { agenda.open = false; agenda.day = null; $("agenda").className = "agenda"; }
@@ -6815,6 +7143,7 @@ function bindUiSdk() {
   cmd.announcement = (c) => (c.type !== "results" ? null : pal.parse ? palDescribe(pal.parse) + (pal.results.length > 1 ? `, ${pal.results.length - 1} autre${pal.results.length > 2 ? "s" : ""} résultat${pal.results.length > 2 ? "s" : ""}` : "") : "Aucune commande reconnue");
   // « +N » : fermeture par UI SDK (Échap, clic extérieur, focus sorti) → état du moteur
   $("stackRoot").addEventListener("openchange", (e) => { if (!e.detail.value) closeStackState(); });
+  $("bandRoot").addEventListener("openchange", (e) => { if (!e.detail.value) { bandPop.open = false; } });
   // choix récurrent : la valeur du bouton de fermeture choisi ; Échap = annuler
   $("recDlg").addEventListener("openchange", (e) => { if (e.detail.value || !pendRec) return; const v = e.detail.returnValue; resolveRec(v === "one" || v === "all" || v === "following" ? v : null); });
   // Échap depuis le panneau de détail : retour du focus à l'événement dans l'arbre accessible
@@ -6884,6 +7213,7 @@ function mirrorSpecOf(V) {
     }
     // passe 12 : créneaux libres communs (tous, y compris ceux qui ne sont pas dessinés) et suggestions de l'assistant
     if (meet.on.size && !bugs.meetOverlay) for (const x of freeRanked(d)) items.push({ key: `free:${d}:${x.iv[0]}`, kind: "free", day: d, t: utcToLocal(x.iv[0])[1], text: `Créneau libre commun, ${a11yDay(d)}, ${a11yHm(x.iv[0])} – ${a11yHm(x.iv[1])}, ${durTxt(Math.round((x.iv[1] - x.iv[0]) / MIN_MS))}${x.top ? "" : ", affiché au survol"}` });
+    if (meetAgg()) for (const [u0, u1, who] of aggBusy(d)) items.push({ key: `busy:${d}:${u0}`, kind: "busy", day: d, t: utcToLocal(u0)[1], text: aggTitle({ u0, u1, who, N: meet.on.size }) });   // passe 13 : bande agrégée
     if (asst.open) asst.sugg.forEach((q, i) => { if (q.d === d) items.push({ key: `sugg:${i}:${q.u0}`, kind: "sugg", day: d, t: utcToLocal(q.u0)[1], text: `Suggestion ${i + 1}, ${a11yDay(d)}, ${a11yHm(q.u0)} – ${a11yHm(q.u0 + asst.dur * MIN_MS)}, ${q.all ? "tous libres" : `${q.n} participants libres sur ${q.of}`}` }); });
     return { day: d, head: a11yDay(d), items };
   });
@@ -7052,6 +7382,7 @@ function mirrorActivate(el) {
   }
   if (kind === "day") { if (mirror.spec && mirror.spec.L === "Y") goLevel("M", d); else goLevel("D", d, 8 * 60); }
   if (kind === "sugg") { const i = +el.getAttribute("value").split(":")[1]; asstPick(i, false); return; }
+  if (kind === "busy") { const u = +el.getAttribute("value").split(":")[2], sg = aggBusy(d).find((q) => q[0] === u); if (!sg) return; const r = lastView && aggBandRects(lastView).find((q) => q.d === d && q.u0 === u); openBandPop(r || { d, u0: sg[0], u1: sg[1], who: sg[2], N: meet.on.size }); return; }
   if (kind === "free") { const u = +el.getAttribute("value").split(":")[2]; freeHover.d = d; freeHover.u = u; textRev++; sayA(el.textContent); }
 }
 // moteur → arbre : une sélection faite dans le canvas (clic, clavier du moteur, tests) déplace l'arrêt de tabulation, et le focus quand il
@@ -7139,7 +7470,7 @@ function bindUI() {
   $("btnClear").addEventListener("click", () => resetCache());
   $("drawerBtn").addEventListener("click", () => { const s = $("side"), open = !/open/.test(s.className); s.className = "side" + (open ? " open" : ""); $("drawerBtn").setAttribute("aria-expanded", String(open)); });
   for (const t of ALL_TESTS) $("btn" + t).addEventListener("click", () => runTest(t));
-  for (const b of Object.keys(bugs)) $("bug" + b).addEventListener("change", (e) => { bugs[b] = e.target.checked; resetDerived(); });
+  for (const b of Object.keys(bugs)) $("bug" + b).addEventListener("change", (e) => { bugs[b] = e.target.checked; if (b === "heatFlat" || b === "heatLegendMismatch") { PALS.light = makePal(false); PALS.dark = makePal(true); PAL = PALS[theme]; heatVars(); } resetDerived(); });
   $("btnAll").addEventListener("click", async () => { for (const t of ALL_TESTS) await runTest(t); });
   if (typeof matchMedia === "function") { const mq = matchMedia("(prefers-color-scheme: dark)"); if (mq && mq.addEventListener) mq.addEventListener("change", () => { if (themePref === "auto") setTheme("auto"); }); }
 }
