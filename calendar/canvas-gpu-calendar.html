@@ -111,6 +111,8 @@ details.sec[open]>summary::after{content:"−"}
 .det .when small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .det .kv dd{font-family:var(--font-ui);font-size:13px;white-space:normal;text-align:left}
 .det .kv{grid-template-columns:84px 1fr}
+.det-cal{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.det-cal select,.asst select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
 .glist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto}
 .glist li{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}
 .glist i{align-self:stretch;border-radius:2px;background:var(--sw)}
@@ -191,6 +193,27 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
 .toast[data-leaving]{opacity:0;transition:opacity 160ms}
 .btn.add{font-size:18px;line-height:18px;padding:6px 10px}
 .meet-opts{font-size:12.5px;color:var(--muted);gap:10px}
+/* passe 12 : assistant « Trouver un créneau » */
+.asst{scroll-margin-top:64px;display:flex;flex-direction:column;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.asst[hidden]{display:none}
+.asst-h{display:flex;align-items:center;gap:8px}
+.asst-h b{font-weight:500;font-size:14px}
+.asst-h span{flex:1 1 auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.asst-h .btn{border:0;background:transparent}
+.asst-pd summary{cursor:pointer;font-size:12.5px;color:var(--muted);padding:4px 0}
+.asst-pd summary span{font-variant-numeric:tabular-nums}
+.asst-p{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.asst-p label{font-size:12.5px;gap:6px;min-height:26px}
+.asst-p i{width:8px;height:8px;border-radius:2px;background:var(--sw);flex:0 0 auto}
+.asst-p small{color:var(--muted);font-size:11px;font-family:var(--font-data)}
+.asst-d{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.asst-d .tw-v{min-width:4.2em}
+.asst-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:11.5px}
+.asst-leg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.asst-leg small{flex:1 0 100%;font-size:11.5px}
+.asst-leg i{display:inline-block;width:14px;height:10px;border-radius:2px;background:var(--accent)}
+.asst-leg .lg0{opacity:.08}.asst-leg .lg1{opacity:.18}.asst-leg .lg2{opacity:.3;box-shadow:inset 3px 0 0 var(--accent)}
+.res button[aria-current="true"]{background:var(--panel-2);box-shadow:inset 2px 0 0 var(--accent)}
 #btnShare[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .share-t{margin:0;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 .share-t.muted{color:var(--muted)}
@@ -242,6 +265,8 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
     transform:translateY(calc(100% - 56px));transition:transform 260ms cubic-bezier(.2,.7,.2,1);box-shadow:0 -8px 24px rgba(0,0,0,.18);
     padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);overscroll-behavior:contain}
   .side.open{transform:none}
+  .side.open.half{height:min(50vh,440px)}   /* passe 12 : assistant ouvert, la carte de chaleur reste visible au-dessus du tiroir */
+  .asst-p label{min-height:44px}
   .drawer-handle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;height:56px;padding:0 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
   .drawer-handle::before{content:"";width:32px;height:4px;border-radius:2px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
   .drawer-handle b{font-weight:500;font-size:15px;white-space:nowrap}
@@ -261,7 +286,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
 </style>
 
 <div class="app" id="app">
-  <div class="stage" id="stage">
+  <main class="stage" id="stage" aria-label="Calendrier">
     <div class="toolbar">
       <h1 class="period" id="period" aria-live="polite">—</h1>
       <div class="tools">
@@ -295,7 +320,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
       <div class="perfhud" id="perfHud" hidden aria-live="off"></div>
       <ui-alert-dialog id="recDlg"><ui-alert-dialog-content class="popover" id="recPop" inline hidden>
         <ui-alert-dialog-title class="rec-q" id="recMsg">Événement récurrent</ui-alert-dialog-title>
-        <div class="row"><ui-alert-dialog-close value="one"><button type="button" class="btn primary" id="recOne">Cette occurrence</button></ui-alert-dialog-close><ui-alert-dialog-close value="all"><button type="button" class="btn" id="recAll">Toutes les occurrences</button></ui-alert-dialog-close><ui-alert-dialog-close value="cancel"><button type="button" class="btn" id="recCancel">Annuler</button></ui-alert-dialog-close></div>
+        <div class="row"><ui-alert-dialog-close value="one"><button type="button" class="btn primary" id="recOne">Cette occurrence</button></ui-alert-dialog-close><ui-alert-dialog-close value="following"><button type="button" class="btn" id="recFollow">Cette occurrence et les suivantes</button></ui-alert-dialog-close><ui-alert-dialog-close value="all"><button type="button" class="btn" id="recAll">Toutes les occurrences</button></ui-alert-dialog-close><ui-alert-dialog-close value="cancel"><button type="button" class="btn" id="recCancel">Annuler</button></ui-alert-dialog-close></div>
       </ui-alert-dialog-content></ui-alert-dialog>
       <ui-dialog id="palDlg" modal="trap-focus"><ui-dialog-content class="palette" id="palette" inline hidden initial-focus="#palInput">
         <ui-dialog-title class="vh">Palette de commandes</ui-dialog-title>
@@ -314,7 +339,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
       </section>
       <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
     </div>
-  </div>
+  </main>
 
   <aside class="side" id="side" aria-label="Calendriers, recherche, événement, tests et moteur">
     <button type="button" class="drawer-handle" id="drawerBtn" aria-expanded="false" aria-controls="side"><b id="drawerTitle">Calendrier</b><span id="drawerInfo">—</span></button>
@@ -346,7 +371,18 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
       <h2>Rencontrer… <span id="meetInfo"></span></h2>
       <ul class="cals" id="people"></ul>
       <div class="row meet-opts"><label>Heures ouvrées <input type="time" id="meetH0" value="09:00" step="900"> – <input type="time" id="meetH1" value="18:00" step="900"></label><label>Durée min. <select id="meetDur"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 h</option></select></label></div>
-      <p class="note">Plages occupées : une fine bande hachurée par personne, à sa couleur, au bord droit de chaque jour ; créneaux libres communs (avec vos événements) en pointillés, vue Semaine et Jour.</p>
+      <p class="note">Plages occupées : une fine bande hachurée par personne, à sa couleur, au bord droit de chaque jour, interrompue par vos événements ; les trois plus longs créneaux libres communs du jour en pointillés (les autres au survol et dans la version accessible), vue Semaine et Jour.</p>
+      <div class="row"><button type="button" class="btn" id="btnAsst" aria-expanded="false" aria-controls="asst">Trouver un créneau</button></div>
+      <div class="asst" id="asst" hidden role="region" aria-labelledby="asstTitle">
+        <div class="asst-h"><b id="asstTitle">Trouver un créneau</b><span id="asstInfo"></span><button type="button" class="btn icon" id="btnAsstClose" aria-label="Fermer l'assistant">×</button></div>
+        <div class="asst-d"><span id="durLbl">Durée</span>
+          <div class="tw" id="twDur" role="group" aria-labelledby="durLbl" title="Durée (flèches, Page, Début, Fin)"><button type="button" class="tw-b" data-step="-1" tabindex="-1" aria-label="15 minutes de moins">−</button><span class="tw-track" role="slider" tabindex="0" aria-label="Durée de la réunion" aria-valuemin="15" aria-valuemax="180" aria-valuenow="60" aria-valuetext="1 h"><canvas class="tw-cv"></canvas></span><output class="tw-v">1 h</output><button type="button" class="tw-b" data-step="1" tabindex="-1" aria-label="15 minutes de plus">+</button></div>
+        </div>
+        <p class="note asst-leg"><span><i class="lg0"></i> moins d'un quart libres</span><span><i class="lg1"></i> la plupart</span><span><i class="lg2"></i> tous libres</span><small>Teinte = part des participants libres pour une réunion qui commence là.</small></p>
+        <ul class="res" id="asstSugg" aria-label="Meilleurs créneaux"></ul>
+        <div class="row" id="asstAct" hidden><button type="button" class="btn primary" id="asstCreate">Créer la réunion</button><button type="button" class="btn" id="asstCancel">Annuler</button></div>
+        <details class="asst-pd" id="asstPd" open><summary>Participants <span id="asstPn"></span></summary><ul class="asst-p" id="asstPeople" aria-label="Participants"></ul></details>
+      </div>
     </section>
 
     <section class="sec">
@@ -378,7 +414,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
     </section>
 
     <section class="sec">
-      <h2>Tests <span>UC-C1…C10</span></h2>
+      <h2>Tests <span>UC-C1…C15</span></h2>
       <div class="utest">
         <div class="row"><button type="button" class="btn primary" id="btnC1">UC-C1 Zoom continu</button><label class="chk"><input type="checkbox" id="bugplusPrev"> Défaut : +N de la frame précédente</label><label class="chk"><input type="checkbox" id="bugyearJump"> Défaut : jours qui sautent à mi-transition Année</label><label class="chk"><input type="checkbox" id="bugoverlapFade"> Défaut : mois voisins non éteints en vol</label><label class="chk"><input type="checkbox" id="bugnoLayoutCache"> Défaut : sans cache de mise en page</label><label class="chk"><input type="checkbox" id="bugnoEvict"> Défaut : cache de tuiles sans éviction</label><label class="chk"><input type="checkbox" id="bugnoScissor"> Défaut : scène non coupée sous l'en-tête</label><label class="chk"><input type="checkbox" id="bugstaticChrome"> Défaut : en-tête et gouttière non repliés en Année</label><label class="chk"><input type="checkbox" id="bugghostLabels"> Défaut : numéros du Mois laissés à 0,15 en Année</label><label class="chk"><input type="checkbox" id="bugblurText"> Défaut : glyphes rastérisés en px CSS puis agrandis</label></div>
         <div class="verdict" id="vC1">Zoom continu Année → Mois → Semaine → Jour puis retour en 3 s. (a) cellules de jour (mini-mois, rangées et positions intermédiaires), puces et blocs, colonnes ou cascade, compteurs +N = oracle à chaque frame ; (b) 0 trou, 0 glyphe sous le seuil, aucune frame vide ; (c) bords et texte nets à l'arrêt, image = référence.</div>
@@ -396,7 +432,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         <div class="verdict" id="vC4">Pincements verticaux puis horizontaux, balayage avec inertie, double tap, appui long et création, déplacement. État final = attendu (hachage), 0 trou, pan calé, image = référence.</div>
       </div>
       <div class="utest">
-        <div class="row"><button type="button" class="btn primary" id="btnC5">UC-C5 Palette et langage naturel</button><label class="chk"><input type="checkbox" id="bugghostUnpacked"> Défaut : fantôme non empaqueté (voile pleine colonne)</label><label class="chk"><input type="checkbox" id="bugjeudiPasse"> Défaut : jour de semaine dans le passé</label></div>
+        <div class="row"><button type="button" class="btn primary" id="btnC5">UC-C5 Palette et langage naturel</button><label class="chk"><input type="checkbox" id="bugghostUnpacked"> Défaut : fantôme non empaqueté (voile pleine colonne)</label><label class="chk"><input type="checkbox" id="bugjeudiPasse"> Défaut : jour de semaine dans le passé</label><label class="chk"><input type="checkbox" id="bugghostInPlusN"> Défaut : fantôme replié dans un « +N »</label></div>
         <div class="verdict" id="vC5">(a) 50 phrases en français (« maintenant » figé) : analyse du moteur = analyseur oracle écrit à part ; (b) palette ⌘K : fantôme à la géométrie de l'oracle amené dans la vue, Entrée crée la série attendue (image = référence), Échap annule ; (c) aller à une date, niveau, filtres, recherche floue.</div>
       </div>
       <div class="utest">
@@ -404,7 +440,7 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         <div class="verdict" id="vC6">(a) groupe de 5 événements sur 3 jours (Maj-clic) déplacé d'un jour : ré-empaquetés = union source/destination, image = référence ; (b) annuler/rétablir en une opération, bit à bit ; (c) ordre spatial des flèches = oracle, ⌥↓/⌥→ ; (d) lasso = oracle, ⌘C/⌘V, ⌥-glisser.</div>
       </div>
       <div class="utest">
-        <div class="row"><button type="button" class="btn primary" id="btnC7">UC-C7 Agendas des autres</button><label class="chk"><input type="checkbox" id="bugmeetOverlay"> Défaut : agendas en recouvrement de toute la colonne</label><label class="chk"><input type="checkbox" id="bugfreeOffByDst"> Défaut : New York sans heure d'été</label></div>
+        <div class="row"><button type="button" class="btn primary" id="btnC7">UC-C7 Agendas des autres</button><label class="chk"><input type="checkbox" id="bugmeetOverlay"> Défaut : agendas en recouvrement de toute la colonne</label><label class="chk"><input type="checkbox" id="bugfreeOffByDst"> Défaut : New York sans heure d'été</label><label class="chk"><input type="checkbox" id="bugslotNoise"> Défaut : tous les créneaux libres</label><label class="chk"><input type="checkbox" id="bugbandOverlap"> Défaut : bandes sur les blocs</label></div>
         <div class="verdict" id="vC7">(a) plages occupées et créneaux communs = oracle (Intl, fusion d'intervalles) sur 5 journées dont l'écart de 5 h ; (b) activer une personne ne rastérise que ses tuiles, image = référence ; (c) pan avec couches.</div>
       </div>
       <div class="utest">
@@ -416,6 +452,26 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
       <div class="utest">
         <div class="row"><button type="button" class="btn primary" id="btnC10">UC-C10 Accessibilité</button><label class="chk"><input type="checkbox" id="bugmirrorStale"> Défaut : arbre non mis à jour après un pan</label><label class="chk"><input type="checkbox" id="bugfocusLost"> Défaut : Échap ne rend pas le focus</label><label class="chk"><input type="checkbox" id="bugringDesync"> Défaut : anneau du moteur non synchronisé</label></div>
         <div class="verdict" id="vC10">(a) arbre accessible = événements visibles de l'oracle (identifiants, jours, horaires, noms) en Année, Mois, Semaine, Jour et bande de 9 jours ; (b) clavier : Tab, flèches, Entrée, Échap, ordre = ordre spatial de l'oracle, anneau synchronisé, focus rendu ; (c) palette : piège du focus, Échap rend le focus au bouton +, aria-activedescendant ; (d) pan de 4 semaines : arbre à jour en un rafraîchissement, 0 accès DOM pendant le geste.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC11">UC-C11 Cascade en colonne étroite</button><label class="chk"><input type="checkbox" id="bugcascadeBleed"> Défaut : texte du bloc du dessous sous celui du dessus</label></div>
+        <div class="verdict" id="vC11">Huit blocs en cascade (téléphone, vue Jour ; bureau, 3 jours) : (a) aucun pixel de l'encre du bloc inférieur dans la zone recouverte par le bloc supérieur (classification par couleurs, géométrie de l'oracle) ; (b) chaque glyphe dans la partie visible de son bloc ; (c) image = référence.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC12">UC-C12 Bande continue</button><label class="chk"><input type="checkbox" id="bugbandWeekJump"> Défaut : la page suivante saute à la semaine suivante</label></div>
+        <div class="verdict" id="vC12">Bande de 3 jours ancrée un mercredi, 12 h : (a) défiler d'une page = les 3 jours suivants, mêmes heures (oracle de la bande) ; (b) à mi-défilement, les deux pages = oracle ; (c) retour : image au bit près ; (d) 24 h : accroche à la page.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC13">UC-C13 Portée d'une modification récurrente</button><label class="chk"><input type="checkbox" id="bugrecurScopeAll"> Défaut : toute la série sans demander</label></div>
+        <div class="verdict" id="vC13">Changer le calendrier d'une occurrence d'un hebdomadaire : (a) choix proposé (3 portées) ; (b) cette occurrence = exception ; (c) et les suivantes = scission ; (d) toutes ; déplacement « et les suivantes » ; occurrences = expanseur oracle ; (e) annuler au bit près.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC14">UC-C14 Recherche sur toute l'année</button><label class="chk"><input type="checkbox" id="bugsearchStaleMask"> Défaut : masque non mis à jour</label><label class="chk"><input type="checkbox" id="bugsearchAccent"> Défaut : accents non normalisés</label><label class="chk"><input type="checkbox" id="bugsearchRetile"> Défaut : tuiles refaites à chaque frappe</label></div>
+        <div class="verdict" id="vC14">(a) correspondances à chaque frappe = force brute (normalisation à part) ; (b) vue Année : cellules allumées = oracle ; (c) coût par frappe : 0 tuile, JS mesuré ; (d) Entrée : vol continu, sélection, focus dans l'arbre, annonce ; (e) Échap : image au bit près.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC15">UC-C15 Trouver un créneau</button><label class="chk"><input type="checkbox" id="bugslotTzIgnored"> Défaut : New York à l'heure de Paris</label><label class="chk"><input type="checkbox" id="bugslotHeatStale"> Défaut : chaleur non recalculée</label><label class="chk"><input type="checkbox" id="bugslotOffByOne"> Défaut : fenêtre d'un quart d'heure trop courte</label></div>
+        <div class="verdict" id="vC15">12 participants (Paris, New York, heures ouvrées propres, « libre / occupé ») : (a) carte de chaleur = force brute à la minute (Intl) ; (b) recalculée en direct à chaque cran de durée ; (c) 3 suggestions = oracle ; (d) coût par changement de durée ; (e) fantôme avec invités, Entrée crée, Échap au bit près.</div>
       </div>
       <div class="row"><button type="button" class="btn" id="btnAll">Lancer tous les tests</button></div>
       <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Verdict</th><th>Checks</th><th>Tuiles</th><th>Oracle px</th></tr></thead><tbody></tbody></table></div>
@@ -639,6 +695,8 @@ function buildModel(tierKey) {
       }
     }
   }
+  // passe 12 : disponibilité « libre » (TRANSP:TRANSPARENT) — travail solitaire, interruptible : n'occupe pas le créneau pour « Rencontrer… »
+  for (const s of M.series.values()) if (!s.rr && (s.title === "Lecture de spécifications" || s.title === "Préparer la présentation")) s.transp = "free";
   for (const s of M.series.values()) {
     if (s.rr) M.recurring.push(s.id);
     else { const w = weekOf(s.d0); for (let k = w; k <= weekOf(s.d0 + (s.allDay ? s.dur - 1 : crossDays(s.min, s.dur) + (s.tz === "ny" ? 1 : 0))); k++) { if (!M.singlesByWeek.has(k)) M.singlesByWeek.set(k, []); M.singlesByWeek.get(k).push(s.id); } }
@@ -657,7 +715,9 @@ function indexSingle(s, on) {
 // ------------------------------------------------------------ expansion RRULE du moteur (paresseuse, mémorisée par série)
 // Candidats (jours d'origine) dans l'ordre, COUNT compté avant EXDATE (RFC 5545), UNTIL inclus. Défaut C3 « utc » : l'heure des
 // occurrences est dérivée de l'instant UTC de DTSTART + n × 24 h (au lieu de l'heure locale), d'où 1 h de décalage après un changement d'heure.
-const bugs = { plusPrev: false, srcPack: false, utc: false, isoPinch: false, yearJump: false, overlapFade: false, lateHost: false, noLayoutCache: false, noEvict: false, noScissor: false, staticChrome: false, jeudiPasse: false, fixedOffset: false, groupPartialUndo: false, freeOffByDst: false, dropRecurrenceId: false, ghostLabels: false, blurText: false, anchorDrift: false, stripReflow: false, hourAnchorDrift: false, dstBandShift: false, slotNotWall: false, meetOverlay: false, ghostUnpacked: false, groupPanelStale: false, mirrorStale: false, focusLost: false, ringDesync: false };
+const bugs = { plusPrev: false, srcPack: false, utc: false, isoPinch: false, yearJump: false, overlapFade: false, lateHost: false, noLayoutCache: false, noEvict: false, noScissor: false, staticChrome: false, jeudiPasse: false, fixedOffset: false, groupPartialUndo: false, freeOffByDst: false, dropRecurrenceId: false, ghostLabels: false, blurText: false, anchorDrift: false, stripReflow: false, hourAnchorDrift: false, dstBandShift: false, slotNotWall: false, meetOverlay: false, ghostUnpacked: false, groupPanelStale: false, mirrorStale: false, focusLost: false, ringDesync: false,
+  // passe 12
+  ghostInPlusN: false, cascadeBleed: false, bandWeekJump: false, recurScopeAll: false, slotNoise: false, bandOverlap: false, searchStaleMask: false, searchAccent: false, searchRetile: false, slotTzIgnored: false, slotHeatStale: false, slotOffByOne: false };
 const work = { expand_weeks: 0, candidates: 0, days_packed: 0, rows_laned: 0, glyphs_emitted: 0, nodes_generated: 0 };
 const packedLog = { on: false, days: new Set() };
 function* candidates(s) {
@@ -692,7 +752,8 @@ function seriesDaysUpTo(s, maxDay) {
 }
 // occurrence : { id: "sid:orig", sid, orig, day, min, dur, allDay, days, cal, u0, u1 (instants UTC, horaires) }
 function makeOcc(s, orig, o) {
-  const day = o ? o.day : orig, dur = o ? o.dur : s.dur, oc = { id: s.id + ":" + orig, sid: s.id, orig, day, min: 0, dur, allDay: s.allDay, days: s.allDay ? dur : 1, cal: s.cal, u0: 0, u1: 0 };
+  const day = o ? o.day : orig, dur = o ? o.dur : s.dur, oc = { id: s.id + ":" + orig, sid: s.id, orig, day, min: 0, dur, allDay: s.allDay, days: s.allDay ? dur : 1, cal: o && o.cal !== undefined ? o.cal : s.cal, u0: 0, u1: 0 };
+  if (o && o.title !== undefined) oc.title = o.title;   // passe 12 : exception « cette occurrence » portant des champs (calendrier, titre)
   if (!s.allDay) {
     let min = o ? o.min : s.min;
     if (bugs.utc && s.rr && !o) { const u = localToUtc(s.d0, s.min) + (orig - s.d0) * DAY_MS, [dd, mm] = utcToLocal(u); min = mm + (dd - orig) * 1440; }
@@ -808,8 +869,32 @@ const strip = { on: false };
 let weekLock = null;
 function stripWeeks(v) { const a = Math.floor((v.x0 - 0.01) / 7), b = Math.floor((v.x0 + cam.W / v.S + 0.01) / 7), out = []; /* même tolérance que les colonnes (± 0,01 jour) */ for (let w = Math.max(model.w0, a); w <= Math.min(model.w1 - 1, b); w++) out.push(w); return out; }
 const pvOf = (v, w) => ({ x0: v.x0 - 7 * w, y0: rowTop(w) + v.y0, S: v.S, Sy: v.Sy });
-const vw = (v, w) => (strip.on ? pvOf(v, w) : v);   // vue de la rangée w : pseudo-vue en bande, la vue elle-même sinon
-function forWeeks(v, fn) { if (!strip.on) { fn(v, null); return; } for (const w of stripWeeks(v)) { const prev = weekLock; weekLock = w; try { fn(pvOf(v, w), w); } finally { weekLock = prev; } } }
+// passe 12 — bande continue dans le temps : sous les N jours de la bande viennent les N suivants (page p = jours décalés de p·N, ordonnée locale
+// décalée de p·RH). Au repos et pendant les zooms (molettes), bande bornée à sa page (comportement d'avant : C9) ; un défilement vertical
+// (molette, doigt, inertie) libère l'axe (strip.yFree) et les pages voisines s'affichent ; à l'arrêt la page la plus visible redevient la page 0
+// (décalage invisible). Défaut bandWeekJump : page suivante = mêmes jours de la semaine suivante (+ 7 jours).
+const STRIP_RH = A_BAND + 24;
+const stripN = (S = cam.S) => Math.max(1, Math.round((cam.W - GUT() * cam.dpr) / S));
+const stripShift = (S = cam.S) => (bugs.bandWeekJump ? 7 : stripN(S));
+function stripPages(v) { if (!strip.on || !strip.yFree) return [0]; const a = Math.floor(v.y0 / STRIP_RH), b = Math.floor((v.y0 + cam.H / v.Sy - 1e-9) / STRIP_RH), out = []; for (let p = a; p <= b; p++) out.push(p); return out; }
+const pageView = (v, p) => (p ? { x0: v.x0 + p * stripShift(v.S), y0: v.y0 - p * STRIP_RH, S: v.S, Sy: v.Sy } : v);
+// page qui occupe la plus grande part de la hauteur de scène (en-tête, dates, gouttière et titre suivent celle-ci)
+function stripMainPage(v) { const P = stripPages(v); if (P.length < 2) return P[0]; const y0 = v.y0 + HDR() * cam.dpr / v.Sy, y1 = v.y0 + cam.H / v.Sy; let best = P[0], bs = -1; for (const p of P) { const sh = Math.min((p + 1) * STRIP_RH, y1) - Math.max(p * STRIP_RH, y0); if (sh > bs + 1e-9) { bs = sh; best = p; } } return best; }
+const stripMainView = (v) => pageView(v, stripMainPage(v));
+// pseudo-vue de la rangée du jour d dans la page où il est visible (la page principale d'abord)
+function vwd(v, d) {
+  if (!strip.on) return v; const P = stripPages(v), m = stripMainPage(v), g = GUT() * cam.dpr / v.S;
+  for (const p of [m, ...P.filter((q) => q !== m)]) { const vp = pageView(v, p); if (d + 1 > vp.x0 + g + 1e-6 && d < vp.x0 + cam.W / v.S - 1e-6) return pvOf(vp, weekOf(d)); }
+  return pvOf(v, weekOf(d));
+}
+const vw = (v, w) => (strip.on ? vwd(v, 7 * w + 3) : v);   // compatibilité (jour du milieu de la semaine)
+function forWeeks(v, fn) { if (!strip.on) { fn(v, null); return; } for (const p of stripPages(v)) { const vp = pageView(v, p); for (const w of stripWeeks(vp)) { const prev = weekLock; weekLock = w; try { fn(pvOf(vp, w), w, p); } finally { weekLock = prev; } } } }
+// page la plus visible → page 0 (invisible : même image) ; puis axe borné (zoom des molettes, accroche)
+function stripNormalize() {
+  if (!strip.on || !strip.yFree) return; const [x0, y0] = worldRect(), p = stripMainPage({ x0, y0, S: cam.S, Sy: cam.Sy }); if (!p) return;
+  cam.cx += p * stripShift(); cam.cy -= p * STRIP_RH;
+}
+function stripBound() { if (!strip.on) return; stripNormalize(); strip.yFree = false; clampCam(); }
 const stripFirstDay = (v) => Math.floor(v.x0 + GUT() * cam.dpr / v.S + 1e-6);   // premier jour (au moins en partie) à droite de la gouttière
 const stripGutWeek = (v) => Math.floor(stripFirstDay(v) / 7);
 // molette des heures : h heures visibles ↔ Sy ; 24 h = la rangée entière (bande + 24 créneaux + une demi-unité) dans la hauteur sous l'en-tête
@@ -824,6 +909,7 @@ function clampCam() {
     cam.S = Math.min(Math.max(cam.S, (cam.W - g) / DAYS_MAX), cam.W - g); cam.Sy = Math.min(Math.max(cam.Sy, syOfHours(HOURS_MAX)), Math.max(SY_MAX(), syOfHours(HOURS_MIN)));
     const hw = cam.W / cam.S / 2; cam.cx = Math.min(Math.max(cam.cx, model.d0 - g / cam.S + hw), model.d1 - hw);
     const wG = Math.floor((cam.cx - hw + g / cam.S) / 7 + 1e-6), ya = -h / cam.Sy, yb = rowBot(wG) - rowTop(wG), hh = cam.H / cam.Sy / 2;
+    if (strip.yFree) { cam.cy = Math.min(Math.max(cam.cy, ya + hh - 400 * STRIP_RH), yb - hh + 400 * STRIP_RH); return; }   // passe 12 : défilement libre entre pages
     cam.cy = yb - ya < 2 * hh ? (ya + yb) / 2 : Math.min(Math.max(cam.cy, ya + hh), yb - hh);
     return;
   }
@@ -884,7 +970,10 @@ function packDay(d) {
     const members = new Map(); for (let q = g0; q < g1; q++) { const r = root(q); if (!members.has(r)) members.set(r, []); members.get(r).push(q); }
     for (const ms of members.values()) {
       if (ms.length < 2) continue;
-      const h = items[bugs.lateHost ? ms[ms.length - 1] : ms[0]];
+      // passe 12 : le fantôme de la palette (série GHOST_ID) est toujours l'hôte de son groupe replié — il reste visible et pousse un vrai
+      // événement dans le « +N » ; défaut ghostInPlusN : règle d'avant (le plus tôt), le fantôme peut disparaître dans un « +N » antérieur
+      const gq = bugs.ghostInPlusN ? -1 : ms.findIndex((q) => items[q].o.sid === GHOST_ID);
+      const h = items[gq >= 0 ? ms[gq] : bugs.lateHost ? ms[ms.length - 1] : ms[0]];
       for (const q of ms) { const it = items[q]; if (it === h) continue; it.host = h; h.hidden.push(it.id); h.y1d = Math.max(h.y1d, it.y1); }
     }
     let nc2 = 1;
@@ -930,6 +1019,8 @@ function cellEntries(d) { let c = cellCache.get(d); if (!c) { c = cellEntriesBui
 function cellEntriesBuild(d) {
   const R = rowLanes(weekOf(d)), ad = R.segs.filter((s) => s.s0 <= d && d <= s.s1), occ = new Set(ad.map((s) => s.lane));
   const timed = timedOf(d).sort((x, y) => x.u0 - y.u0 || y.dur - x.dur || (x.id < y.id ? -1 : 1));
+  // passe 12 : fantôme de la palette en tête des horaires de la cellule (jamais dans le « +N ») ; défaut ghostInPlusN : ordre chronologique seul
+  if (!bugs.ghostInPlusN) { const gi = timed.findIndex((o) => o.sid === GHOST_ID); if (gi > 0) timed.unshift(timed.splice(gi, 1)[0]); }
   const out = ad.map((s) => ({ id: s.id, o: s.o, lane: s.lane, ad: s }));
   let l = 0; for (const o of timed) { while (occ.has(l)) l++; out.push({ id: segId(o, d), o, lane: l, ad: null }); occ.add(l); }
   let maxLane = -1; for (const e of out) maxLane = Math.max(maxLane, e.lane);
@@ -1026,7 +1117,12 @@ function computeItems(v, opt = {}) {
         const yS = ext ? lerp(rm.y1, Y(slotY(w, it.y1), v) - 1 * dpr, u) : 0;
         const a = ((vm ? 1 - u : 0) + u) * fade * fold;
         if (a <= 0.002) continue;
-        items.push({ id: e.id, o: e.o, d, kind: "t", cr: X(k + 1, v), x0: lerp(rm.x0, rw.x0, u), y0: lerp(rm.y0, rw.y0, u), x1: lerp(rm.x1, rw.x1, u), y1: lerp(rm.y1, rw.y1, u), a, u, vm, layout: it, lane: e.lane,
+        // passe 12 : cascade — rects écran des blocs dessinés après lui (ordre de la mise en page du jour) qui le recouvrent : son texte
+        // s'arrête, ligne par ligne, avant leur bord gauche (liseré compris) ; défaut cascadeBleed : rien (le texte passe sous le bloc du dessus)
+        let occl = null;
+        if (cas && !it.host && u >= 0.5 && !bugs.cascadeBleed) { const LI = c.L.items; for (let j = c.idx[q] + 1; j < LI.length; j++) { const o2 = LI[j]; if (o2.host || !(o2.y0 < it.y1d && o2.y1d > it.y0)) continue;
+          (occl ||= []).push({ x0: X(k + blockX(o2, v.S)[0], v), y0: Y(slotY(w, o2.y0), v), y1: Y(slotY(w, o2.hidden.length && o2.y1d > o2.y1 ? o2.y1d : o2.y1), v) }); } }
+        items.push({ id: e.id, o: e.o, d, kind: "t", cr: X(k + 1, v), occl, x0: lerp(rm.x0, rw.x0, u), y0: lerp(rm.y0, rw.y0, u), x1: lerp(rm.x1, rw.x1, u), y1: lerp(rm.y1, rw.y1, u), a, u, vm, layout: it, lane: e.lane,
           cas, ci: it.ci2, plusN: cas && u > 0 ? it.hidden.length : 0, hidden: it.hidden, yS, room: rooms ? rooms[c.idx[q]] - 3 * dpr : undefined, compact });
       }
     }
@@ -1269,16 +1365,49 @@ function redo() { const t = history.redo.pop(); if (!t) return null; const d = r
 function moveOcc(o, day, min, dur, scope) {
   const s = model.series.get(o.sid);
   if (!s.rr) return commit("Déplacer", [s.id], () => { if (s.d0 !== day || s.min !== min) delete s.sec; s.d0 = day; if (!s.allDay) { s.min = min; s.dur = dur; } });   /* déplacé : un dépôt dans une heure répétée prend la 1re occurrence ; redimensionné : garde la sienne */
-  if (scope === "one") return commit("Déplacer cette occurrence", [s.id], () => { s.ov[o.orig] = { day, min: s.allDay ? 0 : min, dur: s.allDay ? s.dur : dur }; });
+  if (scope === "one") return commit("Déplacer cette occurrence", [s.id], () => { s.ov[o.orig] = { ...(s.ov[o.orig] || {}), day, min: s.allDay ? 0 : min, dur: s.allDay ? s.dur : dur }; });
+  // passe 12 : « cette occurrence et les suivantes » = scission de la série au jour d'origine, puis la partie suivante déplacée comme une série
+  if (scope === "following") { const nid = model.nextId, dd = day - o.day, dm = s.allDay ? 0 : min - o.min;
+    return commit("Déplacer les suivantes", [s.id, nid], () => { const t = splitSeries(s, o.orig, nid); if (!t) { shiftSeries(s, dd, dm, dur); return; } model.nextId++; shiftSeries(t, dd, dm, dur); model.series.set(nid, t); }); }
   // toute la série : même décalage en jours et en minutes appliqué à DTSTART, aux jours BYDAY, aux exclusions et aux exceptions
   const dd = day - o.day, dm = s.allDay ? 0 : min - o.min;
-  return commit("Déplacer la série", [s.id], () => {
-    s.d0 += dd; if (!s.allDay) { s.min += dm; s.dur = dur; }
-    if (s.rr.by) s.rr.by = s.rr.by.map((b) => typeof b === "number" ? ((b + dd) % 7 + 7) % 7 : { n: b.n, d: ((b.d + dd) % 7 + 7) % 7 });
-    if (s.rr.until !== undefined) s.rr.until += dd;
-    s.ex = s.ex.map((x) => x + dd);
-    const ov = {}; for (const k in s.ov) ov[+k + dd] = { ...s.ov[k], day: s.ov[k].day + dd }; s.ov = ov;
-  });
+  return commit("Déplacer la série", [s.id], () => shiftSeries(s, dd, dm, dur));
+}
+function shiftSeries(s, dd, dm, dur) {   // même décalage en jours et en minutes appliqué à DTSTART, aux jours BYDAY, aux exclusions et aux exceptions
+  s.d0 += dd; if (!s.allDay) { s.min += dm; s.dur = dur; }
+  if (s.rr.by) s.rr.by = s.rr.by.map((b) => typeof b === "number" ? ((b + dd) % 7 + 7) % 7 : { n: b.n, d: ((b.d + dd) % 7 + 7) % 7 });
+  if (s.rr.until !== undefined) s.rr.until += dd;
+  s.ex = s.ex.map((x) => x + dd);
+  const ov = {}; for (const k in s.ov) ov[+k + dd] = { ...s.ov[k], day: s.ov[k].day + dd }; s.ov = ov;
+}
+// passe 12 — scission d'une série récurrente au jour d'origine orig : s garde les occurrences d'avant (COUNT = candidats d'avant, comptés avant
+// EXDATE comme RFC 5545, sinon UNTIL = veille), la copie t (id nid) les suivantes (DTSTART = orig, COUNT restant, exclusions et exceptions ≥ orig).
+// Renvoie null si orig est la première occurrence (alors « les suivantes » = toute la série).
+function splitSeries(s, orig, nid) {
+  let nBefore = 0; for (const d of candidates(s)) { if (d >= orig) break; nBefore++; }
+  if (!nBefore) return null;
+  const t = JSON.parse(JSON.stringify(s)); t.id = nid; t.d0 = orig;
+  if (s.rr.count) { t.rr.count = s.rr.count - nBefore; s.rr.count = nBefore; } else s.rr.until = orig - 1;
+  t.ex = s.ex.filter((x) => x >= orig); s.ex = s.ex.filter((x) => x < orig);
+  t.ov = {}; for (const k in s.ov) if (+k >= orig) { t.ov[k] = s.ov[k]; delete s.ov[k]; }
+  return t;
+}
+// passe 12 — modification de champs (calendrier, titre) : récurrent → choix de portée (ui-alert-dialog) ; « cette occurrence » = exception
+// portant les champs, « et les suivantes » = scission, « toutes » = la série (et les exceptions perdent ces champs). Défaut recurScopeAll : la
+// série entière sans demander (comportement d'avant).
+function requestEdit(o, fields) {
+  const s = o && model.series.get(o.sid); if (!s) return null;
+  if (s.rr && !bugs.recurScopeAll) { pendRec = { kind: "edit", o, fields }; showRecPop(`« ${o.title ?? s.title} » se répète. Modifier :`); return "pending"; }
+  return applyEdit(o, fields, "all");
+}
+function applyEdit(o, fields, scope) {
+  const s = model.series.get(o.sid); if (!s) return null;
+  const all = (x) => { Object.assign(x, fields); for (const k in x.ov) for (const f in fields) delete x.ov[k][f]; };
+  let r;
+  if (!s.rr || scope === "all") r = commit("Modifier", [s.id], () => all(s));
+  else if (scope === "one") r = commit("Modifier cette occurrence", [s.id], () => { const base = s.ov[o.orig] || { day: o.orig, min: s.allDay ? 0 : s.min, dur: s.dur }; s.ov[o.orig] = { ...base, ...fields }; });
+  else { const nid = model.nextId; r = commit("Modifier les suivantes", [s.id, nid], () => { const t = splitSeries(s, o.orig, nid); if (!t) { all(s); return; } model.nextId++; all(t); model.series.set(nid, t); }); if (model.series.has(nid)) { sel.id = nid + ":" + o.orig; sel.sid = nid; } }
+  textRev++; renderDetail(); return r;
 }
 function createEvent(day, min, dur, cal = 0, title = "Nouvel événement") {
   const id = model.nextId;
@@ -1288,6 +1417,7 @@ function createEvent(day, min, dur, cal = 0, title = "Nouvel événement") {
 function deleteOcc(o, scope) {
   const s = model.series.get(o.sid);
   if (!s.rr || scope === "all") return commit("Supprimer", [s.id], () => { model.series.delete(s.id); });
+  if (scope === "following") return commit("Supprimer les suivantes", [s.id], () => { const t = splitSeries(s, o.orig, -999); if (!t) model.series.delete(s.id); });   // passe 12 : la série s'arrête avant cette occurrence
   return commit("Supprimer cette occurrence", [s.id], () => { s.ex.push(o.orig); delete s.ov[o.orig]; });
 }
 function editSeries(id, fields) { const s = model.series.get(id); return commit("Modifier", [id], () => Object.assign(s, fields)); }
@@ -1628,7 +1758,7 @@ function exactLevel(create) {
 let lastPan = null, prevS = 0, prevSyZ = 0, zoomFrame = -1, zoomT = -1e9;
 const levelAtS = () => { for (const x of EX.values()) if (!x.dead && x.S === cam.S && x.Sy === cam.Sy) return true; return false; };
 const viewMoving = () => gestureActive(performance.now()) || !!camAnim || !!inertia;
-const purePan = () => mode !== "direct" && viewMoving() && zoomFrame !== frameNo && (levelAtS() || performance.now() - zoomT >= ZOOM_HOLD);
+const purePan = () => mode !== "direct" && !strip.on && viewMoving() && zoomFrame !== frameNo && (levelAtS() || performance.now() - zoomT >= ZOOM_HOLD);
 function panDisplayCam(create) {
   let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S && x.Sy === cam.Sy) { L = x; break; }
   if (!L && create) L = exactLevel(true);
@@ -1666,6 +1796,8 @@ function invalidateRects(rects) {
   for (const m of rects) { m.rev = revision; mutations.push(m); }
   const pairs = new Map(); for (const t of cache.values()) pairs.set(t.ox + ":" + t.oy, [t.ox, t.oy]);
   let inv = 0;
+  // passe 12 : les bandes des personnes s'arrêtent sur mes blocs → une mutation de la couche semaine invalide aussi leurs tuiles
+  for (const [k, t] of cache) if (t.person !== undefined && rects.some((m) => (!m.L || m.L === L_WEEK) && tileHit(m, t.ox, t.oy, t.tx, t.ty))) { cache.delete(k); freeSlots.push(t.slot); inv++; }
   for (const m of rects) for (const [ox, oy] of pairs.values()) {
     if (ox >= YB) continue;   // tuiles de la vue Année : invalidées par yearInvalidate (cellules des jours)
     if (m.L && m.L !== layerOfTile(ox, oy)) continue;
@@ -1735,7 +1867,7 @@ function liveNodes(v, I, out, layer) {
     const ox = out.ox, oy = out.oy; out.ox = 0; out.oy = 0;
     itemNodes(v, I, out, true, liftSkip()); badgeNodes(v, I, out);
     forWeeks(v, (pv) => { nowLine(pv, I, out, GEO); const a = out.ox, b = out.oy; meetLiveNodes(pv, out, false); out.ox = a; out.oy = b; });
-    palGhostNodes(v, out); shareNodes(v, out); creatingGhost(v, out);
+    palGhostNodes(v, out); shareNodes(v, out); searchNodes(v, I, out); slotHeatNodes(v, out); creatingGhost(v, out);
     out.ox = ox; out.oy = oy; return;
   }
   fadeNodes(v, I, out, layer, GEO);
@@ -1748,12 +1880,14 @@ function liveNodes(v, I, out, layer) {
   meetLiveNodes(v, out, !!I.meetTiled);   // agendas des autres : personnes en direct hors tuiles, créneaux communs
   palGhostNodes(v, out);   // fantôme de la palette (langage naturel)
   shareNodes(v, out);   // plages de disponibilités à partager
+  searchNodes(v, I, out);   // passe 12 : recherche (masque, aucune tuile)
+  slotHeatNodes(v, out);   // passe 12 : carte de chaleur de l'assistant « Trouver un créneau »
   creatingGhost(v, out);
   out.ox = ox; out.oy = oy;
 }
 function creatingGhost(v0, out) {   // fantôme de création (rects écran ; vue de la rangée du jour)
   if (!(creating && creating.on)) return;
-  const g = creating, w = weekOf(g.day), k = dow(g.day), v = vw(v0, w), y0 = Y(slotY(w, slotOfUtc(g.day, localToUtc(g.day, g.min))), v), y1 = Y(slotY(w, slotOfUtc(g.day, localToUtc(g.day, g.min) + g.dur * MIN_MS)), v), dpr = cam.dpr;
+  const g = creating, w = weekOf(g.day), k = dow(g.day), v = vwd(v0, g.day), y0 = Y(slotY(w, slotOfUtc(g.day, localToUtc(g.day, g.min))), v), y1 = Y(slotY(w, slotOfUtc(g.day, localToUtc(g.day, g.min) + g.dur * MIN_MS)), v), dpr = cam.dpr;
   const r = { x0: X(k, v) + dpr, y0: y0 + dpr, x1: X(k + 1, v) - 2 * dpr, y1: y1 - dpr }; g.rect = r;
   pxRect(out, v0, r, PAL.ghost, K_BOX, 4 * dpr, 0, 0, 1); pxRect(out, v0, r, PAL.acc, K_BOX, 1.5 * dpr, 0, pxi(3), 1);
 }
@@ -1866,6 +2000,10 @@ function labelsFor(M, v, I, skip, g = GEO) {
       }
     }
   }
+  // passe 12 : bande continue — dates dans la bande de tête des pages autres que la principale (celle-ci est dans l'en-tête collant)
+  if (strip.on && strip.yFree && u * fade >= minA && A_BAND * v.Sy / dpr >= 18) { const pm = stripMainPage(v);
+    for (const p of stripPages(v)) { if (p === pm) continue; const vp = pageView(v, p), ty = -vp.y0 * v.Sy; if (ty + 4 * dpr < hdrPx || ty > cam.H) continue;
+      for (let d = Math.floor(vp.x0 + GUT() * dpr / v.S + 1e-6); d < vp.x0 + cam.W / v.S; d++) { const [, mo, dd] = ymd(d); glTag = d; pushGlyphs(gl, M, "band", `${WD[dow(d)]} ${dd}${dd === 1 ? " " + MONTHS_S[mo - 1] : ""}`, (d - vp.x0) * v.S + 8 * dpr, ty + 11 * dpr - lineOf("band") / 2, d === todayDay ? P.acc : P.ink, u * fade); } } }
   if (I.days) {
     for (const e of I.days) {
       const [, mo, dd] = ymd(e.d), k = dow(e.d), today = e.d === todayDay, s = String(dd), mc = [(e.mini[0] + e.mini[2]) / 2, (e.mini[1] + e.mini[3]) / 2];
@@ -1874,7 +2012,7 @@ function labelsFor(M, v, I, skip, g = GEO) {
       // Poids du grand = hauteur (34 → 38 px CSS) × progression du jour (éteint de ve 0,5 à 1) : au repos en Année (ve = 1) seul le style Année
       // reste, quelle que soit la taille des mini-cellules (passe 8 bis : à 34–38 px les deux styles restaient superposés, ≥ 38 px le grand seul)
       const hc = (e.y1 - e.y0) / dpr, wb = smooth((hc - 34) / 4) * (1 - smooth((e.ve - 0.5) / 0.5)), st = I.ydesk === false ? "yrS" : "yr";
-      let big = (1 - u) * wb * hush * (e.Hpx >= HEAD + 4 || e.ve > 0 ? 1 : 0); const small = (1 - wb) * hush;
+      let big = (1 - u) * wb * hush * (e.Hpx >= HEAD + 4 || e.ve > 0 ? 1 : 0); const small = (1 - wb) * hush * (I.v > 0.5 ? srchDimDay(e.d) : 1);
       if (bugs.ghostLabels && e.ve >= 1) big = Math.max(big, 0.15 * hush);   // défaut C1 (j) : numéros du niveau Mois laissés à 0,15 au repos en Année
       if (big >= minA) {
         const wN = textW(M, "num", s), rc = [today ? e.row[0] + 21 * dpr : e.row[0] + 9 * dpr + wN / 2, e.row[1] + 16 * dpr], c = [lerp(rc[0], mc[0], e.ve), lerp(rc[1], mc[1], e.ve)];
@@ -1896,22 +2034,24 @@ function labelsFor(M, v, I, skip, g = GEO) {
   }
   for (const it of I.items) {
     if (it.a < minA || (skip && skip.has(it.id))) continue;
-    glTag = it.d; glItem = it.id; itemLabel(gl, M, v, it, it.a); glItem = null;
+    glTag = it.d; glItem = it.id; itemLabel(gl, M, v, it, it.a * srchDim(it.o)); glItem = null;
     const b = badgeRect(it); if (b && it.a * it.u >= minA) { const s = `+${it.plusN}`, w = textW(M, "plus", s); pushGlyphs(gl, M, "plus", s, (b.x0 + b.x1) / 2 - w / 2, (b.y0 + b.y1) / 2 - lineOf("plus") / 2, PAL.bg, it.a * it.u); }
   }
   // créneaux communs (passe 11) : « libre · 1 h 30 » en haut à gauche du contour, si la ligne y tient avec ses marges
-  if (meet.on.size && !bugs.meetOverlay && u * fade >= minA) { glKind = "free"; for (const r of meetFreeRects(v)) { glTag = r.d; const s = "libre · " + durTxt(r.min), tw = textW(M, "sm", s);
+  if (meet.on.size && !bugs.meetOverlay && u * fade >= minA) { glKind = "free"; for (const r of meetFreeRects(v)) { if (!r.shown) continue; glTag = r.d; const s = "libre · " + durTxt(r.min), tw = textW(M, "sm", s);
+    const lx0 = r.x0 + 6 * dpr, ly0 = r.y0 + 3 * dpr, lx1 = lx0 + tw, ly1 = ly0 + lineOf("sm");   // passe 12 : pas de libellé sur un bloc (événement « libre » dans le créneau)
+    if (I.items.some((it) => it.kind === "t" && it.a > 0.5 && it.x0 < lx1 && it.x1 > lx0 && it.y0 < ly1 && it.y1 > ly0)) continue;
     if (r.y1 - r.y0 >= lineOf("sm") + 6 * dpr && r.x1 - r.x0 >= tw + 12 * dpr) pushGlyphs(gl, M, "sm", s, r.x0 + 6 * dpr, r.y0 + 3 * dpr, P.acc, u * fade); } glKind = "ev"; }
   return gl;
 }
 function itemLabel(gl, M, v, it, a) {
-  const dpr = cam.dpr, P = PAL, s = it.s || model.series.get(it.o.sid), ink = P.calInk[it.o.cal], ink2 = P.calInk2[it.o.cal], lh = (st) => M.ms[st].h, wR = it.x1 - it.x0, hR = it.y1 - it.y0;
+  const dpr = cam.dpr, P = PAL, s0 = it.s || model.series.get(it.o.sid), s = s0 && it.o.title !== undefined ? { ...s0, title: it.o.title } : s0, ink = P.calInk[it.o.cal], ink2 = P.calInk2[it.o.cal], lh = (st) => M.ms[st].h, wR = it.x1 - it.x0, hR = it.y1 - it.y0;
   if (!s) return;
   a *= Math.min(1, Math.max(0, (Math.abs(it.u - 0.5) - 0.06) / 0.2));   // le texte s'efface au milieu de l'interpolation puce → bloc (lignes qui se croisent)
   if (a < 0.12) return;
   if (it.compact && it.u < 0.5) return;   // cellule étroite : barres de couleur sans texte
   if (it.kind === "a") { if (hR < lh("lab") - 3) return; pushGlyphs(gl, M, "lab", fitText(M, "lab", s.title, wR - 12 * dpr), it.x0 + 6 * dpr, (it.y0 + it.y1) / 2 - lh("lab") / 2, ink, a); return; }
-  const bdg = badgeRect(it), x = it.x0 + 7 * dpr, maxW = Math.min(wR, it.u >= 0.5 && it.room !== undefined ? it.room : wR, bdg ? bdg.x0 - it.x0 - 4 * dpr : Infinity) - 10 * dpr - (it.cr !== undefined && meet.on.size && it.u >= 0.5 ? Math.max(0, it.x0 + wR - (it.cr - meetReserve() * dpr)) : 0), [t0, t1, sec2] = occTimes(it.o),   /* agendas affichés : le texte s'arrête avant les bandes des personnes */  ttl = sec2 ? "(2e) " + s.title : s.title;   /* seconde occurrence de l'heure répétée : marque « (2e) » devant le titre quand l'horaire ne tient pas */
+  const bdg = badgeRect(it), x = it.x0 + 7 * dpr, maxW = Math.min(wR, it.u >= 0.5 && it.room !== undefined ? it.room : wR, bdg ? bdg.x0 - it.x0 - 4 * dpr : Infinity) - 10 * dpr, [t0, t1, sec2] = occTimes(it.o),   /* passe 12 : les bandes des personnes s'arrêtent sur les blocs, le texte n'a plus à les éviter */  ttl = sec2 ? "(2e) " + s.title : s.title;   /* seconde occurrence de l'heure répétée : marque « (2e) » devant le titre quand l'horaire ne tient pas */
   it.lod = 0;   // niveau de détail du libellé (passe 10, C9 h) : 0 barre seule, 1 titre seul, 2 titre + horaire en ligne, 3 titre puis horaire (+ détails)
   if (maxW < (it.u >= 0.5 ? 34 : 10) * dpr || hR < (it.u >= 0.5 ? lh("sm") : lh("sm") - 5 * dpr)) return;   // bloc : pas de libellé sous ~4 lettres lisibles, ni si la ligne ne tient pas dans le bloc
   if (it.u < 0.5) {   // puce : « 9:30 Titre » sur une ligne
@@ -1923,14 +2063,16 @@ function itemLabel(gl, M, v, it, a) {
   }
   // bloc : titre, horaire, puis détails (vue Jour) selon la place
   let y = it.y0 + 3 * dpr; const bottom = it.y1 - 2 * dpr;
+  // passe 12 : largeur d'une ligne [y0, y0 + h) bornée par les blocs de la cascade qui la recouvrent (bord gauche − 4 px)
+  const lineW = (y0, h) => { let m = maxW; if (it.occl) for (const r of it.occl) if (r.y0 < y0 + h && r.y1 > y0) m = Math.min(m, r.x0 - x - 4 * dpr); return m; };
   // seuils (px) : titre seul en petit, centré, dès que sa ligne tient ; titre + horaire en ligne dès que la ligne du titre tient avec ses marges
-  if (hR < lh("lab") + 5 * dpr) { it.lod = 1; pushGlyphs(gl, M, "sm", fitText(M, "sm", ttl, maxW), x, it.y0 + Math.floor((hR - lh("sm")) / 2), ink, a); return; }
-  if (hR < lh("lab") + lh("sm") + 5 * dpr) { it.lod = 2; const tw = pushGlyphs(gl, M, "lab", fitText(M, "lab", ttl, maxW), x, y, ink, a); const rest = maxW - tw - 5 * dpr; if (rest > 26 * dpr) pushGlyphs(gl, M, "sm", fitText(M, "sm", t0, rest), x + tw + 5 * dpr, y + (lh("lab") - lh("sm")) / 2 + 0.5 * dpr, ink2, a); return; }
-  it.lod = 3; pushGlyphs(gl, M, "lab", fitText(M, "lab", s.title, maxW), x, y, ink, a); y += lh("lab");
-  pushGlyphs(gl, M, "sm", fitText(M, "sm", `${t0} – ${t1}${s.loc && visDays(v.S) > 3.01 ? ", " + s.loc : ""}`, maxW), x, y, ink2, a); y += lh("sm");
+  if (hR < lh("lab") + 5 * dpr) { it.lod = 1; const yy = it.y0 + Math.floor((hR - lh("sm")) / 2); pushGlyphs(gl, M, "sm", fitText(M, "sm", ttl, lineW(yy, lh("sm"))), x, yy, ink, a); return; }
+  if (hR < lh("lab") + lh("sm") + 5 * dpr) { it.lod = 2; const lw = lineW(y, lh("lab")), tw = pushGlyphs(gl, M, "lab", fitText(M, "lab", ttl, lw), x, y, ink, a); const rest = lw - tw - 5 * dpr; if (rest > 26 * dpr) pushGlyphs(gl, M, "sm", fitText(M, "sm", t0, rest), x + tw + 5 * dpr, y + (lh("lab") - lh("sm")) / 2 + 0.5 * dpr, ink2, a); return; }
+  it.lod = 3; pushGlyphs(gl, M, "lab", fitText(M, "lab", s.title, lineW(y, lh("lab"))), x, y, ink, a); y += lh("lab");
+  pushGlyphs(gl, M, "sm", fitText(M, "sm", `${t0} – ${t1}${s.loc && visDays(v.S) > 3.01 ? ", " + s.loc : ""}`, lineW(y, lh("sm"))), x, y, ink2, a); y += lh("sm");
   if (visDays(v.S) <= 3.01) {
     const det = []; if (s.loc) det.push(s.loc); if (s.who.length) det.push(s.who.join(", ")); if (s.desc) det.push(s.desc);
-    for (const line of det) { if (y + lh("sm") > bottom) break; pushGlyphs(gl, M, "sm", fitText(M, "sm", line, maxW), x, y + 2 * dpr, ink2, a); y += lh("sm"); }
+    for (const line of det) { if (y + lh("sm") > bottom) break; const lw = lineW(y + 2 * dpr, lh("sm")); if (lw >= 24 * dpr) pushGlyphs(gl, M, "sm", fitText(M, "sm", line, lw), x, y + 2 * dpr, ink2, a); y += lh("sm"); }
   }
 }
 function writeGlyphs(M, gl, base) {   // instances de glyphes (rects px, uv, encre) dans G.textCPU à partir de base
@@ -2156,7 +2298,7 @@ function rasterPersonJobs(enc, jobs) {
   jobs.forEach((j, i) => {
     const L = j.L, dx = L.S, dy = L.Sy, x0 = L.ax + j.tx * INNER / dx - 1 / dx, y0 = L.ay + j.ty * INNER / dy - 1 / dy, x1 = x0 + SLOT / dx, y1 = y0 + SLOT / dy, mx = 1.5 / dx, my = 1.5 / dy;
     j.clr = genJob((out) => out.push(x0 - 4 / dx, y0 - 4 / dy, x1 + 4 / dx, y1 + 4 / dy, [0, 0, 0, 0], K_BOX, 0, 0, 0, 1), L.ax, L.ay);
-    j.nodes = genJob((out) => emitBusyRegion(j.p, x0 - mx, y0 - my, x1 + mx, y1 + my, out), L.ax, L.ay);
+    j.nodes = genJob((out) => emitBusyRegion(j.p, x0 - mx, y0 - my, x1 + mx, y1 + my, out, L.S), L.ax, L.ay);
     j.u = PSLOT0 + i; setJob(j.u, [0, 0, L.S, L.Sy, SLOT, SLOT, 2, 0, j.tx * INNER - 1, j.ty * INNER - 1]); writeJobSlot(j.u);
     j.sr = slotRect(j.slot); if (!byLayer.has(j.sr.l)) byLayer.set(j.sr.l, []); byLayer.get(j.sr.l).push(j);
     stats.rasterTotal++; stats.personRastered = (stats.personRastered || 0) + 1;
@@ -2253,15 +2395,17 @@ function drawChrome(I, v) {
   c2.fillStyle = tok.bg; c2.fillRect(0, hdr, gut, H - hdr); c2.fillStyle = tok.line; c2.fillRect(gut - dpr, hdr, dpr, H - hdr);
   c2.save(); c2.beginPath(); c2.rect(0, hdr, gut, H - hdr); c2.clip(); c2.textBaseline = "middle"; c2.textAlign = "right";
   // bande (passe 10) : gouttière à l'heure de la rangée du premier jour visible ; « maintenant » dans la rangée d'aujourd'hui
-  const wG = strip.on ? stripGutWeek(v) : null, vG = strip.on ? pvOf(v, wG) : v, wks = strip.on ? [wG] : visibleWeeks(v, H);
-  const sF = strip.on ? stripFirstDay(v) : 0, todayIn = strip.on ? todayDay >= sF && todayDay < v.x0 + W / v.S : null, vT = strip.on ? pvOf(v, weekOf(todayDay)) : v;
+  // passe 12 : pages de la bande — heures de chaque page visible ; en-tête, coin et « maintenant » sur la page principale (ou celle d'aujourd'hui)
+  const vM = strip.on ? stripMainView(v) : v, gutPages = strip.on ? stripPages(v).map((p) => { const vp = pageView(v, p), wg = stripGutWeek(vp); return [wg, pvOf(vp, wg)]; }) : null;
+  const wG = strip.on ? stripGutWeek(vM) : null, vG = strip.on ? pvOf(vM, wG) : v, wks = strip.on ? [wG] : visibleWeeks(v, H);
+  const vTd = strip.on ? vwd(v, todayDay) : v, sF = strip.on ? stripFirstDay(vM) : 0, todayIn = strip.on ? stripPages(v).some((p) => { const vp = pageView(v, p), a = stripFirstDay(vp); return todayDay >= a && todayDay < vp.x0 + W / v.S; }) : null, vT = strip.on ? vTd : v;
   if (u > 0.02) {
     c2.globalAlpha = u; c2.font = font(400, 11);
     const step = [1, 2, 3, 6].find((s) => s * v.Sy >= 20 * dpr) || 12;   // pas de graduation : le plus petit qui laisse 20 px entre libellés
     gutInfo.step = step; gutInfo.ys = []; gutInfo.ls = []; gutInfo.yNow = null; gutInfo.f = frameNo;
     const tw0 = weekOf(todayDay), yNow = (strip.on ? todayIn : wks.includes(tw0)) ? Y(slotY(tw0, slotOfUtc(todayDay, nowUtc())), vT) : -1e9;
-    for (const w of wks) for (let s = step; s < weekSlots(w); s += step) {
-      const y = Y(slotY(w, s), vG); if (y < hdr + 6 * dpr || y > H || Math.abs(y - yNow) < 15 * dpr) continue; const [lab, rep] = slotLabel(w, s); gutInfo.ys.push(y); gutInfo.ls.push([parseInt(lab, 10) + (rep ? 0.5 : 0), y]);   /* bande : heure murale */
+    for (const [w, vGp] of strip.on ? gutPages : wks.map((q) => [q, vG])) for (let s = step; s < weekSlots(w); s += step) {
+      const y = Y(slotY(w, s), vGp); if (y < hdr + 6 * dpr || y > H || Math.abs(y - yNow) < 15 * dpr) continue; const [lab, rep] = slotLabel(w, s); gutInfo.ys.push(y); gutInfo.ls.push([parseInt(lab, 10) + (rep ? 0.5 : 0), y]);   /* bande : heure murale */
       c2.fillStyle = rep ? tok.accent : tok.muted; c2.fillText(rep ? "bis " + lab : lab, gut - 7 * dpr, y);
       if (tz2.on) { c2.fillStyle = tok.muted; c2.globalAlpha = u * 0.8; c2.fillText(nyLabel(strip.on ? sF : 7 * w + tzFirstCol(v), s), gut - GUT2() * dpr * k2 - 6 * dpr, y); c2.globalAlpha = u; }
     }
@@ -2288,7 +2432,7 @@ function drawChrome(I, v) {
   const wTop = wS;
   c2.save(); c2.beginPath(); c2.rect(gut, 0, W - gut, hdr); c2.clip(); c2.textBaseline = "middle"; c2.textAlign = "left";
   const hcols = [];   // (jour, alpha, x0, x1) : 7 colonnes de la semaine collante, ou en bande chaque jour visible
-  if (strip.on) { for (let d = sF - 1; d < v.x0 + W / v.S + 1; d++) hcols.push([d, 1, (d - v.x0) * v.S, (d + 1 - v.x0) * v.S]); }
+  if (strip.on) { for (let d = sF - 1; d < vM.x0 + W / v.S + 1; d++) hcols.push([d, 1, (d - vM.x0) * v.S, (d + 1 - vM.x0) * v.S]); }
   else for (const [wH, aH] of heads) for (let k = 0; k < 7; k++) hcols.push([7 * wH + k, aH, X(k, v), X(k + 1, v), wH]);
   for (const [d, aH, x0, x1, wH] of hcols) {
     if (x1 < gut || x0 > W) continue;
@@ -2373,7 +2517,7 @@ function drawBarTip(I, v) {
   const it = touch ? (sel.id ? items.find((q) => q.o && q.o.id === sel.id && q.kind === "t") : null) : hover.on ? hitItem(hover.x, hover.y) : null;
   if (!it || it.kind !== "t" || it.u < 0.999 || it.lod !== 0) return;
   const s = model.series.get(it.o.sid); if (!s) return;
-  const dpr = cam.dpr, W = toolsCv.width, H = toolsCv.height, [t0, t1] = occTimes(it.o), lines = [s.title, `${t0} – ${t1}`, ...(s.loc ? [s.loc] : [])], pad = 8 * dpr, lh = 17 * dpr;
+  const dpr = cam.dpr, W = toolsCv.width, H = toolsCv.height, [t0, t1] = occTimes(it.o), lines = [it.o.title ?? s.title, `${t0} – ${t1}`, ...(s.loc ? [s.loc] : [])], pad = 8 * dpr, lh = 17 * dpr;
   c2.setTransform(1, 0, 0, 1, 0, 0); c2.textBaseline = "middle"; let tw = 0;
   lines.forEach((t, i) => { c2.font = font(i === 0 ? 600 : 400, 12); tw = Math.max(tw, c2.measureText(t).width); });
   const w = Math.ceil(Math.min(tw, 260 * dpr) + 2 * pad), h = Math.ceil(lines.length * lh + 2 * pad - 4 * dpr), sc = sceneRect(v.Sy);
@@ -2394,12 +2538,15 @@ function renderDetail() {
   if (!s) { $("detail").innerHTML = `<p class="empty">Touchez un événement pour l'ouvrir. Glissez sur un créneau libre pour en créer un.</p>`; $("detInfo").textContent = ""; return; }
   const when = s.allDay ? (o.days > 1 ? `${dayLabelLong(o.day)} → ${dayLabelShort(o.day + o.days - 1)}` : dayLabelLong(o.day)) : `${dayLabelLong(o.day)}`;
   const hours = s.allDay ? `Toute la journée${o.days > 1 ? `, ${o.days} jours` : ""}` : `${occTimes(o)[0]} – ${hm(utcToLocal(o.u1)[1])}, ${durTxt(o.dur)}${occTimes(o)[3] ? " réelles (changement d'heure)" : ""}`;
-  $("detInfo").textContent = CALS[s.cal].name;
-  $("detail").innerHTML = `<div class="det"><div class="det-t" style="--sw:var(${CAL_VAR[s.cal]})"><i></i><input type="text" id="detTitle" value="${esc(s.title)}" aria-label="Titre"></div>` +
+  const oc = o.cal, otl = o.title ?? s.title;   // passe 12 : champs de l'occurrence (exception) ou de la série
+  $("detInfo").textContent = CALS[oc].name;
+  $("detail").innerHTML = `<div class="det"><div class="det-t" style="--sw:var(${CAL_VAR[oc]})"><i></i><input type="text" id="detTitle" value="${esc(otl)}" aria-label="Titre"></div>` +
+    `<label class="det-cal">Calendrier <select id="detCal">${CALS.map((c, i) => `<option value="${i}"${i === oc ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>` +
     `<div class="when">${esc(when)}<small>${esc(hours)}</small></div>` +
-    `<dl class="kv"><dt>Répétition</dt><dd>${esc(rrText(s))}</dd>${s.loc ? `<dt>Lieu</dt><dd>${esc(s.loc)}</dd>` : ""}${s.who.length ? `<dt>Avec</dt><dd>${esc(s.who.join(", "))}</dd>` : ""}${s.desc ? `<dt>Note</dt><dd>${esc(s.desc)}</dd>` : ""}</dl>` +
+    `<dl class="kv"><dt>Répétition</dt><dd>${esc(rrText(s))}</dd>${s.loc ? `<dt>Lieu</dt><dd>${esc(s.loc)}</dd>` : ""}${s.who.length ? `<dt>Avec</dt><dd>${esc(s.who.join(", "))}</dd>` : ""}${s.desc ? `<dt>Note</dt><dd>${esc(s.desc)}</dd>` : ""}${s.transp === "free" ? `<dt>Disponibilité</dt><dd>Libre (n'occupe pas le créneau)</dd>` : ""}</dl>` +
     `<div class="row"><button type="button" class="btn" id="detDel">Supprimer</button><button type="button" class="btn" id="detGo">Afficher le jour</button></div></div>`;
-  $("detTitle").addEventListener("change", (e) => { const v = e.target.value.trim(); if (v && v !== s.title) { editSeries(s.id, { title: v }); textRev++; } });
+  $("detTitle").addEventListener("change", (e) => { const v = e.target.value.trim(); if (v && v !== otl) requestEdit(o, { title: v }); });
+  $("detCal").addEventListener("change", (e) => { const c = +e.target.value; if (c >= 0 && c < CALS.length && c !== oc) requestEdit(o, { cal: c }); });
   $("detDel").addEventListener("click", () => requestDelete(o));
   $("detGo").addEventListener("click", () => goLevel("D", o.day, s.allDay ? 9 * 60 : o.min));
 }
@@ -2422,21 +2569,101 @@ function nextOccDay(s, from) {
   for (const d of days) { if (d < from || s.ex.includes(d) || s.ov[d]) continue; if (best === null || d < best) best = d; break; }
   return best;
 }
-function runSearch(q) {
-  q = q.trim().toLowerCase(); const out = [];
-  if (q.length < 2) { $("results").innerHTML = ""; $("searchInfo").textContent = ""; return out; }
-  const seen = new Map();
-  for (const s of model.series.values()) {
-    if (!calOn[s.cal] || s.id < 0) continue;
-    if (!(s.title.toLowerCase().includes(q) || s.loc.toLowerCase().includes(q) || s.who.some((p) => p.toLowerCase().includes(q)))) continue;
-    const d = nextOccDay(s, todayDay); if (d === null) continue;
-    const k = s.title + "|" + s.cal, cur = seen.get(k); if (!cur || d < cur.d) seen.set(k, { s, d });
+// ============================================================ passe 12 — recherche visible sur toute l'année
+// À chaque frappe : occurrences dont le titre, le lieu ou une personne contient la requête (minuscules, accents retirés), sur tout le palier ;
+// elles s'allument à tous les niveaux (blocs et puces cerclés d'accent, le reste voilé ; en Année, mini-cellules cerclées), le reste estompé.
+// Coût : un masque (ensemble d'occurrences, ensemble de jours) relu par la passe vivante et la passe texte ; aucune tuile n'est touchée.
+// Entrée / ↓ / ↑ parcourent les résultats (ordre chronologique) ; Entrée ou clic = vol continu de la caméra (flyTo), sélection, focus dans
+// l'arbre accessible, annonce « Titre, 3 sur 37 ». Échap efface (image au bit près). Défauts : searchStaleMask (masque gardé d'une frappe à
+// l'autre), searchAccent (accents non retirés), searchRetile (tuiles vidées à chaque frappe).
+const SRCH_A = "àâäáãåéèêëíìîïóòôöõúùûüçñÿ’", SRCH_B = "aaaaaaeeeeiiiiooooouuuucny'";
+function srchNorm(x) { let o = ""; for (const c of String(x).toLowerCase()) { const i = bugs.searchAccent ? -1 : SRCH_A.indexOf(c); o += i >= 0 ? SRCH_B[i] : c; } return o; }
+const annLog = [];   // annonces de la passe 12 (recherche, assistant), journalisées pour le banc
+function sayA(m) { annLog.push(String(m)); if (annLog.length > 200) annLog.shift(); if (UI) UI.announce(m); }
+const srch = { q: "", nq: "", on: false, ids: new Set(), days: new Set(), list: [], weeks: 0, idx: -1, rev: 0, from: "", lastMs: 0, focusId: null };
+function srchCompute(nq) {   // occurrences du palier (filtres affichés) qui correspondent, triées (jour, début, id)
+  const sm = new Map(), out = [];
+  for (const s of model.series.values()) { if (s.id < 0) continue; sm.set(s.id, srchNorm(s.loc).includes(nq) || s.who.some((p) => srchNorm(p).includes(nq)) ? 2 : srchNorm(s.title).includes(nq) ? 1 : 0); }
+  for (const o of srchAll()) {
+    const m = sm.get(o.sid); if (!(m === 2 || (o.title !== undefined ? srchNorm(o.title).includes(nq) : m === 1))) continue;
+    out.push(o);
   }
-  const list = [...seen.values()].sort((a, b) => a.d - b.d).slice(0, 8);
-  $("results").innerHTML = list.map(({ s, d }) => `<li><button type="button" data-s="${s.id}" data-d="${d}" style="--sw:var(${CAL_VAR[s.cal]})"><i></i><span>${esc(s.title)}</span><small>${dayLabelShort(d)}${s.allDay ? "" : ", " + hm(s.min)}</small></button></li>`).join("") || `<li class="empty">Aucun événement à venir pour « ${esc(q)} ».</li>`;
-  $("searchInfo").textContent = list.length ? `${list.length} à venir` : "";
+  out.sort((a, b) => a.day - b.day || (a.allDay ? -1 : a.min) - (b.allDay ? -1 : b.min) || (a.id < b.id ? -1 : 1));
+  return out;
+}
+// occurrences du palier (une fois chacune, filtres affichés), mémorisées par état du modèle ; le cache de semaines du moteur est rendu tel quel
+function srchAll() {
+  const key = `${revision}|${history.undo.length}|${history.redo.length}|${calMask()}|${model.series.size}`; if (srch.allKey === key) return srch.all;
+  const had = new Set(weekCache.keys()), L = [];
+  for (let w = model.w0; w < model.w1; w++) for (const o of weekOccs(w)) if (o.sid >= 0 && calOn[o.cal] && !(o.day < 7 * w && o.day >= 7 * model.w0)) L.push(o);
+  for (const w of [...weekCache.keys()]) if (!had.has(w)) weekCache.delete(w);
+  srch.all = L; srch.allKey = key; return L;
+}
+function srchSet(q, from = "panel") {
+  const t0 = performance.now(), nq = srchNorm(q.trim());
+  if (nq.length < 2) { srchClear(from); return []; }
+  const list = srchCompute(nq);
+  srch.q = q; srch.nq = nq; srch.from = from; srch.list = list;
+  if (!(bugs.searchStaleMask && srch.on)) { srch.ids = new Set(list.map((o) => o.id)); srch.days = new Set(); for (const o of list) for (let d = o.day; d < o.day + (o.allDay ? o.days : 1); d++) srch.days.add(d); }
+  srch.on = true; srch.rev++; srch.weeks = new Set(list.map((o) => weekOf(o.day))).size;
+  const i = list.findIndex((o) => o.day >= todayDay); srch.idx = list.length ? (i >= 0 ? i : 0) : -1;
+  if (bugs.searchRetile && G.atlas) resetCache();   // défaut : toutes les tuiles re-rastérisées à chaque frappe
+  textRev++; srchRender(); srch.lastMs = performance.now() - t0;
+  clearTimeout(srch.annT); srch.annT = setTimeout(() => { if (srch.on) sayA(srchCount()); }, 400);
   return list;
 }
+const srchCount = () => (srch.list.length ? `${fr(srch.list.length)} résultat${srch.list.length > 1 ? "s" : ""} · ${srch.weeks} semaine${srch.weeks > 1 ? "s" : ""}` : "Aucun résultat");
+function srchClear(from) {
+  if (from && srch.from && from !== srch.from && srch.on) return;   // la palette n'efface pas une recherche du panneau
+  const was = srch.on; srch.q = ""; srch.nq = ""; srch.on = false; srch.ids = new Set(); srch.days = new Set(); srch.list = []; srch.idx = -1; srch.from = ""; srch.weeks = 0;
+  if (was) { srch.rev++; textRev++; } srchRender();
+}
+const srchHit = (o) => !!o && srch.ids.has(o.id);
+function srchRender() {
+  const R = $("results"), info = $("searchInfo"); if (!R) return;
+  if (!srch.on) { R.innerHTML = ""; info.textContent = ""; return; }
+  info.textContent = srchCount();
+  const a = Math.max(0, Math.min(srch.idx - 2, srch.list.length - 8)), L = srch.list.slice(a, a + 8);
+  R.innerHTML = L.map((o, j) => { const s = model.series.get(o.sid), i = a + j; return `<li><button type="button" data-i="${i}" aria-current="${i === srch.idx}" style="--sw:var(${CAL_VAR[o.cal]})"><i></i><span>${esc(o.title ?? s.title)}</span><small>${dayLabelShort(o.day)}${ymd(o.day)[0] !== ymd(todayDay)[0] ? " " + ymd(o.day)[0] : ""}${o.allDay ? "" : ", " + hm(o.min)}</small></button></li>`; }).join("") || `<li class="empty">Aucun événement pour « ${esc(srch.q)} ».</li>`;
+}
+function srchStep(dir) { if (!srch.list.length) return; srch.idx = (srch.idx + dir + srch.list.length) % srch.list.length; srchRender(); const o = srch.list[srch.idx], s = model.series.get(o.sid); sayA(`${o.title ?? s.title}, ${dayLabelLong(o.day)}, ${srch.idx + 1} sur ${srch.list.length}`); }
+// aller au résultat i : vol continu (zoom arrière, trajet, zoom avant) jusqu'au bloc en vue Semaine (bande : sa colonne), sélection, focus dans l'arbre
+function srchGo(i = srch.idx) {
+  const o = srch.list[i]; if (!o) return null; srch.idx = i; srchRender();
+  const s = model.series.get(o.sid), min = o.allDay ? 8 * 60 : Math.max(0, o.min - 60);
+  if (strip.on) exitStrip();
+  if (vOf() > 0) yearAnchorMf = monthFrac(o.day + 0.5);
+  flyTo(levelTarget("W", o.day, min), 900); if (camAnim && !camAnim.path) camAnim.dur = 700;   // vol court : zoom continu plus lent (pas de saut)
+  msel.ids.clear(); sel.id = o.id; sel.sid = o.sid; renderDetail(); srch.focusId = o.id; srch.goT = performance.now();
+  const say = `${o.title ?? s.title}, ${srch.idx + 1} sur ${srch.list.length}`; srch.said = say;
+  camAnim.then = () => { srch.arrived = true; };
+  sayA(say);
+  return o;
+}
+// après le vol : l'arbre (re)construit, l'occurrence y reçoit le focus
+function srchFocusTree() {
+  if (!srch.focusId || !mirror.roving || camAnim) return; const k = mirrorKeyOfOcc(srch.focusId); if (!k) return;
+  srch.focusId = null; mirror.noReveal = true; mirror.roving.focus(k); mirror.noReveal = false;
+}
+// passe vivante : voile sur ce qui ne correspond pas, cercle d'accent sur ce qui correspond ; Année : voile de la scène, mini-cellules allumées
+function searchNodes(v, I, out) {
+  if (!srch.on) return; const P = PAL, dpr = cam.dpr, VEIL = P.dark ? 0.66 : 0.62, ring = Math.max(1, Math.round(1.5 * dpr));
+  if (I.days && I.v > 0.001) {
+    const sc = sceneRect(); pxRect(out, v, { x0: sc[0], y0: sc[1], x1: cam.W, y1: cam.H }, P.bg, K_BOX, 0, 0, 0, VEIL * smooth(I.v / 0.5));
+    for (const e of I.days) { if (!srch.days.has(e.d)) continue; const s = e.ve * dpr, r = { x0: e.x0 + s, y0: e.y0 + s, x1: e.x1 - s, y1: e.y1 - s };
+      const c = e.d === todayDay ? P.acc : e.lvl ? P.occ[e.lvl - 1] : dow(e.d) >= 5 ? P.weekendY : P.bg;
+      pxRect(out, v, r, c, K_BOX, e.ve * 3 * dpr, 0, 0, e.a); pxRect(out, v, r, P.acc, K_DASH, 1e6, ring, 0, e.a * smooth(I.v / 0.5)); }
+  }
+  for (const it of I.items) {
+    if (!it.o || it.a <= 0.002 || it.o.sid < 0) continue;
+    if (srchHit(it.o)) pxRect(out, v, { x0: it.x0 - dpr, y0: it.y0 - dpr, x1: it.x1 + dpr, y1: it.y1 + dpr }, P.acc, K_DASH, 1e6, ring, 0, it.a);
+    else pxRect(out, v, { x0: it.x0 - dpr, y0: it.y0 - dpr, x1: it.x1 + dpr, y1: it.y1 + dpr }, P.bg, K_BOX, 4 * dpr, 0, 0, VEIL * it.a);
+  }
+}
+const srchDim = (o) => (srch.on && o && o.sid >= 0 && !srchHit(o) ? 0.34 : 1);   // texte des éléments qui ne correspondent pas
+const srchDimDay = (d) => (srch.on && !srch.days.has(d) ? 0.34 : 1);
+// compatibilité (banc d'origine) : runSearch = recherche du panneau
+function runSearch(q) { return srchSet(q, "panel"); }
 // saut animé vers une occurrence (vue Semaine, ligne horaire en haut du tiers supérieur), sélection
 function jumpToSeries(sid, d) {
   const s = model.series.get(sid); if (!s) return;
@@ -2455,6 +2682,7 @@ function onHistory() {
 // titre de période : masqué (pas tronqué) quand la barre manque de place — le tiroir l'affiche sur téléphone
 function fitTitle() { const el = $("period"); if (!el || !el.classList || typeof el.scrollWidth !== "number") return; el.classList.remove("clip"); if (el.scrollWidth > el.clientWidth + 1) el.classList.add("clip"); }
 function periodTitle(v) {
+  if (strip.on) v = stripMainView(v);   // passe 12 : page principale de la bande
   const hdr = HDR() * cam.dpr, yc = v.y0 + (hdr + (cam.H - hdr) / 2) / v.Sy, w = weekAtY(yc), u = uOf(v.Sy), vv = vOf(v.Sy);
   const kc = Math.min(6, Math.max(0, Math.floor(v.x0 + (GUT() * cam.dpr + (cam.W - GUT() * cam.dpr) / 2) / v.S))), d = strip.on ? Math.floor(v.x0 + (GUT() * cam.dpr + (cam.W - GUT() * cam.dpr) / 2) / v.S) : 7 * w + (u > 0.5 ? kc : 3), [y, m] = ymd(d);   // bande : jour central
   const small = cam.W / cam.dpr < 600;
@@ -2635,7 +2863,7 @@ function palSetGhost(s) {
 // ouverture et fermeture : état du moteur ici ; le dialogue UI SDK (#palDlg) gère le focus initial, le piège du focus, Échap, le clic extérieur
 // et le retour du focus au déclencheur. palOpen / palClose restent l'API des tests et du raccourci synthétique (HANDLERS).
 function palOpenState() { pal.open = true; pal.text = ""; pal.parse = null; pal.ghost = null; pal.results = []; pal.idx = 0; const inp = $("palInput"); inp.value = ""; palRender(); }
-function palCloseState() { palSetGhost(null); pal.open = false; pal.ghost = null; pal.parse = null; }
+function palCloseState() { srchClear("pal"); palSetGhost(null); pal.open = false; pal.ghost = null; pal.parse = null; }
 function palOpen() {
   palOpenState(); const d = $("palDlg");
   if (d && "open" in d && customElements.get("ui-dialog")) { if (!d.open) d.open = true; }
@@ -2676,6 +2904,7 @@ function palRender() {
 function palInput(text) {
   pal.text = text; pal.idx = 0; const p = text.trim() ? parseFr(text, todayDay) : null; pal.parse = p;
   pal.results = p && p.kind === "search" ? palSearch(p.q) : [];
+  if (p && p.kind === "search") srchSet(p.q, "pal"); else srchClear("pal");   // passe 12 : la recherche de la palette allume aussi le calendrier
   pal.ghost = p && p.kind === "event" ? seriesOfParse(p, -1) : null;
   palSetGhost(pal.ghost);
   if (pal.ghost) palReveal(p);
@@ -2713,8 +2942,8 @@ function palGhostRects(v0) {
   const dpr = cam.dpr, u = uOf(v0.Sy), weeks = strip.on ? stripWeeks(v0) : visibleWeeks(v0, cam.H), days = [], out = [];   // bande : semaines de la bande, vue de la rangée par jour
   if (s.rr) { const g = candidates(s); for (let i = 0; i < 2000; i++) { const x = g.next(); if (x.done) break; if (x.value > 7 * weeks[weeks.length - 1] + 6) break; if (x.value >= 7 * weeks[0]) days.push(x.value); } } else days.push(s.d0);
   for (const d of days) {
-    if (s.allDay) { for (let q = d; q < d + s.dur; q++) { const w = weekOf(q), k = dow(q), v = vw(v0, w), ty = Y(rowTop(w), v), y0 = ty + lerp(HEAD, BAND_TOP, u) * dpr; out.push({ d: q, allDay: true, x0: X(k, v) + 2 * dpr, x1: X(k + 1, v) - 2 * dpr, y0, y1: y0 + BCHIP_H * dpr }); } continue; }
-    const w = weekOf(d), k = dow(d), v = vw(v0, w), u0 = localToUtc(d, s.min), ty = Y(rowTop(w), v);
+    if (s.allDay) { for (let q = d; q < d + s.dur; q++) { const w = weekOf(q), k = dow(q), v = vwd(v0, q), ty = Y(rowTop(w), v), y0 = ty + lerp(HEAD, BAND_TOP, u) * dpr; out.push({ d: q, allDay: true, x0: X(k, v) + 2 * dpr, x1: X(k + 1, v) - 2 * dpr, y0, y1: y0 + BCHIP_H * dpr }); } continue; }
+    const w = weekOf(d), k = dow(d), v = vwd(v0, d), u0 = localToUtc(d, s.min), ty = Y(rowTop(w), v);
     const rw = { x0: X(k, v) + dpr, x1: X(k + 1, v) - 2 * dpr, y0: Y(slotY(w, slotOfUtc(d, u0)), v) + dpr, y1: Y(slotY(w, Math.max(slotOfUtc(d, u0 + s.dur * MIN_MS), slotOfUtc(d, u0) + 0.25)), v) - dpr };
     const rm = { x0: X(k, v) + PADX * dpr, x1: X(k + 1, v) - PADX * dpr, y0: ty + HEAD * dpr, y1: ty + (HEAD + CHIP_H) * dpr };
     out.push({ d, allDay: false, x0: lerp(rm.x0, rw.x0, u), y0: lerp(rm.y0, rw.y0, u), x1: lerp(rm.x1, rw.x1, u), y1: lerp(rm.y1, rw.y1, u) });
@@ -2834,12 +3063,24 @@ function revealFocus() {
 // mes événements horaires (calendriers affichés), intervalles demi-ouverts ; seuls ceux d'au moins la durée minimale sont gardés.
 // Rendu : couche typée « personne » — en vue Semaine/Jour à l'arrêt, tuiles exactes par personne (clé personne + niveau exact), composées
 // par-dessus les tuiles de base ; pendant un geste, passe directe ; créneaux communs en passe directe (surlignés).
+// passe 12 : 11 personnes synthétiques déterministes (Paris et New York), heures ouvrées propres (minutes locales, lundi–vendredi de leur fuseau)
 const AGENDAS = [
-  { id: 0, name: "Camille Roux", tz: "paris", col: "#4f6f8f" }, { id: 1, name: "Hugo Martin", tz: "paris", col: "#7a6a4f" },
-  { id: 2, name: "Nora Haddad", tz: "ny", col: "#6f5b86", city: "New York" }, { id: 3, name: "Inès Benali", tz: "paris", col: "#4f7a66" },
+  { id: 0, name: "Camille Roux", tz: "paris", col: "#4f6f8f", wh: [540, 1080] }, { id: 1, name: "Hugo Martin", tz: "paris", col: "#7a6a4f", wh: [570, 1110] },
+  { id: 2, name: "Nora Haddad", tz: "ny", col: "#6f5b86", city: "New York", wh: [540, 1020] }, { id: 3, name: "Inès Benali", tz: "paris", col: "#4f7a66", wh: [510, 1050] },
+  { id: 4, name: "Jeanne Petit", tz: "paris", col: "#8a5f5a", wh: [480, 990] }, { id: 5, name: "Malik Diallo", tz: "ny", col: "#5d6f7f", city: "New York", wh: [480, 960] },
+  { id: 6, name: "Lucas Moreau", tz: "paris", col: "#6a7550", wh: [600, 1140] }, { id: 7, name: "Sarah Klein", tz: "ny", col: "#7b5f7a", city: "New York", wh: [600, 1080] },
+  { id: 8, name: "Théo Laurent", tz: "paris", col: "#56707a", wh: [540, 1080] }, { id: 9, name: "Paul Girard", tz: "paris", col: "#7d6a55", wh: [540, 1020] },
+  { id: 10, name: "Sofia Marquez", tz: "ny", col: "#665a80", city: "New York", wh: [510, 1050] },
 ];
 const meet = { on: new Set(), wh0: 9 * 60, wh1: 18 * 60, minDur: 30, rev: 0 };
-function peopleLocalBusy(p, dl) {   // [[m0, m1], …] minutes locales du jour dl (calendrier civil de la personne)
+// passe 12 : agendas avec disponibilité — [m0, m1, "busy" | "free"] ; « free » (télétravail, focus interruptible) n'occupe pas le créneau
+function peopleLocalEvents(p, dl) {
+  const out = peopleLocalBusy0(p, dl).map(([a, b]) => [a, b, "busy"]), wd = ((dl % 7) + 7) % 7;
+  if (p >= 4 && wd < 5) { const r = mulberry32(7771 + p * 131 + dl * 17); if (r() < 0.4) { const st = 480 + 60 * Math.floor(r() * 8); out.push([st, st + 90, "free"]); } }
+  return out;
+}
+function peopleLocalBusy(p, dl) { return peopleLocalEvents(p, dl).filter((x) => x[2] !== "free").map(([a, b]) => [a, b]); }
+function peopleLocalBusy0(p, dl) {   // [[m0, m1], …] minutes locales du jour dl (calendrier civil de la personne)
   const r = mulberry32(31337 + p * 1009 + dl * 7), wd = ((dl % 7) + 7) % 7, out = [];
   if (wd >= 5) { if (r() < 0.3) out.push([600 + 60 * Math.floor(r() * 6), 0]); for (const x of out) x[1] = x[0] + 120; return out; }
   if (p === 0) out.push([720, 780]); if (p === 3) out.push([540, 570]);
@@ -2861,11 +3102,11 @@ function freeSlotsUtc(d, people = [...meet.on]) {
   if (dow(d) >= 5) return [];   // heures ouvrées : du lundi au vendredi
   const w0 = localToUtc(d, meet.wh0), w1 = localToUtc(d, meet.wh1), busy = [];
   for (const p of people) busy.push(...busyUtc(p, d));
-  for (const o of timedOf(d)) busy.push([o.u0, o.u1]);
+  for (const o of timedOf(d)) { const s = model.series.get(o.sid); if (!(s && s.transp === "free")) busy.push([o.u0, o.u1]); }   // passe 12 : événements « libre » ignorés
   busy.sort((x, y) => x[0] - y[0]);
   const out = []; let cur = w0;
-  for (const [u0, u1] of busy) { if (u1 <= cur) continue; if (u0 >= w1) break; if (u0 > cur) out.push([cur, Math.min(u0, w1)]); cur = Math.max(cur, u1); if (cur >= w1) break; }
-  if (cur < w1) out.push([cur, w1]);
+  for (const [u0, u1] of busy) { if (u1 <= cur) continue; if (u0 >= w1) break; if (u0 > cur) { if (out.length && out[out.length - 1][1] >= cur) out[out.length - 1][1] = Math.min(u0, w1); else out.push([cur, Math.min(u0, w1)]); } cur = Math.max(cur, u1); if (cur >= w1) break; }   // créneaux contigus fusionnés
+  if (cur < w1) { if (out.length && out[out.length - 1][1] >= cur) out[out.length - 1][1] = w1; else out.push([cur, w1]); }
   return out.filter(([x, y]) => y - x >= meet.minDur * MIN_MS);
 }
 // nœuds (monde) d'intervalles UTC d'un jour (passe 11) : plages occupées = fine bande verticale par personne collée au bord droit de la
@@ -2874,7 +3115,15 @@ function freeSlotsUtc(d, people = [...meet.on]) {
 // dans la passe texte quand la place le permet. Défaut meetOverlay : l'ancien recouvrement de toute la colonne et le voile à barre d'accent.
 const MEET_BW = 5, MEET_GAP = 6, MEET_R0 = 2, MEET_IN = 2, MEET_DASH = 4;
 const meetReserve = () => (meet.on.size ? MEET_R0 + MEET_GAP * Math.max(...meet.on) + MEET_BW + 2 : 0);   // px CSS réservés à droite pour le texte des blocs
-function busyNodes(p, d, list, out, g = GEO, alpha = 1) {
+// passe 12 : la bande d'une personne s'interrompt sur mes blocs qui atteignent sa position (marge droite des blocs respectée, aucune hachure
+// sur un bloc) ; défaut bandOverlap : bandes par-dessus les blocs (comportement d'avant)
+function bandCuts(p, d, Wpx) {
+  if (bugs.bandOverlap || bugs.meetOverlay) return null; const dpr = cam.dpr, bx0 = Wpx - pxi(MEET_R0 + MEET_GAP * p) - pxi(MEET_BW), cuts = [];
+  for (const it of dayLayout(d).items) { if (it.host && blockX(it, Wpx)[2]) continue; const [, x1, cas] = blockX(it, Wpx); if (x1 * Wpx - 2 * dpr <= bx0) continue; cuts.push([it.y0, cas && it.hidden.length && it.y1d > it.y1 ? it.y1d : it.y1]); }
+  return cuts;
+}
+function cutIv(y0, y1, cuts) { if (!cuts || !cuts.length) return [[y0, y1]]; let L = [[y0, y1]]; for (const [a, b] of cuts) { const N = []; for (const [p, q] of L) { if (b <= p || a >= q) { N.push([p, q]); continue; } if (a > p) N.push([p, a]); if (b < q) N.push([b, q]); } L = N; } return L; }
+function busyNodes(p, d, list, out, g = GEO, alpha = 1, Wpx = cam.S) {
   const c = hexc(AGENDAS[p].col), w = weekOf(d), k = dow(d);
   if (bugs.meetOverlay) {
     const step = (6 + 2 * p) * cam.dpr;
@@ -2882,9 +3131,10 @@ function busyNodes(p, d, list, out, g = GEO, alpha = 1) {
       out.push(k, y0, k + 1, y1, [c[0], c[1], c[2], 0.10], K_BOX, 0, 0, 0, alpha); out.push(k, y0, k + 1, y1, [c[0], c[1], c[2], 0.42], K_HATCH, step, 0, 0, alpha); }
     return;
   }
-  const off = pxi(MEET_R0 + MEET_GAP * p), bw = pxi(MEET_BW), st = Math.max(3, pxi(3));
-  for (const [u0, u1] of list) { const y0 = g.rowTop(w) + A_BAND + g.slotOfUtc(d, u0), y1 = g.rowTop(w) + A_BAND + g.slotOfUtc(d, u1); if (y1 <= y0) continue;
-    out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.28], K_HATCH, 1, off, bw, alpha); out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.9], K_HATCH, st, off, bw, alpha); }
+  const off = pxi(MEET_R0 + MEET_GAP * p), bw = pxi(MEET_BW), st = Math.max(3, pxi(3)), cuts = bandCuts(p, d, Wpx), top = g.rowTop(w) + A_BAND;
+  for (const [u0, u1] of list) { const s0 = g.slotOfUtc(d, u0), s1 = g.slotOfUtc(d, u1); if (s1 <= s0) continue;
+    for (const [a, b] of cutIv(s0, s1, cuts)) { if (b - a < 1e-6) continue; const y0 = top + a, y1 = top + b;
+      out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.28], K_HATCH, 1, off, bw, alpha); out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.9], K_HATCH, st, off, bw, alpha); } }
 }
 function freeNodes(d, list, out, g = GEO, alpha = 1) {
   const w = weekOf(d), k = dow(d), P = PAL;
@@ -2892,21 +3142,27 @@ function freeNodes(d, list, out, g = GEO, alpha = 1) {
     if (bugs.meetOverlay) { out.push(k, y0, k + 1, y1, P.acc, K_BOX, 3 * cam.dpr, insetCode(pxi(3), pxi(1), pxi(4), pxi(1)), 0, 0.07 * alpha); out.push(k, y0, k + 1, y1, P.acc, K_BOX, 3 * cam.dpr, insetCode(pxi(3), pxi(1), pxi(4), pxi(1)), pxi(2), 0.7 * alpha); continue; }
     out.push(k, y0, k + 1, y1, P.acc, K_DASH, pxi(MEET_DASH), Math.max(1, pxi(1)), pxi(MEET_IN), 0.85 * alpha); }
 }
+// passe 12 : créneaux communs affichés = les 3 plus longs du jour (à durée égale, le plus tôt) ; les autres restent dans l'arbre accessible et
+// apparaissent au survol. Défaut slotNoise : tous (comportement d'avant).
+const FREE_TOP = 3;
+function freeRanked(d) { const L = freeSlotsUtc(d).map((iv) => ({ iv, n: iv[1] - iv[0] })); const R = L.slice().sort((a, b) => b.n - a.n || a.iv[0] - b.iv[0]); R.forEach((x, i) => { x.top = bugs.slotNoise || i < FREE_TOP; }); return L; }
+const freeHover = { d: null, u: null };   // créneau commun survolé (affiché même hors des 3 premiers)
+function freeShown(d) { return freeRanked(d).filter((x) => x.top || (freeHover.d === d && freeHover.u === x.iv[0])).map((x) => x.iv); }
 // rects écran (px) des créneaux communs visibles, pour leurs libellés (passe texte) et le banc : { d, x0, y0, x1, y1, min }
 function meetFreeRects(v) {
   const R = []; if (!meet.on.size || uOf(v.Sy) < 0.5 || vOf(v.Sy) > 0) return R;
   forWeeks(v, (pv) => {
     const x1v = pv.x0 + cam.W / pv.S, y1v = pv.y0 + cam.H / pv.Sy, wA = Math.max(model.w0, weekAtY(pv.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
     for (let w = wA; w <= wB; w++) for (let k = Math.max(0, Math.floor(pv.x0)); k <= Math.min(6, Math.floor(x1v)); k++) { const d = 7 * w + k;
-      for (const [u0, u1] of freeSlotsUtc(d)) { const in_ = pxi(MEET_IN), ya = Y(slotY(w, slotOfUtc(d, u0)), pv), yb = Y(slotY(w, slotOfUtc(d, u1)), pv);
-        R.push({ d, x0: Math.round(X(k, pv)) + in_, x1: Math.round(X(k + 1, pv)) - in_, y0: Math.round(ya) + in_, y1: Math.round(yb) - in_, min: Math.round((u1 - u0) / MIN_MS) }); } }
+      for (const { iv: [u0, u1], top } of freeRanked(d)) { const in_ = pxi(MEET_IN), ya = Y(slotY(w, slotOfUtc(d, u0)), pv), yb = Y(slotY(w, slotOfUtc(d, u1)), pv);
+        R.push({ d, u0, u1, top, shown: top || (freeHover.d === d && freeHover.u === u0), x0: Math.round(X(k, pv)) + in_, x1: Math.round(X(k + 1, pv)) - in_, y0: Math.round(ya) + in_, y1: Math.round(yb) - in_, min: Math.round((u1 - u0) / MIN_MS) }); } }
   });
   return R;
 }
 // région monde d'une personne (tuiles et direct)
-function emitBusyRegion(p, x0, y0, x1, y1, out) {
+function emitBusyRegion(p, x0, y0, x1, y1, out, Wpx = cam.S) {
   const wA = Math.max(model.w0, weekAtY(y0)), wB = Math.min(model.w1 - 1, weekAtY(y1)), kA = Math.max(0, Math.floor(x0)), kB = Math.min(6, Math.floor(x1));
-  for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) busyNodes(p, 7 * w + k, busyUtc(p, 7 * w + k), out);
+  for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) busyNodes(p, 7 * w + k, busyUtc(p, 7 * w + k), out, GEO, 1, Wpx);
 }
 const meetVisible = () => meet.on.size > 0 && uOf() >= 0.5 && vOf() <= 0;
 function meetLiveNodes(v, out, tiled) {   // passe directe : personnes (si pas en tuiles) puis créneaux communs
@@ -2916,8 +3172,8 @@ function meetLiveNodes(v, out, tiled) {   // passe directe : personnes (si pas e
   const wA = Math.max(model.w0, weekAtY(y0)), wB = Math.min(model.w1 - 1, weekAtY(y1)), kA = Math.max(0, Math.floor(x0)), kB = Math.min(6, Math.floor(x1));
   for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) {
     const d = 7 * w + k;
-    if (!tiled) for (const p of meet.on) busyNodes(p, d, busyUtc(p, d), out, GEO, u);
-    freeNodes(d, freeSlotsUtc(d), out, GEO, u);
+    if (!tiled) for (const p of meet.on) busyNodes(p, d, busyUtc(p, d), out, GEO, u, v.S);
+    freeNodes(d, freeShown(d), out, GEO, u);
   }
   out.ox = ox; out.oy = oy;
 }
@@ -2926,6 +3182,142 @@ function renderPeople() {
   const el = $("people"); if (!el) return;
   el.innerHTML = AGENDAS.map((q) => `<li><button type="button" class="chipbtn" data-p="${q.id}" aria-pressed="${meet.on.has(q.id)}" style="--sw:${q.col}"><i></i><span>${esc(q.name)}${q.city ? ` <small>· ${q.city}</small>` : ""}</span><small>${meet.on.has(q.id) ? "affiché" : ""}</small></button></li>`).join("");
   const n = meet.on.size; $("meetInfo").textContent = n ? `${n} personne${n > 1 ? "s" : ""}` : "";
+}
+
+// ============================================================ passe 12 — assistant « Trouver un créneau »
+// Participants : moi (heures ouvrées du panneau, mes événements « occupé » des calendriers affichés) et les personnes choisies (heures ouvrées
+// de chacune dans SON fuseau, lundi–vendredi locaux, plages « occupé » seulement). Grille du quart d'heure en temps réel (UTC) sur chaque jour
+// de Paris (jours de 23 h et 25 h compris). Pour chaque participant et chaque jour : quarts d'heure libres, puis longueur de la course libre qui
+// commence à chaque quart (mémorisée, indépendante de la durée). Changer la durée D ne refait qu'un comptage : participants dont la course ≥ D.
+// Carte de chaleur : chaque début possible teinté selon la part des participants libres pendant [début, début + D) ; tous libres = accent.
+// 3 suggestions : à partir du premier jour affiché (ou maintenant), les premières fenêtres où tous sont libres, une par jour ; à défaut, les plus
+// complètes. Clic = fantôme d'événement (invités) ; Entrée crée, Échap annule (image au bit près). Défauts : slotTzIgnored (New York lu à l'heure
+// de Paris), slotHeatStale (chaleur non recalculée quand la durée change), slotOffByOne (fenêtre d'un quart d'heure trop courte).
+const DUR_MIN = 15, DUR_MAX = 180, Q_MS = 15 * MIN_MS;
+const asst = { open: false, people: new Set(AGENDAS.map((a) => a.id)), dur: 60, rev: 0, runs: new Map(), runsKey: "", heat: new Map(), heatKey: "", sugg: [], ghost: null, pick: -1, lastMs: 0, horizon: 28, drawn: [], from: 0 };
+function asstLocal(p, u) { return p >= 0 && AGENDAS[p].tz === "ny" && !bugs.slotTzIgnored ? utcToNy(u) : utcToLocal(u); }
+function asstBusy(p, d) {
+  if (p < 0) { const out = []; for (const o of timedOf(d)) { const s = model.series.get(o.sid); if (o.sid >= 0 && !(s && s.transp === "free")) out.push([o.u0, o.u1]); } return out; }
+  if (bugs.slotTzIgnored && AGENDAS[p].tz === "ny") { const a = localToUtc(d, 0), b = localToUtc(d + 1, 0), out = []; for (let dl = d - 1; dl <= d + 1; dl++) for (const [m0, m1] of peopleLocalBusy(p, dl)) { const u0 = localToUtc(dl, m0), u1 = localToUtc(dl, m1); if (u1 > a && u0 < b) out.push([Math.max(u0, a), Math.min(u1, b)]); } return out; }
+  return busyUtc(p, d);
+}
+function asstRunsKey() { return `${revision}|${history.undo.length}|${history.redo.length}|${calMask()}|${meet.wh0}|${meet.wh1}|${bugs.slotTzIgnored}|${bugs.freeOffByDst}`; }
+function asstRuns(p, d) {   // course libre (en quarts d'heure) qui commence à chaque quart du jour d, pour le participant p
+  const rk = asstRunsKey(); if (rk !== asst.runsKey) { asst.runsKey = rk; asst.runs.clear(); }
+  const key = p * 100000 + d; let R = asst.runs.get(key); if (R) return R;
+  const a = localToUtc(d, 0), n = Math.round(dayHours(d) * 4), free = new Uint8Array(n), busy = asstBusy(p, d), wh = p < 0 ? [meet.wh0, meet.wh1] : AGENDAS[p].wh;
+  for (let k = 0; k < n; k++) { const t = a + k * Q_MS, [dl, m] = asstLocal(p, t); if (dow(dl) >= 5 || m < wh[0] || m + 15 > wh[1]) continue; let ok = 1; for (const [u0, u1] of busy) if (u0 < t + Q_MS && u1 > t) { ok = 0; break; } free[k] = ok; }
+  R = new Uint16Array(n + 1); for (let k = n - 1; k >= 0; k--) R[k] = free[k] ? R[k + 1] + 1 : 0;
+  asst.runs.set(key, R); return R;
+}
+const asstParts = () => [-1, ...[...asst.people].sort((a, b) => a - b)];
+// comptage du jour d pour la durée courante : c[k] = participants libres sur [début k, début k + D)
+function asstCounts(d) {
+  const need = Math.round(asst.dur / 15) - (bugs.slotOffByOne ? 1 : 0), hk = `${bugs.slotHeatStale ? "" : asst.dur}|${asstParts().join(".")}|${asstRunsKey()}|${bugs.slotOffByOne}`;
+  if (hk !== asst.heatKey) { asst.heatKey = hk; asst.heat.clear(); }
+  let c = asst.heat.get(d); if (c) return c;
+  const P = asstParts(), Rs = P.map((p) => asstRuns(p, d)), n = Rs[0].length - 1; c = new Uint8Array(n);
+  for (const R of Rs) for (let k = 0; k < n; k++) if (R[k] >= need) c[k]++;
+  asst.heat.set(d, c); return c;
+}
+// recalcul après un changement de durée ou de participants : jours de l'horizon des suggestions (et au besoin la vue), mesuré
+function asstRecalc(days = asst.horizon) {
+  const t0 = performance.now(), N = asstParts().length, start = asst.from, now = nowUtc(), best = [], part = [];
+  for (let d = start; d < start + days; d++) { if (d < model.d0 || d >= model.d1) continue; const c = asstCounts(d), a = localToUtc(d, 0); let bestK = -1, pk = -1;
+    for (let k = 0; k < c.length; k++) { const t = a + k * Q_MS; if (t < now) continue; if (c[k] === N && bestK < 0) bestK = k; if (c[k] > 0 && (pk < 0 || c[k] > c[pk])) pk = k; }
+    if (bestK >= 0) best.push({ d, k: bestK, n: N }); else if (pk >= 0) part.push({ d, k: pk, n: c[pk] }); }
+  part.sort((x, y) => y.n - x.n || x.d - y.d || x.k - y.k);
+  asst.sugg = [...best, ...part].slice(0, 3).map((q) => ({ ...q, u0: localToUtc(q.d, 0) + q.k * Q_MS, all: q.n === N, of: N }));
+  asst.lastMs = performance.now() - t0; asst.rev++; return asst.lastMs;
+}
+function asstSetDur(m, announce = true) {
+  m = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.round(m / 15) * 15)); if (m === asst.dur && asst.sugg.length) return;
+  asst.dur = m; asstRecalc(); asstRender(); if (asst.ghost) asstPick(asst.pick, false);
+  if (announce) { clearTimeout(asst.annT); asst.annT = setTimeout(() => sayA(`${durTxt(asst.dur)} : ${asstSummary()}`), 350); }
+}
+function asstSummary() { const n = asst.sugg.filter((q) => q.all).length; return n ? `${n} créneau${n > 1 ? "x" : ""} où tous sont libres` : "aucun créneau où tous sont libres, meilleurs créneaux partiels"; }
+function asstOpen(on = !asst.open) {
+  asst.open = on; const el = $("asst"), b = $("btnAsst"); if (el) el.hidden = !on; if (b) b.setAttribute("aria-expanded", String(on));
+  if (on) { asst.from = Math.max(todayDay, focusDay() - dow(focusDay())); asstRecalc(); asstRender(); if (typeof window !== "undefined" && window.innerWidth <= 820) { const pd = $("asstPd"); if (pd) pd.open = false; $("side").classList.add("open", "half"); if (el.scrollIntoView) el.scrollIntoView({ block: "start" }); } }
+  else { asstCancel(); $("side").classList.remove("half"); }
+  asst.rev++; textRev++;
+}
+function asstLabel(q) { const t1 = q.u0 + asst.dur * MIN_MS; return `${dayLabelShort(q.d)}, ${a11yHm(q.u0)} – ${a11yHm(t1)}`; }
+function asstRender() {
+  const P = $("asstPeople"), S = $("asstSugg"), I = $("asstInfo"); if (!P) return;
+  if (P.childElementCount !== AGENDAS.length) P.innerHTML = AGENDAS.map((q) => `<li><label class="chk"><input type="checkbox" data-ap="${q.id}"${asst.people.has(q.id) ? " checked" : ""}><i style="--sw:${q.col}"></i>${esc(q.name)}${q.city ? ` <small>NY</small>` : ""}</label></li>`).join("");
+  else for (const c of P.querySelectorAll("input[data-ap]")) c.checked = asst.people.has(+c.dataset.ap);
+  I.textContent = `${asstParts().length} participants · ${durTxt(asst.dur)}`; const pn = $("asstPn"); if (pn) pn.textContent = `(${asstParts().length}, vous compris)`;
+  S.innerHTML = asst.sugg.map((q, i) => `<li><button type="button" data-g="${i}" aria-current="${i === asst.pick}"><i style="--sw:var(--accent)"></i><span>${esc(asstLabel(q))}</span><small>${q.all ? "tous libres" : `${q.n} sur ${q.of}`}</small></button></li>`).join("") || `<li class="empty">Aucun créneau sur ${asst.horizon} jours.</li>`;
+  const W = asst.wheel; if (W) { W.tr.setAttribute("aria-valuenow", String(asst.dur)); W.tr.setAttribute("aria-valuetext", durTxt(asst.dur)); W.out.textContent = durTxt(asst.dur).replace(" ", " "); drawDurWheel(); }
+  $("asstAct").hidden = !asst.ghost;
+}
+function asstPick(i, reveal = true) {
+  const q = asst.sugg[i]; if (!q) return null; asst.pick = i;
+  const [d, m] = utcToLocal(q.u0), names = asstParts().filter((p) => p >= 0).map((p) => AGENDAS[p].name);
+  const g = { cal: 0, title: "Réunion", loc: "", who: names, desc: "", allDay: false, d0: d, min: m, dur: asst.dur, rr: null, ex: [], ov: {} };
+  asst.ghost = g; palSetGhost({ ...g, who: names.slice() });
+  if (reveal) { const v = view(), w = weekOf(d), vis = strip.on ? d >= stripFirstDay(stripMainView(v)) && d < stripMainView(v).x0 + cam.W / cam.S - 1 : weekAtY(cam.cy) === w;
+    if (!vis || uOf() < 0.98) { if (strip.on) stripBound(); flyTo(strip.on ? stripTarget(d - (Math.round(visDays()) > 2 ? 1 : 0), Math.max(1, Math.round(visDays()))) : levelTarget(visDays() <= 3.01 ? "D" : "W", d, Math.max(0, m - 60), visDays() <= 3.01 ? Math.max(1, Math.round(visDays())) : undefined)); } }
+  asstRender(); const b = $("asstCreate"); if (b && b.focus) b.focus();
+  sayA(`Suggestion ${i + 1} : ${asstLabel(q)}, ${q.all ? "tous libres" : `${q.n} participants libres sur ${q.of}`}. Entrée pour créer, Échap pour annuler.`);
+  return g;
+}
+function asstCommit() {
+  const g = asst.ghost; if (!g) return null; palSetGhost(null); asst.ghost = null; asst.pick = -1;
+  const id = model.nextId; commit("Créer la réunion", [id], () => { model.nextId++; model.series.set(id, { id, ...g, who: g.who.slice() }); });
+  sel.id = id + ":s"; sel.sid = id; renderDetail(); asstRecalc(); asstRender(); sayA(`« ${g.title} » créé, ${g.who.length} invités`); return id;
+}
+function asstCancel() { if (!asst.ghost) return; palSetGhost(null); asst.ghost = null; asst.pick = -1; asstRender(); }
+// passe vivante : carte de chaleur (Semaine, Jour, bande) ; débuts consécutifs de même valeur fusionnés ; asst.drawn = ce qui est posé (banc)
+function slotHeatNodes(v0, out) {
+  asst.drawn = []; if (!asst.open || uOf(v0.Sy) < 0.5 || vOf(v0.Sy) > 0) return;
+  const P = PAL, N = asstParts().length, ox = out.ox, oy = out.oy, u = uOf(v0.Sy), bar = pxi(3);
+  const lo = P.dark ? 0.05 : 0.04, hi = P.dark ? 0.2 : 0.15, allA = P.dark ? 0.3 : 0.22;
+  forWeeks(v0, (v) => {
+    out.ox = v.x0; out.oy = v.y0; const x1v = v.x0 + cam.W / v.S, y1v = v.y0 + cam.H / v.Sy, wA = Math.max(model.w0, weekAtY(v.y0)), wB = Math.min(model.w1 - 1, weekAtY(y1v));
+    for (let w = wA; w <= wB; w++) for (let k = Math.max(0, Math.floor(v.x0)); k <= Math.min(6, Math.floor(x1v)); k++) {
+      const d = 7 * w + k, c = asstCounts(d), a = localToUtc(d, 0), top = rowTop(w) + A_BAND;
+      for (let q = 0; q < c.length;) { const n = c[q]; let r = q + 1; while (r < c.length && c[r] === n) r++; if (n > 0) asst.drawn.push({ d, k0: q, k1: r, n }); q = r; }   // valeurs exactes (banc)
+      // teinte par quart de participants libres (débuts consécutifs du même palier fusionnés : pas de rayures au quart d'heure)
+      const lvl = (n) => (n === N ? 5 : n > 0 ? Math.ceil(4 * n / N) : 0);
+      for (let q = 0; q < c.length;) { const L = lvl(c[q]); let r = q + 1; while (r < c.length && lvl(c[r]) === L) r++; if (L > 0) {
+        const y0 = top + slotOfUtc(d, a + q * Q_MS), y1 = top + slotOfUtc(d, a + r * Q_MS), all = L === 5;
+        out.push(k, y0, k + 1, y1, P.acc, K_BOX, 0, insetCode(pxi(1), 0, pxi(2), 0), 0, (all ? allA : lo + hi * (L / 4) ** 1.6) * u);
+        if (all) out.push(k, y0, k + 1, y1, P.acc, K_BOX, 0, insetCode(pxi(1), 0, 0, 0), bar, 0.9 * u); }
+        q = r; }
+    }
+  });
+  out.ox = ox; out.oy = oy;
+}
+// molette de durée : même geste que les molettes de la barre (glisser, molette, clavier du motif slider), valeur au quart d'heure
+const DUR_PX = 1.2;   // px CSS par minute
+function durWheelBind() {
+  const el = $("twDur"); if (!el || !el.querySelector) return; const tr = el.querySelector(".tw-track"), cv = el.querySelector(".tw-cv"), out = el.querySelector(".tw-v");
+  const W = (asst.wheel = { el, tr, cv, out, drag: null });
+  for (const b of el.querySelectorAll(".tw-b")) b.addEventListener("click", () => asstSetDur(asst.dur + 15 * +b.dataset.step));
+  tr.addEventListener("pointerdown", (e) => { if (tr.setPointerCapture) tr.setPointerCapture(e.pointerId); W.drag = { x: e.clientX, v0: asst.dur }; if (tr.focus) tr.focus(); });
+  tr.addEventListener("pointermove", (e) => { const D = W.drag; if (!D) return; asstSetDur(D.v0 + (D.x - e.clientX) / DUR_PX); });
+  const up = () => { W.drag = null; }; tr.addEventListener("pointerup", up); tr.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => { if (e.preventDefault) e.preventDefault(); W.acc = (W.acc || 0) + (e.deltaY || e.deltaX); if (Math.abs(W.acc) >= 40) { asstSetDur(asst.dur + 15 * Math.sign(W.acc)); W.acc = 0; } }, { passive: false });
+  el.addEventListener("keydown", (e) => { const mv = UI && UI.stepFromKey ? UI.stepFromKey(e) : null; if (!mv) return; if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); asstSetDur(UI.stepBy(asst.dur, mv, { min: DUR_MIN, max: DUR_MAX, step: 15, largeStep: 60 })); });
+}
+function drawDurWheel() {
+  const W = asst.wheel; if (!W || !W.cv || !W.cv.getContext) return; const cv = W.cv, r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: 0, height: 0 }, dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr)); if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
+  const g = cv.getContext("2d"); if (!g || !g.clearRect) return; if (!tok) readTokens(); g.clearRect(0, 0, w, h); const px = DUR_PX * dpr * 15, mid = w / 2, val = asst.dur / 15;
+  for (let i = Math.max(1, Math.floor(val - mid / px) - 1); i <= Math.min(12, Math.ceil(val + mid / px) + 1); i++) { const x = Math.round(mid + (i - val) * px) + 0.5, major = i % 4 === 0, th = major ? h * 0.5 : h * 0.26;
+    g.globalAlpha = Math.max(0.15, 1 - Math.abs(i - val) * px / mid * 0.85); g.fillStyle = major ? tok.fg : tok.muted; g.fillRect(Math.round(x - 0.5 * dpr), Math.round((h - th) / 2), Math.max(1, Math.round(dpr)), Math.round(th)); }
+  g.globalAlpha = 1;
+}
+function asstBind() {
+  const b = $("btnAsst"); if (!b) return; b.addEventListener("click", () => asstOpen());
+  $("asstPeople").addEventListener("change", (e) => { const c = e.target; if (!c || !c.dataset || c.dataset.ap === undefined) return; if (c.checked) asst.people.add(+c.dataset.ap); else asst.people.delete(+c.dataset.ap); asstRecalc(); asstRender(); if (asst.ghost) asstPick(asst.pick, false); });
+  $("asstSugg").addEventListener("click", (e) => { let n = e.target; while (n && !(n.dataset && n.dataset.g !== undefined)) n = n.parentNode; if (n) asstPick(+n.dataset.g); });
+  $("asstCreate").addEventListener("click", () => asstCommit()); $("asstCancel").addEventListener("click", () => { asstCancel(); const s0 = $("asstSugg").querySelector("button"); if (s0 && s0.focus) s0.focus(); });
+  $("asst").addEventListener("keydown", (e) => { if (e.key === "Escape" && asst.ghost) { e.preventDefault(); e.stopPropagation(); asstCancel(); } });
+  $("btnAsstClose").addEventListener("click", () => { asstOpen(false); b.focus(); });
+  durWheelBind(); asstRender();
 }
 
 // ============================================================ mode comparatif « DOM classique » (référence honnête, pas sabotée)
@@ -3217,7 +3609,7 @@ function renderShare() {
 }
 function shareNodes(v, out) {   // passe directe : plages choisies et glisser en cours
   if (!share.on && !share.list.length) return; const P = PAL, dpr = cam.dpr, u = uOf(v.Sy); if (u < 0.5 || vOf(v.Sy) > 0) return;
-  const draw = (d, u0, u1, a) => { const w = weekOf(d), k = dow(d), vr = vw(v, w), y0 = Y(slotY(w, slotOfUtc(d, u0)), vr), y1 = Y(slotY(w, slotOfUtc(d, u1)), vr); const r = { x0: X(k, vr) + 2 * dpr, x1: X(k + 1, vr) - 3 * dpr, y0: y0 + dpr, y1: y1 - dpr };
+  const draw = (d, u0, u1, a) => { const w = weekOf(d), k = dow(d), vr = vwd(v, d), y0 = Y(slotY(w, slotOfUtc(d, u0)), vr), y1 = Y(slotY(w, slotOfUtc(d, u1)), vr); const r = { x0: X(k, vr) + 2 * dpr, x1: X(k + 1, vr) - 3 * dpr, y0: y0 + dpr, y1: y1 - dpr };
     pxRect(out, v, r, P.acc, K_BOX, 4 * dpr, 0, 0, 0.16 * a); pxRect(out, v, r, P.acc, K_BOX, 1.5 * dpr, 0, pxi(3), a); };
   for (const [u0, u1] of share.list) { const [d] = utcToLocal(u0); draw(d, u0, u1, 1); }
   const g = share.drag; if (g) { const a = Math.min(g.dA, g.dB), b = Math.max(g.dA, g.dB), lo = Math.min(g.m0, g.m1), hi = Math.max(g.m0, g.m1); if (hi > lo) for (let d = a; d <= b; d++) draw(d, localToUtc(d, lo), localToUtc(d, hi), 0.7); }
@@ -3237,10 +3629,10 @@ function dropDstLayouts() { const ws = []; for (let w = model.w0; w < model.w1; 
 function enterStrip() {
   if (strip.on) return true; if (!canStrip()) return false;
   const [x0, y0] = worldRect(), w = stickyWeek({ x0, y0, S: cam.S, Sy: cam.Sy });
-  strip.on = true; dropDstLayouts(); cam.cx += 7 * w; cam.cy -= rowTop(w); clampCam(); textRev++; return true;
+  strip.on = true; strip.yFree = false; dropDstLayouts(); cam.cx += 7 * w; cam.cy -= rowTop(w); clampCam(); textRev++; return true;
 }
 function exitStrip() {
-  if (!strip.on) return; const [x0] = worldRect(), w = Math.floor((x0 + GUT() * cam.dpr / cam.S) / 7 + 1e-6);
+  if (!strip.on) return; stripBound(); const [x0] = worldRect(), w = Math.floor((x0 + GUT() * cam.dpr / cam.S) / 7 + 1e-6);
   strip.on = false; dropDstLayouts(); cam.cx -= 7 * w; cam.cy += rowTop(w); clampCam(); textRev++;
 }
 // téléphone (≤ 820 px) : les molettes vont dans une rangée sous la barre du haut (sans recouvrir la grille), sinon dans la barre d'outils
@@ -3252,34 +3644,42 @@ const stripAligned7 = () => { if (!strip.on) return false; const [x0] = worldRec
 const sceneMidX = () => { const g = GUT() * cam.dpr; return g + (cam.W - g) / 2; }, sceneMidY = () => { const h = HDR() * cam.dpr; return h + (cam.H - h) / 2; };
 // réglages continus ancrés (le point d'écran ax / ay garde son jour / son heure)
 function setDaysAt(N, ax = sceneMidX()) {
-  if (!enterStrip()) return false; const g = GUT() * cam.dpr; N = Math.min(DAYS_MAX, Math.max(1, N));
+  if (!enterStrip()) return false; stripBound(); const g = GUT() * cam.dpr; N = Math.min(DAYS_MAX, Math.max(1, N));
   zoomAt((cam.W - g) / N / cam.S, 1, bugs.anchorDrift ? ax + 6 * cam.dpr : ax, cam.H / 2); return true;   // défaut C9 (d) : ancre décalée de 6 px
 }
 function setHoursAt(h, ay = sceneMidY()) {
-  if (!enterStrip()) return false; h = Math.min(HOURS_MAX, Math.max(HOURS_MIN, h));
+  if (!enterStrip()) return false; stripBound(); h = Math.min(HOURS_MAX, Math.max(HOURS_MIN, h));
   zoomAt(1, syOfHours(h) / cam.Sy, cam.W / 2, bugs.hourAnchorDrift ? ay + 24 * cam.dpr : ay); return true;   // défaut C9 (i) : ancre décalée de 24 px
 }
 const nearestStop = (h) => HOUR_STOPS.reduce((b, s) => (Math.abs(Math.log(s / h)) < Math.abs(Math.log(b / h)) ? s : b), HOUR_STOPS[0]);
 // accroche animée, ancre fixe à chaque frame (chemin : N ou h interpolé, position recalculée depuis le point monde de l'ancre)
 function snapDays(N1 = Math.round(visDays()), ax = sceneMidX(), dur = SNAP_MS) {
-  if (!strip.on) return; const g = GUT() * cam.dpr, N0 = visDays(); N1 = Math.min(DAYS_MAX, Math.max(1, Math.round(N1)));
+  if (!strip.on) return; stripBound(); const g = GUT() * cam.dpr, N0 = visDays(); N1 = Math.min(DAYS_MAX, Math.max(1, Math.round(N1)));
   const wx = cam.cx + (ax - cam.W / 2) / cam.S, cy = cam.cy, Sy = cam.Sy;
   const at = (k) => { const S = (cam.W - g) / (N0 + (N1 - N0) * k); return { S, Sy, cx: wx - (ax - cam.W / 2) / S, cy }; };
   const sv = { ...cam }; Object.assign(cam, at(1)); clampCam(); const to = { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy }; Object.assign(cam, sv);
   camAnim = { t0: lastNow || 0, dur, from: { ...sv }, to, path: at, ease: true }; inertia = null;
 }
 function snapHours(h1 = nearestStop(hoursOf()), ay = sceneMidY(), dur = SNAP_MS) {
-  if (!strip.on) return; const h0 = hoursOf(), wy = cam.cy + (ay - cam.H / 2) / cam.Sy, cx = cam.cx, S = cam.S;
+  if (!strip.on) return; stripBound(); const h0 = hoursOf(), wy = cam.cy + (ay - cam.H / 2) / cam.Sy, cx = cam.cx, S = cam.S;
   const at = (k) => { const Sy = syOfHours(Math.exp(lerp(Math.log(h0), Math.log(h1), k))); return { S, Sy, cx, cy: wy - (ay - cam.H / 2) / Sy }; };
   const sv = { ...cam }; Object.assign(cam, at(1)); clampCam(); const to = { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy }; Object.assign(cam, sv);
   camAnim = { t0: lastNow || 0, dur, from: { ...sv }, to, path: (k) => { const t = at(k); return t; }, ease: true }; inertia = null;
+}
+// passe 12 : à l'arrêt d'un défilement libre, la page la plus visible redevient la page 0 ; à 24 h (la page tient à l'écran), accroche
+// animée sur cette page (un écran de défilement = N jours)
+function stepStripPages(now) {
+  if (!strip.on || !strip.yFree || camAnim || inertia || gestureActive(now) || now - (strip.scrollT || 0) < 220) return;
+  stripNormalize(); clampCam();
+  if (hoursOf() >= 23.9) { const sv = { ...cam }; strip.yFree = false; clampCam(); const to = { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy }; Object.assign(cam, sv); strip.yFree = true;
+    if (Math.abs(to.cy - cam.cy) * cam.Sy > 0.5) { animTo(to, 200); camAnim.then = () => { strip.yFree = false; }; } else { strip.yFree = false; cam.cy = to.cy; } }
 }
 function hours24() { if (!enterStrip()) return; snapHours(24, sceneMidY(), 280); }
 // changement de niveau depuis la bande : Semaine = 7 jours calés sur le lundi puis retour aux rangées ; Jour = n jours ; Mois, Année : d'abord
 // la semaine (150 ms), puis le vol habituel
 function stripTarget(a, n, cy = cam.cy) { const g = GUT() * cam.dpr, S = (cam.W - g) / n, sv = { ...cam }; cam.S = S; cam.cx = a - g / S + cam.W / (2 * S); cam.cy = cy; clampCam(); const t = { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy }; Object.assign(cam, sv); return t; }
 function stripGoLevel(L, d, min, days) {
-  const w = weekOf(d);
+  stripBound(); const w = weekOf(d);
   if (L === "D") { const n = days || 1; animTo(stripTarget(d - (n > 1 ? 1 : 0), n)); return; }
   animTo(stripTarget(7 * w, 7), L === "W" ? 320 : 150);
   camAnim.then = () => { exitStrip(); if (L !== "W") goLevel(L, d, min, days); };
@@ -3382,7 +3782,8 @@ const OGEO = { rowTop: oRowTop, weekAtY: (y) => { const R = oRows(); let lo = R.
 function oExpandSeries(s, out) {
   const add = (orig, ov) => {
     const day = ov ? ov.day : orig, dur = ov ? ov.dur : s.dur, min = s.allDay ? 0 : ov ? ov.min : s.min;
-    const o = { id: s.rr ? s.id + ":" + orig : s.id + ":s", sid: s.id, orig, day, min, dur, allDay: s.allDay, days: s.allDay ? dur : 1, cal: s.cal, s, u0: 0, u1: 0 };
+    const o = { id: s.rr ? s.id + ":" + orig : s.id + ":s", sid: s.id, orig, day, min, dur, allDay: s.allDay, days: s.allDay ? dur : 1, cal: ov && ov.cal !== undefined ? ov.cal : s.cal, s, u0: 0, u1: 0 };
+    if (ov && ov.title !== undefined) o.title = ov.title;   // passe 12 (spécification) : exception portant des champs
     if (!s.allDay && s.tz === "ny") { o.u0 = oNyToUtc(day, min); o.u1 = o.u0 + dur * 60000; const [pd, pm] = oParisOf(o.u0); o.day = pd; o.min = pm; if (o.u1 > oLocalToUtc(pd + 1, 0)) o.days = 2; }   // série tenue à New York (Intl)
     else if (!s.allDay) { o.u0 = oLocalToUtc(day, min); if (s.sec && !ov) { const u2 = o.u0 + 3600000, p = oParts(u2), c = oCivil(day); if (p[0] === c[0] && p[1] === c[1] && p[2] === c[2] && p[3] * 60 + p[4] === min) o.u0 = u2; } o.u1 = o.u0 + dur * 60000; if (o.u1 > oLocalToUtc(day + 1, 0)) o.days = 2; }   // sec : seconde occurrence (Intl)   // traverse minuit : suite le lendemain
     out.push(o);
@@ -3439,7 +3840,7 @@ function oPack(ctx, d) {
   const fg = new Array(it.length).fill(-1);
   for (let i = 0; i < it.length; i++) { if (fg[i] >= 0) continue; fg[i] = i; const st = [i]; while (st.length) { const a = st.pop(); for (let j = 0; j < it.length; j++) if (fg[j] < 0 && Math.abs(it[j].y0 - it[a].y0) < 0.5 && ov(it[a], it[j])) { fg[j] = i; st.push(j); } } }
   for (let i = 0; i < it.length; i++) {
-    const g = it.filter((x, j) => fg[j] === fg[i]), best = g.reduce((a, b) => (b.y0 < a.y0 || (b.y0 === a.y0 && (b.y1 - b.y0 > a.y1 - a.y0 || (b.y1 - b.y0 === a.y1 - a.y0 && b.id < a.id))) ? b : a));
+    const g = it.filter((x, j) => fg[j] === fg[i]), ghost = g.find((x) => x.o.sid === -1), best = ghost || g.reduce((a, b) => (b.y0 < a.y0 || (b.y0 === a.y0 && (b.y1 - b.y0 > a.y1 - a.y0 || (b.y1 - b.y0 === a.y1 - a.y0 && b.id < a.id))) ? b : a));   /* passe 12 (spécification) : le fantôme est l'hôte de son groupe */
     it[i].hostId = g.length > 1 && best !== it[i] ? best.id : null; it[i].y1d = g.length > 1 && best === it[i] ? Math.max(...g.map((x) => x.y1)) : it[i].y1;
   }
   for (let i = 0; i < it.length; i++) it[i].hiddenIds = it.filter((x) => x.hostId === it[i].id).map((x) => x.id);
@@ -3460,7 +3861,7 @@ function oLanes(ctx, w) {
 function oCell(ctx, d) {
   let C = ctx.cells.get(d); if (C) return C;
   const ad = oLanes(ctx, Math.floor(d / 7)).filter((s) => s.s0 <= d && d <= s.s1), taken = ad.map((s) => s.lane), out = ad.map((s) => ({ id: s.id, o: s.o, lane: s.lane, ad: true }));
-  const tm = oTimed(ctx, d).sort((x, y) => x.u0 - y.u0 || y.dur - x.dur || (x.id < y.id ? -1 : 1));
+  const tm0 = oTimed(ctx, d).sort((x, y) => x.u0 - y.u0 || y.dur - x.dur || (x.id < y.id ? -1 : 1)), tm = [...tm0.filter((o) => o.sid === -1), ...tm0.filter((o) => o.sid !== -1)];   // passe 12 (spécification) : fantôme en tête
   let l = 0; for (const o of tm) { while (taken.includes(l)) l++; out.push({ id: oSeg(o, d), o, lane: l, ad: false }); taken.push(l); }
   C = { entries: out, maxLane: Math.max(-1, ...out.map((e) => e.lane)), adMax: Math.max(-1, ...ad.map((s) => s.lane)) }; ctx.cells.set(d, C); return C;
 }
@@ -3535,7 +3936,11 @@ function oItems(ctx, v, Hview = cam.H, dir = 1, onlyWeek = null) {   // onlyWeek
         const a = ((vm ? 1 - u : 0) + u) * fade * (bx.cas && p.hostId !== null ? 1 - u : 1); if (a <= 0.002) continue;
         let room = (bx.x1 - bx.x0) * v.S;
         if (bx.cas) { let lim = bx.x1; for (const q of order.slice(order.indexOf(p) + 1)) if (q.hostId === null && q.y0 < p.y0 + lineU && q.y1d > p.y0) lim = Math.min(lim, oBlockX(q, v.S).x0); room = Math.max(0, lim - bx.x0) * v.S; }
-        items.push({ id: e.id, o: e.o, s: e.o.s, d, kind: "t", cr: Xo(k + 1), u, a, x0: L(m.x0, wk.x0), y0: L(m.y0, wk.y0), x1: L(m.x1, wk.x1), y1: L(m.y1, wk.y1), cas: bx.cas, ci: p.ci2, plusN: bx.cas && u > 0 ? p.hiddenIds.length : 0, hidden: p.hiddenIds, yS: ext ? L(m.y1, Yo(top + A_BAND + p.y1) - dpr) : 0, room: room - 3 * dpr, compact: narrow });
+        // passe 12 (spécification) : blocs visibles placés après lui dans l'ordre du jour qui recouvrent sa plage affichée (rects écran : bord gauche
+        // de la colonne de cascade, haut, bas de la plage affichée) ; ses lignes de texte s'arrêtent 4 px avant
+        let occl = null;
+        if (bx.cas && p.hostId === null && u >= 0.5) for (const q of order.slice(order.indexOf(p) + 1)) if (q.hostId === null && q.y0 < p.y1d && q.y1d > p.y0) (occl ||= []).push({ x0: Xo(k + oBlockX(q, v.S).x0), y0: Yo(top + A_BAND + q.y0), y1: Yo(top + A_BAND + (q.hiddenIds.length && q.y1d > q.y1 ? q.y1d : q.y1)) });
+        items.push({ id: e.id, o: e.o, s: e.o.s, d, kind: "t", cr: Xo(k + 1), u, a, occl, x0: L(m.x0, wk.x0), y0: L(m.y0, wk.y0), x1: L(m.x1, wk.x1), y1: L(m.y1, wk.y1), cas: bx.cas, ci: p.ci2, plusN: bx.cas && u > 0 ? p.hiddenIds.length : 0, hidden: p.hiddenIds, yS: ext ? L(m.y1, Yo(top + A_BAND + p.y1) - dpr) : 0, room: room - 3 * dpr, compact: narrow });
       }
     }
     for (const sg of oLanes(ctx, w)) {
@@ -3736,7 +4141,7 @@ const pct = (v) => (v * 100).toFixed(3) + " %";
 const cloneSeries = () => new Map(JSON.parse(JSON.stringify([...model.series.values()])).map((s) => [s.id, s]));
 const canonOfMap = (m) => { const ids = [...m.keys()].sort((a, b) => a - b); let out = ""; for (const id of ids) out += canonSeries(m.get(id)) + "\n"; return out; };
 function freshModel() {
-  for (const k in work) work[k] = 0; strip.on = false; weekLock = null;
+  for (const k in work) work[k] = 0; strip.on = false; strip.yFree = false; weekLock = null;
   rebuildModel(model.tier); for (let c = 0; c < 4; c++) calOn[c] = true;
   if (typeof tz2 !== "undefined" && tz2.on) setTz2(false);
   if (typeof share !== "undefined") { share.on = false; share.list = []; share.drag = null; }
@@ -4220,7 +4625,9 @@ const TESTS = {
     const wheel = async (dy) => { for (let i = 0; i < 80 && !camAnim; i++) HANDLERS.wheel({ deltaY: dy, deltaX: 0, deltaMode: 0, clientX: cam.W / 2 / dpr, clientY: cam.H / 2 / dpr, synthetic: true, preventDefault() {} }); await settle(); };
     await wheel(120); nav.d2 = oDayNow(); nav.c2 = cam.cy; nav.e2 = oRowTop(OGEO.weekAtY(cam.cy)) + 1 - hdrU() + cam.H / 2 / cam.Sy;
     await wheel(-120); nav.d3 = oDayNow(); nav.c3 = cam.cy; nav.e3 = oRowTop(OGEO.weekAtY(cam.cy) + 1) - cam.H / 2 / cam.Sy;
-    const navOk = nav.d1 === nav.d0 + 1 && Math.abs(nav.s1 - nav.s0) < 1e-6 && nav.d2 === nav.d0 + 2 && Math.abs(nav.c2 - nav.e2) < 1e-6 && nav.d3 === nav.d0 + 1 && Math.abs(nav.c3 - nav.e3) < 1e-6;
+    // passe 12 : tolérance en pixels (le pan est calé au pixel à l'arrêt : la caméra finale peut s'écarter de moins d'½ px de la cible exacte) ;
+    // l'ancienne tolérance de 1e-6 unité (0,0001 px) échouait sur téléphone pour un écart de 0,008 px
+    const navOk = nav.d1 === nav.d0 + 1 && Math.abs(nav.s1 - nav.s0) * cam.Sy < 0.5 && nav.d2 === nav.d0 + 2 && Math.abs(nav.c2 - nav.e2) * cam.Sy < 0.5 && nav.d3 === nav.d0 + 1 && Math.abs(nav.c3 - nav.e3) * cam.Sy < 0.5;
     // 7. Mois (cellules < 70 px) : toucher un jour ouvre son agenda ; liste = oracle, rangée du jour visible au-dessus du panneau
     setCam(levelTarget("M", td, 0)); nudge(); await settle(); await nextFrame();
     const dA = td + 8, vA = view(), pA = [X(dow(dA) + 0.5, vA), Y(rowTop(weekOf(dA)), vA) + 70 * dpr];
@@ -4237,13 +4644,13 @@ const TESTS = {
     const cOk = img.ratio <= 1e-4 && img.max <= 8;
     return { test: "C4", checks: [
       chk("a", "état final = attendu (caméra après chaque geste, hachage du modèle)", aOk,
-        `pincement vertical : H ${(25 * L0.Sy / dpr).toFixed(0)} → ${(25 * afterV.Sy / dpr).toFixed(0)} px (attendu ${(25 * Sy1 / dpr).toFixed(0)}), ${afterV.days.toFixed(2)} jours visibles (attendu 7) ; pincement horizontal : ${afterH.days.toFixed(2)} jours (attendu ${((cam.W - GUT() * dpr) / Math.min(S2, cam.W - GUT() * dpr)).toFixed(2)}), H ${(25 * afterH.Sy / dpr).toFixed(0)} px ; inertie : v₀ ${vy0.toFixed(2)} px/ms, ${fl.length} frames, arrêt à ${dCy.toFixed(2)} px de l'oracle ; double tap : ${dayView.days.toFixed(2)} jour, colonne ${WD[dayView.col] || "?"} (attendu ${WD[dow(tom)]}) ; création + déplacement${noSlot ? ` impossibles (aucun créneau libre visible entre ${hm(mTop)} et ${hm(mBot)} le ${dayLabelShort(tom)})` : ""} : modèle ${hashGot} (attendu ${hashExp}) ; Mois en barres sans texte ${compactOk ? "oui" : "NON"}, toucher le ${dayLabelShort(dA)} : agenda ${agenda.day === null && agOk ? "" : ""}de ${expAg.length} événements ${agOk ? "= oracle" : "≠ oracle ou rangée masquée"} (rangée à ${Math.round(rowY[0] / dpr)}–${Math.round(rowY[1] / dpr)} px CSS) ; vue Jour ${dayLabelShort(nav.d0)} : balayage → ${dayLabelShort(nav.d1)} (haut de vue ${nav.s0.toFixed(3)} → ${nav.s1.toFixed(3)} h), dépassement bas → ${dayLabelShort(nav.d2)} à 0 h (écart ${Math.abs(nav.c2 - nav.e2).toExponential(1)}), dépassement haut → ${dayLabelShort(nav.d3)} en fin de journée (écart ${Math.abs(nav.c3 - nav.e3).toExponential(1)}) ${navOk ? "= oracle" : "≠ oracle"}`),
+        `pincement vertical : H ${(25 * L0.Sy / dpr).toFixed(0)} → ${(25 * afterV.Sy / dpr).toFixed(0)} px (attendu ${(25 * Sy1 / dpr).toFixed(0)}), ${afterV.days.toFixed(2)} jours visibles (attendu 7) ; pincement horizontal : ${afterH.days.toFixed(2)} jours (attendu ${((cam.W - GUT() * dpr) / Math.min(S2, cam.W - GUT() * dpr)).toFixed(2)}), H ${(25 * afterH.Sy / dpr).toFixed(0)} px ; inertie : v₀ ${vy0.toFixed(2)} px/ms, ${fl.length} frames, arrêt à ${dCy.toFixed(2)} px de l'oracle ; double tap : ${dayView.days.toFixed(2)} jour, colonne ${WD[dayView.col] || "?"} (attendu ${WD[dow(tom)]}) ; création + déplacement${noSlot ? ` impossibles (aucun créneau libre visible entre ${hm(mTop)} et ${hm(mBot)} le ${dayLabelShort(tom)})` : ""} : modèle ${hashGot} (attendu ${hashExp}) ; Mois en barres sans texte ${compactOk ? "oui" : "NON"}, toucher le ${dayLabelShort(dA)} : agenda ${agenda.day === null && agOk ? "" : ""}de ${expAg.length} événements ${agOk ? "= oracle" : "≠ oracle ou rangée masquée"} (rangée à ${Math.round(rowY[0] / dpr)}–${Math.round(rowY[1] / dpr)} px CSS) ; vue Jour ${dayLabelShort(nav.d0)} : balayage → ${dayLabelShort(nav.d1)} (haut de vue ${nav.s0.toFixed(3)} → ${nav.s1.toFixed(3)} h), dépassement bas → ${dayLabelShort(nav.d2)} à 0 h (écart ${(Math.abs(nav.c2 - nav.e2) * cam.Sy).toFixed(3)} px), dépassement haut → ${dayLabelShort(nav.d3)} en fin de journée (écart ${(Math.abs(nav.c3 - nav.e3) * cam.Sy).toFixed(3)} px) ${navOk ? "= oracle" : "≠ oracle"}`),
       chk("b", "0 trou sur la session, pan calé à l'arrêt de l'inertie", bOk, `${holes} frame(s) avec trou sur ${log.length} ; fin d'inertie : caméra calée ${stats.panEndSnaps - panEnd0} fois, phase ${phase.toExponential(1)} px, aire exacte ${pct(tele.last.aExact)}`),
       chk("c", "image finale = référence", cOk, `${pct(img.ratio)} des pixels au-delà de 48/255, écart max ${img.max}/255, ${cam.W} × ${cam.H} px (dpr ${dpr})`),
     ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { nav, afterV, afterH, Sy1, S2, vy0, inertiaFrames: fl.length, dCy, dayView, hashGot, hashExp, holes, phase, frames: log.length } };
   },
 };
-const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"];
+const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15"];
 let benchFull = false;   // banc --full : tous les contrôles sont joués même après un échec (diagnostic) ; par défaut, arrêt au premier groupe en échec
 // ------------------------------------------------------------ cibles de C2, choisies par règle (indépendantes de la densité du palier)
 // Règles (écrites deux fois : côté banc sur le modèle du moteur, côté oracle sur l'expansion de l'oracle) :
@@ -4843,10 +5250,32 @@ TESTS.C5 = async function C5() {
     palKey("Escape"); await settle();
   } finally { if (v0P) svP(...v0P); } }
   const dOk5 = !svP || Dp.ok;
+  // (e) passe 12 — fantôme prioritaire : jour de fixture (oracle : premier jour ≥ aujourd'hui + 28 sans horaire de 7 h à 19 h), 8 blocs (4 de 4 h dès 7 h 30,
+  // 4 de 2 h dès 13 h, débuts espacés de 45 min) ; (1) Semaine (cascade) : fantôme à 7 h 45 → même groupe replié que le bloc de 7 h 30 : il doit
+  // être l'hôte visible (le bloc réel passe dans le « +N »), géométrie = oracle ; (2) Mois : fantôme à 18 h, 9e horaire de la cellule → sa puce
+  // reste visible (un vrai événement passe dans le « +N »), = oracle
+  const E5 = { ok: false };
+  { freshModel(); const c0 = oCtx(cloneSeries()); const D = oQuietDay(c0, todayDay + 28, 420, 1140);
+    const ids = [], base = model.nextId; for (let i = 0; i < 8; i++) ids.push(base + i);
+    commit("Fixture C5", ids, () => { ids.forEach((id, i) => model.series.set(id, { id, cal: i % 4, title: "Fixture " + (i + 1), loc: "", who: [], desc: "", allDay: false, d0: D, min: i < 4 ? 450 + 45 * i : 780 + 45 * (i - 4), dur: i < 4 ? 240 : 120, rr: null, ex: [], ov: {} })); model.nextId += 8; });
+    const cD = oCivil(D), ph1 = `essai fantôme ${cD[2]} ${MO[cD[1] - 1]} ${cD[0]} 7h45 1h`;
+    setCam(levelTarget("W", D, 7 * 60)); nudge(); await settle();
+    palOpen(); palInput(ph1); for (let i = 0; i < 80 && camAnim; i++) await nextFrame(); await settle(); testLog = []; await nextFrame(); const r1 = testLog[testLog.length - 1]; testLog = null;
+    const O1 = oItems(oCtx(cloneSeries()), { x0: r1.x0, y0: r1.y0, S: r1.S, Sy: r1.Sy }), gE = lastItems.items.find((q) => q.o.sid === -1), gO = O1.items.find((q) => q.o.sid === -1), cf1 = cmpFrame(oCtx(cloneSeries()), r1);
+    E5.week = { vis: !!gE && gE.a > 0.99, plus: gE ? gE.plusN : 0, oracle: !!gO && gO.a > 0.99 && gO.plusN > 0, bad: cf1.bad, ex: cf1.ex, hidden: gE ? gE.hidden.length : 0 };
+    palClose(); await settle();
+    const ph2 = `essai fantôme ${cD[2]} ${MO[cD[1] - 1]} ${cD[0]} 18h 1h`; setCam(levelTarget("M", D)); nudge(); await settle();
+    palOpen(); palInput(ph2); for (let i = 0; i < 80 && camAnim; i++) await nextFrame(); await settle(); testLog = []; await nextFrame(); const r2 = testLog[testLog.length - 1]; testLog = null;
+    const ctx2 = oCtx(cloneSeries()), O2 = oItems(ctx2, { x0: r2.x0, y0: r2.y0, S: r2.S, Sy: r2.Sy }), g2 = lastItems.items.find((q) => q.o.sid === -1 && q.d === D), g2o = O2.items.find((q) => q.o.sid === -1 && q.d === D), cf2 = cmpFrame(ctx2, r2), pl = lastItems.plus.find((q) => q.d === D);
+    E5.month = { vis: !!g2 && g2.a > 0.99, oracle: !!g2o && g2o.a > 0.99, plus: pl ? pl.n : 0, bad: cf2.bad + cf2.plusBad, ex: cf2.ex };
+    palClose(); await settle();
+    E5.ok = E5.week.vis && E5.week.oracle && E5.week.plus > 0 && E5.week.bad === 0 && E5.month.vis && E5.month.oracle && E5.month.plus > 0 && E5.month.bad === 0; E5.D = D; }
   return { test: "C5", checks: [
     chk("a", "corpus en langage naturel : analyse du moteur = analyseur oracle", aOk, `${rows.length} phrases (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(", ")}), maintenant = ${dayLabelLong(now)} 10:00 : ${rows.length - bad.length} identiques, ${bad.length} différentes${bad.length ? ` ; 1re : « ${bad[0].t} » → moteur ${c5Text(JSON.parse(bad[0].e.startsWith("ERR") ? "null" : bad[0].e))} / oracle ${c5Text(JSON.parse(bad[0].o.startsWith("ERR") ? "null" : bad[0].o))}` : ""}`),
     chk("b", "palette : fantôme empaqueté comme un vrai événement (bloc et image = oracle) et amené dans la vue, Entrée crée la série attendue, Échap rétablit l'image au bit près", bOk, `« ${phrase} » → ${dayLabelShort(op.day)} ${hm(op.min)}–${hm(op.min + op.dur)} (jour choisi par l'oracle, chevauchement) : palette ${opened ? "ouverte par ⌘K" : "NON ouverte"}, ${gr.length} fantôme(s), ${packed ? "empaqueté avec les événements du jour" + (want.cas ? " (cascade)" : "") : "seul (oracle) : cas sans chevauchement"}, écart au bloc de l'oracle ${Number.isFinite(gd) ? gd.toFixed(3) : "∞"} px, image ${pct(B5.imgG)}, ${inView ? "dans la vue" : "HORS de la vue"} ; Entrée : modèle ${createdOk ? "=" : "≠"} attendu, image ${pct(img1.ratio)} ; Échap : ${hadGhost ? "fantôme posé" : "PAS de fantôme"}, ${pxDiff === 0 ? "image identique au bit près" : pxDiff + " octet(s) ≠"}, modèle ${modelCanon() === H1 ? "inchangé" : "CHANGÉ"}`),
     chk("c", "commandes : date, niveau, filtres, recherche floue", cOk, `aller au 3 mars 2027 ${gotoOk ? "✓" : "✗"}, vue mois ${levelOk ? "✓" : "✗"}, seulement sport ${onlyOk ? "✓" : "✗"}, masquer famille ${offOk ? "✓" : "✗"}, « comite de pilotage » → ${so ? dayLabelShort(so.day) + " " + (searchOk ? "ouvert et visible ✓" : "✗") : "rien ✗"}`),
+    chk("e", "fantôme prioritaire : jamais replié dans un « +N » (cascade en Semaine, cellule pleine en Mois), il pousse un vrai événement dans le « +N » ; géométrie = oracle", E5.ok,
+      E5.week ? `${dayLabelShort(E5.D)} : Semaine — fantôme ${E5.week.vis ? "visible" : "INVISIBLE"}, hôte de « +${E5.week.plus} » (oracle : ${E5.week.oracle ? "hôte visible" : "≠"}), ${E5.week.bad} élément(s) ≠ oracle${E5.week.ex ? " (" + E5.week.ex + ")" : ""} ; Mois — puce du fantôme ${E5.month.vis ? "visible" : "DANS LE +N"}, cellule « +${E5.month.plus} » (oracle : ${E5.month.oracle ? "visible" : "≠"}), ${E5.month.bad} écart(s)${E5.month.ex ? " (" + E5.month.ex + ")" : ""}` : "non joué"),
     chk("d", "téléphone : palette en feuille basse (≤ mi-hauteur), fantôme amené dans la partie visible, non recouvert", dOk5, Dp.played ? `« ${Dp.phrase} » : fantôme ${Dp.rect ? Dp.rect.join(", ") + " px CSS" : "ABSENT"}, avant : ${Dp.before.join("–")} px (moitié basse, visible sans palette), haut de la feuille au plus à ${Dp.sheet} px, ${Dp.ok ? "visible et non recouvert" : "RECOUVERT ou hors vue"}` : "non joué (hors banc)"),
   ], rastered: stats.rasterTotal, oracle: img1.ratio, extra: { bad: bad.slice(0, 5), kinds } };
 };
@@ -5012,7 +5441,7 @@ function oFreeSlots(ctx, d, people, wh0, wh1, minDur) {
   if (oCivil(d)[3] >= 5) return [];   // samedi, dimanche : pas d'heures ouvrées
   const w0 = oLocalToUtc(d, wh0), w1 = oLocalToUtc(d, wh1), busy = [];
   for (const p of people) busy.push(...oBusyUtc(p, d));
-  for (const o of oTimed(ctx, d)) busy.push([o.u0, o.u1]);
+  for (const o of oTimed(ctx, d)) if (o.s.transp !== "free") busy.push([o.u0, o.u1]);   // passe 12 (spécification) : « libre » ne bloque pas
   const m = oMerge(busy.filter(([a, b]) => b > w0 && a < w1).map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)])), free = [];
   let c = w0; for (const [a, b] of m) { if (a > c) free.push([c, a]); c = Math.max(c, b); } if (c < w1) free.push([c, w1]);
   return free.filter(([a, b]) => b - a >= minDur * 60000);
@@ -5021,13 +5450,22 @@ function oFreeSlots(ctx, d, people, wh0, wh1, minDur) {
 // arrondi(x du bord droit de la colonne) − arrondi((2 + 6 p)·dpr), hauteur = plage occupée (Intl) ; créneau commun = contour pointillé
 // retiré de arrondi(2·dpr) dans la colonne arrondie, trait arrondi(dpr) ≥ 1, tirets de arrondi(4·dpr) ; aucun fond.
 function oMeetPx(ctx, v) {
+  let all = null;
   const dpr = cam.dpr, R = Math.round, Xo = (x) => (x - v.x0) * v.S, Yo = (y) => (y - v.y0) * v.Sy, y1v = v.y0 + cam.H / v.Sy, x1v = v.x0 + cam.W / v.S, bands = [], free = [];
   for (let w = Math.max(model.w0, OGEO.weekAtY(v.y0)); w <= Math.min(model.w1 - 1, OGEO.weekAtY(y1v)); w++) for (let k = Math.max(0, Math.floor(v.x0)); k <= Math.min(6, Math.floor(x1v)); k++) {
     const d = 7 * w + k, top = oRowTop(w) + A_BAND, yOf = (u) => Yo(top + oSlotOfUtc(d, u));
-    for (const p of [...meet.on].sort()) for (const [a, b] of oBusyUtc(p, d)) { const y0 = yOf(a), y1 = yOf(b); if (y1 <= y0) continue; const x1 = R(Xo(k + 1)) - R((2 + 6 * p) * dpr); bands.push({ p, d, x0: x1 - R(5 * dpr), x1, y0, y1 }); }
-    const m = R(2 * dpr); for (const [a, b] of oFreeSlots(ctx, d, [...meet.on], meet.wh0, meet.wh1, meet.minDur)) free.push({ d, x0: R(Xo(k)) + m, x1: R(Xo(k + 1)) - m, y0: R(yOf(a)) + m, y1: R(yOf(b)) - m, min: R((b - a) / 60000) });
+    // passe 12 (spécification) : une bande s'interrompt sur mes blocs affichés dont le bord droit (− 2 px) dépasse son bord gauche
+    const P = oPack(ctx, d), blk = [...P.values()].map((q) => ({ q, bx: oBlockX(q, v.S) })).filter(({ q, bx }) => !(bx.cas && q.hostId !== null));
+    for (const p of [...meet.on].sort()) { const x1 = R(Xo(k + 1)) - R((2 + 6 * p) * dpr), x0 = x1 - R(5 * dpr);
+      const cuts = blk.filter(({ bx }) => Xo(k + bx.x1) - 2 * dpr > x0).map(({ q, bx }) => [Yo(top + q.y0), Yo(top + (bx.cas && q.hiddenIds.length && q.y1d > q.y1 ? q.y1d : q.y1))]);
+      for (const [a, b] of oBusyUtc(p, d)) { const y0 = yOf(a), y1 = yOf(b); if (y1 <= y0) continue; let segs = [[y0, y1]];
+        for (const [c0, c1] of cuts) segs = segs.flatMap(([s0, s1]) => (c1 <= s0 || c0 >= s1 ? [[s0, s1]] : [...(c0 > s0 ? [[s0, c0]] : []), ...(c1 < s1 ? [[c1, s1]] : [])]));
+        for (const [s0, s1] of segs) if (s1 - s0 > 1e-6 * v.Sy) bands.push({ p, d, x0, x1, y0: s0, y1: s1 }); } }
+    // créneaux communs : tous (all), affichés = les 3 plus longs du jour, à durée égale le plus tôt (spécification passe 12)
+    const m = R(2 * dpr), fl = oFreeSlots(ctx, d, [...meet.on], meet.wh0, meet.wh1, meet.minDur), keep = new Set(fl.slice().sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0]).slice(0, 3).map((x) => x[0]));
+    for (const [a, b] of fl) { const r = { d, x0: R(Xo(k)) + m, x1: R(Xo(k + 1)) - m, y0: R(yOf(a)) + m, y1: R(yOf(b)) - m, min: R((b - a) / 60000), u0: a }; (all ||= []).push(r); if (keep.has(a)) free.push(r); }
   }
-  return { bands, free };
+  return { bands, free, all: all || [] };
 }
 function oMeetNodes(ctx, v, u, out) {   // nœuds de la référence, posés depuis les rects px de l'oracle (aucun émetteur du moteur)
   const G = oMeetPx(ctx, v), dpr = cam.dpr, wx = (x) => v.x0 + x / v.S, wy = (y) => v.y0 + y / v.Sy, hx = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
@@ -5069,6 +5507,16 @@ TESTS.C7 = async function C7() {
   for (const L of labs.values()) { D.labels++; const txt = L.map((q) => q.ch).join(""), x0 = Math.min(...L.map((q) => q.x)), y0 = L[0].y, f = GD.free.find((r) => x0 >= r.x0 && x0 < r.x1 && y0 >= r.y0 && y0 + hD(L[0]) <= r.y1);
     if (!f || txt.replace(/\s/g, "") !== oLibre(f.min).replace(/\s/g, "")) { D.labBad++; if (!D.labEx) D.labEx = `« ${txt} » ${f ? "≠ « " + oLibre(f.min) + " »" : "hors des contours de l'oracle"}`; } }
   const imgD = await sampleFrame(ctx);
+  // (e) passe 12 : créneaux affichés = les 3 plus longs de chaque jour (oracle), les autres seulement dans l'arbre ; aucune bande sur un bloc
+  const shownE = meetFreeRects(vD).filter((r) => r.shown).map((r) => `${r.d}@${r.u0}`).sort(), shownO = GD.free.map((r) => `${r.d}@${r.u0}`).sort();
+  const perDay = new Map(); for (const r of GD.all) perDay.set(r.d, (perDay.get(r.d) || 0) + 1); const busyDays = [...perDay.values()].filter((n) => n > 3).length;
+  const OI = oItems(ctx, vD), blocks = OI.items.filter((it) => it.kind === "t" && it.a > 0.99); let onBlock = 0, obEx = null;
+  // pixels de la capture dans le bord droit des blocs (8 px) qui s'écartent de la référence de plus de 48 : hachures posées sur un bloc
+  { const A = lastCapture, B = lastRef, sa = A.fmt.startsWith("bgra") ? 2 : 0, sc0 = sceneRect();
+    for (const it of blocks) { const x1 = Math.floor(it.x1) - 1, x0 = Math.max(Math.ceil(it.x0), x1 - 8 * cam.dpr), y0 = Math.max(Math.ceil(it.y0) + 1, sc0[1]), y1 = Math.min(Math.floor(it.y1) - 1, cam.H - 1); let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const o = y * A.bpr + x * 4, q = y * B.bpr + x * 4; if (Math.max(Math.abs(A.px[o + sa] - B.px[q]), Math.abs(A.px[o + 1] - B.px[q + 1]), Math.abs(A.px[o + 2 - sa] - B.px[q + 2])) > 48) n++; }
+      if (n) { onBlock += n; if (!obEx) obEx = `${n} px sur « ${it.s.title} » (${dayLabelShort(it.d)})`; } } }
+  const eOk7 = shownE.join() === shownO.join() && shownO.length > 0 && GD.all.length > shownO.length && onBlock === 0;
   const dOk = D.bands > 0 && D.free > 0 && D.glyphs > 0 && D.onBand === 0 && D.onFree === 0 && D.labels > 0 && D.labBad === 0 && imgD.ratio <= 1e-4;
   for (const p of [0, 2]) setPerson(p, false);
   return { test: "C7", checks: [
@@ -5076,6 +5524,8 @@ TESTS.C7 = async function C7() {
     chk("b", "activer une personne ne rastérise que ses tuiles, la désactiver aucune ; image = référence", bOk, `Camille : ${t1.own} tuiles à elle, ${t1.other} autres ; Nora : ${t2.own} à elle, ${t2.other} autres ; image (deux couches + créneaux) ${pct(img.ratio)} ; retirer Camille : ${t3.n} tuile(s) ; la remettre : ${t4.n} (cache)`),
     chk("d", "bandes par personne au bord droit et contours pointillés des créneaux communs = oracle px ; aucun texte d'événement dessous ; libellés « libre · durée » = oracle", dOk,
       `${D.bands} bandes, ${D.free} créneaux communs, image ${pct(imgD.ratio)} ; ${D.glyphs} glyphes d'événements : ${D.onBand} sur une bande, ${D.onFree} sur un créneau commun${D.ex ? " (" + D.ex + ")" : ""} ; ${D.labels} libellés « libre », ${D.labBad} ≠${D.labEx ? " (" + D.labEx + ")" : ""}`),
+    chk("e", "créneaux communs : seuls les 3 plus longs de chaque jour sont dessinés (oracle), les autres dans l'arbre ; aucune bande d'occupation sur un bloc", eOk7,
+      `${shownE.length} créneaux dessinés / ${shownO.length} attendus (sur ${GD.all.length} libres, ${busyDays} jour(s) à plus de 3) ${shownE.join() === shownO.join() ? "=" : "≠"} oracle ; ${GD.bands.length} segments de bande (oracle, interrompus sur ${blocks.length} blocs) ; ${onBlock} pixel(s) de la capture ≠ référence au bord droit des blocs${obEx ? " (" + obEx + ")" : ""}`),
     chk("c", "pan avec les couches actives : image = référence au repos", cOk, `pan de 3 unités de rangée en 20 frames : ${pT} tuiles de personne rastérisées (bandes entrantes), repos ${stP > 0 ? "atteint" : "NON atteint"}, image ${pct(img2.ratio)}`),
   ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { rowsA } };
 };
@@ -5526,6 +5976,279 @@ TESTS.C9 = async function () {
   ], rastered: stats.rasterTotal, oracle: Math.max(sh9.ratio, sh14.ratio), extra: { A: dayLabelShort(A), days: A1, hours: H1, sharp: [sh9, sh14], phone: G, c: cImg } };
 };
 
+// ============================================================ passe 12 — UC-C11 : cascade en colonne étroite (le bloc du dessus occulte celui du dessous)
+// Fixture (jour choisi par l'oracle : premier mardi ≥ aujourd'hui + 21 sans horaire de 8 h à 19 h) : 8 blocs de 5 h démarrant toutes les 40 min,
+// calendriers alternés, titres, lieux, personnes et notes longs. Téléphone : vue Jour (1 colonne) ; bureau : 3 jours (le jour au milieu).
+// Oracle indépendant du texte : géométrie des blocs par l'oracle (empaquetage, cascade, ordre) ; couleurs des encres (jetons de la palette) ;
+// dans chaque zone où un bloc supérieur recouvre un bloc inférieur de calendrier différent, chaque pixel est classé : fond du bloc supérieur,
+// encre du bloc supérieur, encre du bloc inférieur (droite fond → encre la plus proche, résidu) ; aucune encre du bloc inférieur n'est admise.
+const C11_T = ["Revue détaillée des maquettes du catalogue d'automne", "Atelier de typographie et choix des papiers", "Point client Ardoise sur la refonte du site", "Préparation de la démonstration pour le comité",
+  "Synchronisation design et développement mobile", "Lecture croisée des spécifications techniques", "Bilan trimestriel des projets éditoriaux", "Revue d'accessibilité de l'application"];
+// jour calme (oracle) : premier jour ≥ from sans horaire qui touche [m0, m1) ; à défaut, celui qui en a le moins (jusqu'à la fin du palier)
+function oQuietDay(ctx, from, m0, m1) { let best = from, bn = Infinity; for (let D = from; D < model.d1 - 7; D++) { const n = oTimed(ctx, D).filter((o) => o.u1 > oLocalToUtc(D, m0) && o.u0 < oLocalToUtc(D, m1)).length; if (n < bn) { bn = n; best = D; } if (!n) break; } return best; }
+function c11Fixture() {
+  const c0 = oCtx(cloneSeries()), D = oQuietDay(c0, todayDay + 21, 480, 1140);
+  const base = model.nextId, ids = Array.from({ length: 8 }, (_, i) => base + i);
+  commit("Fixture C11", ids, () => { ids.forEach((id, i) => model.series.set(id, { id, cal: i % 4, title: C11_T[i], loc: ["Salle Garamond, deuxième étage", "Atelier du rez-de-chaussée", "Visio avec l'équipe de Lyon", "Bureau 4.12, côté cour"][i % 4],
+    who: [PEOPLE[i], PEOPLE[(i + 3) % 10], PEOPLE[(i + 6) % 10]], desc: "Apporter les épreuves imprimées et relire les retours de la semaine.", allDay: false, d0: D, min: 540 + 40 * i, dur: 300, rr: null, ex: [], ov: {} })); model.nextId += 8; });
+  return { D, ids };
+}
+TESTS.C11 = async function C11() {
+  freshModel(); const dpr = cam.dpr, phone = cam.W / dpr < 600, { D, ids } = c11Fixture(), ctx = oCtx(cloneSeries());
+  setCam(phone ? levelTarget("D", D, 8 * 60) : levelTarget("D", D, 8 * 60, 3)); nudge(); await settle(); await settle(); await nextFrame();
+  const cap = await captureNext(), v = cap.view, O = oItems(ctx, v), P = oPack(ctx, D), order = [...P.values()].map((q) => q.id);
+  const F = O.items.filter((it) => it.kind === "t" && it.d === D && ids.includes(it.o.sid) && it.a > 0.99).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const casc = F.filter((it) => it.cas).length, c255 = (c) => [c[0] * 255, c[1] * 255, c[2] * 255], sa = cap.fmt.startsWith("bgra") ? 2 : 0, sc = sceneRect();
+  const px = (x, y) => { const o = y * cap.bpr + x * 4; return [cap.px[o + sa], cap.px[o + 1], cap.px[o + 2 - sa]]; };
+  const res = (p, F0, I) => { const d = [I[0] - F0[0], I[1] - F0[1], I[2] - F0[2]], q = [p[0] - F0[0], p[1] - F0[1], p[2] - F0[2]], dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; const a = Math.max(0, Math.min(1, dd ? (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / dd : 0)); return Math.hypot(q[0] - a * d[0], q[1] - a * d[1], q[2] - a * d[2]); };
+  const A = { pairs: 0, zonePx: 0, ink: 0, lower: 0, ex: null };
+  for (let j = 0; j < F.length; j++) for (let i = 0; i < j; i++) {
+    const L = F[i], U = F[j]; if (L.o.cal === U.o.cal || !(U.y0 < L.y1 && U.y1 > L.y0)) continue;
+    const x0 = Math.ceil(Math.max(U.x0 + 5 * dpr, L.x0)), x1 = Math.floor(Math.min(U.x1 - 2 * dpr, L.x1)), y0 = Math.ceil(Math.max(U.y0, L.y0, sc[1]) + 2 * dpr), y1 = Math.floor(Math.min(U.y1, L.y1, cam.H) - 2 * dpr);
+    if (x1 <= x0 || y1 <= y0) continue; A.pairs++;
+    const FU = c255(PAL.fill[U.o.cal]), IU = [c255(PAL.calInk[U.o.cal]), c255(PAL.calInk2[U.o.cal])], IL = [c255(PAL.calInk[L.o.cal]), c255(PAL.calInk2[L.o.cal])];
+    const over = F.slice(j + 1).filter((V) => V.y0 < y1 && V.y1 > y0);   // blocs posés au-dessus de U : hors zone
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { if (over.some((V) => x >= V.x0 - 2 * dpr && x < V.x1 + dpr && y >= V.y0 - 2 * dpr && y < V.y1 + 2 * dpr)) continue; const p = px(x, y); A.zonePx++; if (Math.max(Math.abs(p[0] - FU[0]), Math.abs(p[1] - FU[1]), Math.abs(p[2] - FU[2])) <= 10) continue; A.ink++;
+      const rU = Math.min(res(p, FU, IU[0]), res(p, FU, IU[1])), rL = Math.min(res(p, FU, IL[0]), res(p, FU, IL[1]));
+      if (rL + 6 < rU && rL <= 18) { A.lower++; if (!A.ex) A.ex = `(${x}, ${y}) dans « ${U.s.title.slice(0, 18)}… » : encre de « ${L.s.title.slice(0, 18)}… »`; } }
+  }
+  const aOk = A.pairs >= 3 && casc >= 6 && A.lower === 0 && A.ink > 0;
+  // (b) glyphes du moteur : chacun dans la partie visible de son bloc (rect du bloc moins les blocs placés après lui), géométrie de l'oracle
+  const gl = (lastGl || []).filter((q) => q.iid != null && q.k === "ev"), H = (q) => glyphAtlas().ms[q.st].h, B = { n: 0, bad: 0, ex: null };
+  for (const q of gl) { const it = F.find((f) => f.id === q.iid); if (!it) continue; B.n++; const g0 = q.x + 1, g1 = q.x + 1 + q.w, t0 = q.y + 2, t1 = q.y + H(q) - 2;
+    for (const U of F.slice(F.indexOf(it) + 1)) if (g1 > U.x0 && g0 < U.x1 && t1 > U.y0 && t0 < U.y1) { B.bad++; if (!B.ex) B.ex = `« ${q.ch} » de « ${it.s.title.slice(0, 20)}… » sous « ${U.s.title.slice(0, 20)}… »`; break; } }
+  const bOk = B.n > 0 && B.bad === 0;
+  const img = await sampleFrame(ctx), cOk = img.ratio <= 1e-4;
+  return { test: "C11", checks: [
+    chk("a", "zones recouvertes : aucun pixel de l'encre du bloc inférieur sous le bloc supérieur (fond opaque, texte coupé à sa partie visible)", aOk, `${dayLabelShort(D)}, ${phone ? "téléphone, vue Jour" : "bureau, 3 jours"} : ${F.length} blocs (${casc} en cascade), ${A.pairs} recouvrements de calendriers différents, ${A.zonePx} px examinés dont ${A.ink} d'encre : ${A.lower} de l'encre du bloc inférieur${A.ex ? " ; 1er : " + A.ex : ""}`),
+    chk("b", "chaque glyphe dans la partie visible de son bloc (géométrie de l'oracle)", bOk, `${B.n} glyphes des blocs de la fixture, ${B.bad} sous un bloc placé au-dessus${B.ex ? " (" + B.ex + ")" : ""}`),
+    chk("c", "image = référence", cOk, `${pct(img.ratio)} au-delà de 48, écart max ${img.max}/255 (${cam.W} × ${cam.H}, dpr ${dpr})`),
+  ], rastered: stats.rasterTotal, oracle: img.ratio };
+};
+
+// ============================================================ passe 12 — UC-C12 : bande continue dans le temps
+// Spécification (oracle) : page p de la bande = jours décalés de p·N, ordonnée locale décalée de p·25 unités (bande de tête + 24 h) ; pages
+// visibles = celles qui coupent [y0, y0 + H/Sy] ; éléments d'une page = oracle de la bande sur sa pseudo-vue. À l'arrêt, la page la plus visible
+// devient la page 0 (même image) ; à 24 h, accroche sur cette page (bornes de la bande de C9).
+function oItemsPages(ctx, v, N) {
+  const a = Math.floor(v.y0 / 25), b = Math.floor((v.y0 + cam.H / v.Sy - 1e-9) / 25); let R = null;
+  for (let p = a; p <= b; p++) { const O = oItemsStrip(ctx, { x0: v.x0 + p * N, y0: v.y0 - p * 25, S: v.S, Sy: v.Sy }); if (!R) R = O; else { R.items.push(...O.items); R.plus.push(...O.plus); } }
+  return R;
+}
+TESTS.C12 = async function C12() {
+  freshModel(); const ctx = oCtx(cloneSeries()), dpr = cam.dpr, g = GUT() * dpr, hdr = HDR() * dpr, N = 3;
+  let A = todayDay + 7; while (oCivil(A)[3] !== 2) A++;   // un mercredi : ancrage arbitraire (pas un lundi)
+  setCam(levelTarget("W", 7 * Math.floor(A / 7), 8 * 60)); await settle(); enterStrip();
+  const S = (cam.W - g) / N; cam.S = S; cam.cx = A - g / S + cam.W / (2 * S); cam.Sy = syOfHours(12); cam.cy = A_BAND + 8 - hdr / cam.Sy + cam.H / (2 * cam.Sy); clampCam(); camAnim = null;
+  await settle(); await nextFrame(); const v0 = view(), cap0 = await captureNext();
+  const wheelN = async (n, dyCss, mid) => { for (let i = 0; i < n; i++) { HANDLERS.wheel({ deltaY: dyCss, deltaX: 0, deltaMode: 0, clientX: cam.W / 2 / dpr, clientY: cam.H / 2 / dpr, synthetic: true, preventDefault() {} }); await nextFrame(); if (mid && i === mid.at) mid.fn(); } };
+  // (a) + (b) : une page (25 unités) en 20 crans ; à mi-chemin, deux pages à l'écran
+  const step = 25 * cam.Sy / 20 / dpr; let midR = null; testLog = [];
+  await wheelN(20, step, { at: 9, fn: () => { midR = testLog[testLog.length - 1]; } }); testLog = null;
+  await nextFrame(); await nextFrame(); const midO = midR ? oItemsPages(ctx, { x0: midR.x0, y0: midR.y0, S: midR.S, Sy: midR.Sy }, N) : null, cfM = midR ? cmpFrame(ctx, midR, 1, midO) : { bad: 1, ex: "aucune frame" };
+  const pagesMid = midR ? Math.floor((midR.y0 + cam.H / midR.Sy) / 25) - Math.floor(midR.y0 / 25) + 1 : 0;
+  for (let i = 0; i < 24; i++) await nextFrame(); await settle(); testLog = []; await nextFrame(); const r1 = testLog[testLog.length - 1]; testLog = null;   // repos : page la plus visible → page 0 (après 220 ms)
+  const vE = { x0: v0.x0 + N, y0: v0.y0, S: v0.S, Sy: v0.Sy }, OE = oItemsStrip(ctx, vE), cf1 = cmpFrame(ctx, r1, 1, OE);
+  const days1 = mirrorView().days || [], camOk = Math.abs(r1.x0 - vE.x0) * r1.S < 0.01 && Math.abs(r1.y0 - vE.y0) * r1.Sy < 0.01;   // à 0,01 px près
+  const cap1 = await captureNext(), ref1 = await renderRef(ctx, cap1.view, { O: OE, nb: refNodesStrip(ctx, cap1.view, OE) }), im1 = cmpImg(cap1, ref1);
+  const aOk = camOk && cf1.bad === 0 && cf1.plusBad === 0 && days1.join() === [A + 3, A + 4, A + 5].join() && im1.ratio <= 1e-4 && OE.items.length > 0;
+  const bOk = !!midR && pagesMid === 2 && cfM.bad === 0 && cfM.plusBad === 0;
+  // (c) retour d'une page : image au bit près
+  await wheelN(20, -step); for (let i = 0; i < 24; i++) await nextFrame(); await settle(); await nextFrame(); const cap2 = await captureNext();
+  let pxd = cap0.px.length === cap2.px.length ? 0 : -1; if (!pxd) for (let i = 0; i < cap0.px.length; i++) if (cap0.px[i] !== cap2.px[i]) pxd++;
+  const cOk = pxd === 0;
+  // (d) 24 h : 0,6 page vers le bas puis repos → accroche à la page suivante (N jours plus loin), bornes de la bande
+  hours24(); for (let i = 0; i < 60 && camAnim; i++) await nextFrame(); await settle();
+  const vA = view(); await wheelN(12, 0.6 * 25 * cam.Sy / 12 / dpr); for (let i = 0; i < 40; i++) await nextFrame(); await settle(); await settle();
+  const vB = view(), yExp = oStripClampY({ x0: vA.x0 + N, y0: vA.y0, S: vB.S, Sy: vB.Sy }, vA.y0), dOk = !strip.yFree && Math.abs(vB.x0 - (vA.x0 + N)) < 1e-6 && Math.abs(vB.y0 - yExp) < 1e-6;
+  strip.on = false; strip.yFree = false;
+  return { test: "C12", checks: [
+    chk("a", "défiler d'une page = les N jours suivants aux mêmes heures (ancrage arbitraire) : caméra, éléments et image = oracle de la bande", aOk, `N = ${N}, ancre ${dayLabelShort(A)} (${WD[dow(A)]}) : après 20 crans, colonnes ${days1.map(dayLabelShort).join(", ")} (attendu ${[A + 3, A + 4, A + 5].map(dayLabelShort).join(", ")}), caméra ${camOk ? "=" : "≠"} oracle (${((r1.x0 - vE.x0) * r1.S).toFixed(4)}, ${((r1.y0 - vE.y0) * r1.Sy).toFixed(4)} px), ${cf1.bad} élément(s) ≠${cf1.ex ? " (" + cf1.ex + ")" : ""}, image ${pct(im1.ratio)}`),
+    chk("b", "à mi-défilement, deux pages à l'écran : éléments des deux pages = oracle", bOk, `${pagesMid} page(s) visibles, ${cfM.bad} élément(s) ≠ oracle${cfM.ex ? " (" + cfM.ex + ")" : ""}`),
+    chk("c", "retour d'une page : image identique au bit près", cOk, pxd === 0 ? "0 octet différent" : `${pxd} octet(s) différents`),
+    chk("d", "à 24 h, un défilement de 0,6 page s'accroche à la page suivante (N jours plus loin, bornes de la bande)", dOk, `x0 ${(vB.x0 - vA.x0).toFixed(3)} jour(s) plus loin (attendu ${N}), y0 ${(vB.y0 - yExp).toExponential(1)} de l'oracle, axe ${strip.yFree ? "LIBRE" : "borné"}`),
+  ], rastered: stats.rasterTotal, oracle: im1.ratio };
+};
+
+// ============================================================ passe 12 — UC-C13 : portée d'une modification sur un récurrent
+// Série : le premier hebdomadaire « Revue produit » (sans COUNT) qui a au moins 8 occurrences après aujourd'hui + 14 (oracle) ; occurrence visée =
+// la 3e de celles-ci. Oracle : expansion jour par jour de la série d'origine (oExpandSeries), puis la règle de portée appliquée à la main
+// (cette occurrence / jours d'origine ≥ celui-ci / toutes) ; comparé aux occurrences du moteur (toutes séries de la transaction) en n-uplets
+// (jour d'origine, début UTC, fin UTC, calendrier), identifiants ignorés.
+function c13Pick(seriesMap) {
+  for (const s of [...seriesMap.values()].sort((a, b) => a.d0 - b.d0)) { if (s.title !== "Revue produit" || !s.rr || s.rr.count) continue; const L = []; oExpandSeries(s, L); const fut = L.filter((o) => o.orig >= todayDay + 14 && !s.ov[o.orig]).sort((a, b) => a.orig - b.orig); if (fut.length >= 8) return { sid: s.id, orig: fut[2].orig, L }; }
+  return null;
+}
+TESTS.C13 = async function C13() {
+  freshModel(); const H0 = modelCanon(), snap0 = cloneSeries(), pk = c13Pick(snap0);
+  if (!pk) return { test: "C13", checks: [chk("a", "série trouvée", false, "aucun hebdomadaire « Revue produit » assez long")] };
+  const { sid, orig, L } = pk, c1 = (model.series.get(sid).cal + 1) % 4, n0 = model.nextId;
+  const tup = (o, cal) => `${o.orig}|${o.u0}|${o.u1}|${cal}`, base = L.map((o) => ({ o, cal: o.cal }));
+  const engine = () => { const ids = [sid, ...[...model.series.keys()].filter((k) => k >= n0)], out = []; for (const id of ids) { const s = model.series.get(id); if (!s) continue; const E = []; for (let w = weekOf(s.d0) - 1; w <= weekOf(s.rr && s.rr.until !== undefined ? s.rr.until : s.d0) + 1; w++) for (const o of weekOccs(w)) if (o.sid === id && !E.some((q) => q.id === o.id)) E.push(o); for (const o of E) out.push(tup(o, o.cal)); } return out.sort(); };
+  const want = (fn) => base.filter(({ o }) => fn.keep ? fn.keep(o) : true).map(({ o, cal }) => fn.map ? fn.map(o, cal) : tup(o, fn(o) ? c1 : cal)).sort();
+  setCam(levelTarget("W", orig, 9 * 60)); nudge(); await settle(); await nextFrame(); const capA = await captureNext();
+  const edit = async (scope) => {
+    const o = findOcc(sid + ":" + orig); sel.id = o.id; sel.sid = sid; renderDetail(); const el = $("detCal"); el.value = String(c1); el.dispatchEvent(new Event("change", { bubbles: true })); await nextFrame(); await nextFrame();
+    const dlg = $("recDlg"), asked = !!pendRec && pendRec.kind === "edit" && !!dlg && !!dlg.open && ["recOne", "recFollow", "recAll"].every((id) => { const b = $(id); return b && b.offsetParent !== null; });
+    if (pendRec) { const b = $(scope === "one" ? "recOne" : scope === "following" ? "recFollow" : "recAll"); if (b) b.click(); for (let i = 0; i < 20 && pendRec; i++) await nextFrame(); if (pendRec) resolveRec(scope); }
+    await settle(); return asked;
+  };
+  const back = async () => { undo(); await settle(); await nextFrame(); const c = await captureNext(); let d = c.px.length === capA.px.length ? 0 : -1; if (!d) for (let i = 0; i < c.px.length; i++) if (c.px[i] !== capA.px[i]) d++; return { canon: modelCanon() === H0, px: d }; };
+  const R = {};
+  R.askOne = await edit("one"); R.one = engine().join() === want((o) => o.orig === orig).join(); R.oneSeries = model.series.size === snap0.size; R.backOne = await back();
+  R.askFol = await edit("following"); R.fol = engine().join() === want((o) => o.orig >= orig).join(); R.folSeries = model.series.size === snap0.size + 1; R.backFol = await back();
+  R.askAll = await edit("all"); R.all = engine().join() === want(() => true).join(); R.backAll = await back();
+  // déplacement « cette occurrence et les suivantes » d'un jour (API du dépôt) ; suppression « et les suivantes »
+  { const o = findOcc(sid + ":" + orig); moveOcc(o, o.day + 1, o.min, o.dur, "following"); await settle();
+    R.mv = engine().join() === want({ map: (q, cal) => q.orig >= orig ? `${q.orig + 1}|${q.u0 + DAY_MS}|${q.u1 + DAY_MS}|${cal}` : tup(q, cal) }).join(); R.backMv = await back(); }
+  { const o = findOcc(sid + ":" + orig); deleteOcc(o, "following"); await settle(); R.del = engine().join() === want({ keep: (q) => q.orig < orig, map: (q, cal) => tup(q, cal) }).join(); R.backDel = await back(); }
+  const bk = [R.backOne, R.backFol, R.backAll, R.backMv, R.backDel], bkOk = bk.every((b) => b.canon && b.px === 0);
+  const s = snap0.get(sid);
+  return { test: "C13", checks: [
+    chk("a", "changer le calendrier d'une occurrence récurrente ouvre le choix (cette occurrence / et les suivantes / toutes)", R.askOne && R.askFol && R.askAll, `« ${s.title} » ${dayLabelShort(orig)} ${ymd(orig)[0]} → ${CALS[c1].name} : choix proposé ${[R.askOne, R.askFol, R.askAll].map((x) => (x ? "✓" : "✗")).join(" ")}`),
+    chk("b", "cette occurrence : une exception, les autres occurrences inchangées (expanseur oracle)", R.one && R.oneSeries, `${R.one ? "=" : "≠"} oracle, ${R.oneSeries ? "même nombre de séries" : "séries ajoutées"}`),
+    chk("c", "cette occurrence et les suivantes : scission (2 séries), occurrences = oracle ; déplacement et suppression « et les suivantes » = oracle", R.fol && R.folSeries && R.mv && R.del, `modifier ${R.fol ? "=" : "≠"} (${R.folSeries ? "2 séries" : "nombre de séries ≠"}), déplacer d'un jour ${R.mv ? "=" : "≠"}, supprimer ${R.del ? "=" : "≠"} oracle`),
+    chk("d", "toutes : toute la série", R.all, R.all ? "= oracle" : "≠ oracle"),
+    chk("e", "annuler : modèle et image au bit près après chaque portée", bkOk, bk.map((b, i) => `${["une", "suivantes", "toutes", "déplacer", "supprimer"][i]} ${b.canon ? "modèle =" : "modèle ≠"}, ${b.px === 0 ? "image =" : b.px + " octet(s) ≠"}`).join(" ; ")),
+  ], rastered: stats.rasterTotal, oracle: 0 };
+};
+
+// ============================================================ passe 12 — UC-C14 : recherche visible sur toute l'année
+// Oracle : occurrences de l'expansion oracle (jour par jour), normalisation écrite à part (NFD + marques diacritiques retirées, minuscules) sur
+// titre (exception comprise), lieu et personnes ; triées (jour, début, id). Image Année : géométrie des mini-mois de l'oracle ; une cellule est
+// « allumée » si le pixel au milieu de son bord haut (cercle de 1,5 px) est l'accent, et elle doit l'être exactement pour les jours qui ont un résultat.
+const oSrchNorm = (x) => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/’/g, "'");
+function oSearch(ctx, q) {
+  const nq = oSrchNorm(q.trim()); if (nq.length < 2) return [];
+  const seen = new Set(), out = [];
+  for (const L of ctx.weeks.values()) for (const o of L) { if (seen.has(o.id) || o.sid < 0 || !calOn[o.cal] || o.day >= 7 * model.w1 || o.day + o.days <= 7 * model.w0) continue; seen.add(o.id);   /* palier seulement (rangées du modèle) */
+    const t = o.title !== undefined ? o.title : o.s.title; if (oSrchNorm(t).includes(nq) || oSrchNorm(o.s.loc).includes(nq) || o.s.who.some((p) => oSrchNorm(p).includes(nq))) out.push(o); }
+  return out.sort((a, b) => (a.day !== b.day ? a.day - b.day : (a.allDay ? -1 : a.min) - (b.allDay ? -1 : b.min) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+}
+TESTS.C14 = async function C14() {
+  freshModel(); srchClear(); const ctx = oCtx(cloneSeries()), dpr = cam.dpr, inp = $("search"); inp.value = "";
+  const said = annLog;
+  try {
+    setCam(levelTarget("Y", todayDay)); await settle(); await settle(); await nextFrame(); const capA = await captureNext();
+    // (a) + (c) frappe par frappe (requête sans accents, titres accentués) : liste = oracle, tuiles re-rastérisées, JS de la frappe
+    const Q = "comite", K = []; let aBad = 0, aEx = null;
+    for (let i = 1; i <= Q.length; i++) {
+      const r0 = stats.rasterTotal; inp.value = Q.slice(0, i); inp.dispatchEvent(new Event("input", { bubbles: true }));
+      const ms = srch.lastMs; await nextFrame(); const fjs = tele.last ? tele.last.js : 0; await settle(); const tiles = stats.rasterTotal - r0;
+      const want = oSearch(ctx, Q.slice(0, i)).map((o) => o.id), got = srch.list.map((o) => o.id);
+      if (i >= 2 && want.join() !== got.join()) { aBad++; if (!aEx) aEx = `« ${Q.slice(0, i)} » : ${got.length} résultat(s) / ${want.length} attendus`; }
+      K.push({ q: Q.slice(0, i), ms, fjs, tiles, n: got.length });
+    }
+    const wantF = oSearch(ctx, Q), nWeeks = new Set(wantF.map((o) => Math.floor(o.day / 7))).size;
+    const info = $("searchInfo").textContent, infoOk = info === `${wantF.length} résultats · ${nWeeks} semaines` || info === `${wantF.length} résultat · ${nWeeks} semaine`;
+    const accentOk = wantF.length > 0 && wantF.some((o) => /[éèê]/.test(o.s.title));
+    const aOk = aBad === 0 && infoOk && accentOk;
+    // (b) image Année : cellules allumées = jours de l'oracle
+    await settle(); await nextFrame(); const cap = await captureNext(), v = cap.view, G = oYearGeo(v.Sy), ys = oYs(v.y0 + cam.H / 2 / v.Sy, G), sa = cap.fmt.startsWith("bgra") ? 2 : 0, acc = PAL.acc.map((x) => x * 255);
+    const litDays = new Set(); for (const o of wantF) for (let d = o.day; d < o.day + (o.allDay ? o.days : 1); d++) litDays.add(d);
+    const Bm = { cells: 0, lit: 0, want: 0, bad: 0, ex: null };
+    for (let d = model.d0; d < model.d1; d++) { const [x0, y0, x1, y1] = oMini(d, G, ys); if (x0 < 0 || x1 > cam.W || y0 < sceneRect()[1] || y1 > cam.H) continue;
+      const x = Math.round((x0 + x1) / 2), y = Math.floor(y0 + dpr + Math.max(1, Math.round(1.5 * dpr)) / 2), o = y * cap.bpr + x * 4, p = [cap.px[o + sa], cap.px[o + 1], cap.px[o + 2 - sa]];
+      const lit = Math.max(Math.abs(p[0] - acc[0]), Math.abs(p[1] - acc[1]), Math.abs(p[2] - acc[2])) <= 40, w = litDays.has(d); Bm.cells++; if (lit) Bm.lit++; if (w) Bm.want++;
+      if (lit !== w) { Bm.bad++; if (!Bm.ex) Bm.ex = `${dayLabelShort(d)} ${ymd(d)[0]} ${lit ? "allumé" : "éteint"} (attendu ${w ? "allumé" : "éteint"})`; } }
+    const bOk = Bm.cells > 200 && Bm.want > 0 && Bm.bad === 0;
+    const tilesTot = K.reduce((a, k) => a + k.tiles, 0), msL = K.slice(2).map((k) => k.ms).sort((a, b) => a - b), msP50 = msL[Math.floor(msL.length / 2)] || 0, msMax = Math.max(0, ...msL);
+    const cOk = tilesTot === 0 && msP50 < 16.7;
+    // (e) Échap dans le champ : masque effacé, image au bit près
+    inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await settle(); await settle(); await nextFrame(); const capE = await captureNext();
+    let pxd = capE.px.length === capA.px.length ? 0 : -1; if (!pxd) for (let i = 0; i < capE.px.length; i++) if (capE.px[i] !== capA.px[i]) pxd++;
+    const eOk = pxd === 0 && !srch.on && inp.value === "";
+    // (d) Entrée : vol continu vers le premier résultat à venir, sélection, focus dans l'arbre, annonce « Titre, i sur N »
+    inp.value = "revue produit"; inp.dispatchEvent(new Event("input", { bubbles: true })); await settle();
+    const wantR = oSearch(ctx, "revue produit"), iR = Math.max(0, wantR.findIndex((o) => o.day >= todayDay)), oR = wantR[iR];
+    testLog = []; said.length = 0; inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    for (let i = 0; i < 120 && camAnim; i++) await nextFrame(); const fl = testLog; testLog = null; await settle(); await settle();
+    for (let i = 0; i < 30 && !(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-occ") === (oR && oR.id)); i++) await new Promise((r) => setTimeout(r, 50));
+    let jump = 0, jEx = null; for (let i = 1; i < fl.length; i++) { const a = fl[i - 1], b = fl[i], dl = Math.abs(Math.log(b.Sy / a.Sy)), dy = Math.abs(((b.y0 + cam.H / 2 / b.Sy) - (a.y0 + cam.H / 2 / a.Sy)) * Math.min(a.Sy, b.Sy)); if (dl > 0.35 || dy > 0.75 * cam.H) { jump++; if (!jEx) jEx = `frame ${i} : Δlog H ${dl.toFixed(2)}, Δ ${Math.round(dy)} px`; } }
+    const it = lastItems.items.find((q) => q.o && oR && q.o.id === oR.id), sc = sceneRect(), vis = !!it && it.y0 >= sc[1] - 1 && it.y1 <= cam.H + 1 && it.x0 >= sc[0] - 1 && it.x1 <= cam.W + 1;
+    const ae = document.activeElement, focusOk = !!ae && ae.getAttribute && ae.getAttribute("data-occ") === (oR && oR.id), sayW = oR ? `${oR.s.title}, ${iR + 1} sur ${wantR.length}` : "", sayOk = said.includes(sayW);
+    const dOk = !!oR && fl.length >= 20 && jump === 0 && vis && sel.id === oR.id && focusOk && sayOk && uOf() >= 0.98;
+    inp.value = ""; srchClear(); await settle();
+    return { test: "C14", checks: [
+      chk("a", "à chaque frappe, résultats = force brute sur le modèle (normalisation à part : accents, casse) ; compteur", aOk, `« ${Q} » frappé lettre à lettre : ${aBad} frappe(s) ≠ oracle${aEx ? " (" + aEx + ")" : ""} ; ${wantF.length} résultats dont des titres accentués ${accentOk ? "✓" : "✗"} ; compteur « ${info} » ${infoOk ? "=" : "≠"} ${wantF.length} · ${nWeeks} semaines`),
+      chk("b", "vue Année : mini-cellules allumées = jours des résultats (oracle), les autres estompées", bOk, `${Bm.cells} cellules examinées, ${Bm.lit} allumées pour ${Bm.want} attendues, ${Bm.bad} écart(s)${Bm.ex ? " (" + Bm.ex + ")" : ""}`),
+      chk("c", "coût par frappe : 0 tuile re-rastérisée, JS mesuré", cOk, `${tilesTot} tuile(s) re-rastérisée(s) sur ${K.length} frappes ; JS de la frappe : 2e lettre ${K[1].ms.toFixed(2)} ms (1re requête : expansion du palier), suivantes p50 ${msP50.toFixed(2)} / max ${msMax.toFixed(2)} ms ; JS de la frame suivante max ${Math.max(...K.map((k) => k.fjs)).toFixed(2)} ms`),
+      chk("d", "Entrée : vol continu jusqu'au résultat, sélection, focus dans l'arbre, annonce « Titre, i sur N »", dOk, oR ? `« revue produit » → ${dayLabelShort(oR.day)} ${ymd(oR.day)[0]} : ${fl.length} frames de vol, ${jump} saut(s)${jEx ? " (" + jEx + ")" : ""}, ${vis ? "visible" : "HORS de la vue"}, sélection ${sel.id === oR.id ? "✓" : "✗"}, focus dans l'arbre ${focusOk ? "✓" : "✗"}, annonce « ${sayW} » ${sayOk ? "✓" : "✗ (" + said.slice(-3).join(" | ") + ")"}` : "aucun résultat"),
+      chk("e", "Échap : masque effacé, image identique au bit près", eOk, `${pxd === 0 ? "0 octet différent" : pxd + " octet(s) différents"}, recherche ${srch.on ? "ACTIVE" : "effacée"}`),
+    ], rastered: stats.rasterTotal, oracle: 0, extra: { K } };
+  } finally { srchClear(); }
+};
+
+// ============================================================ passe 12 — UC-C15 : assistant « Trouver un créneau »
+// Oracle à la minute : pour chaque participant et chaque jour de Paris, minutes libres = dans ses heures ouvrées (heure murale de SON fuseau par
+// Intl, lundi–vendredi locaux) et hors de ses plages occupées (instants par Intl ; « libre » ignoré ; moi : mes horaires « occupé » des
+// calendriers affichés) ; un début (quart d'heure, temps réel) est libre pour D minutes si les D minutes qui suivent le sont toutes (somme
+// cumulée). Chaleur = nombre de participants libres par début ; suggestions = règle de l'assistant recalculée ici.
+function oAsstMinutes(ctx, p, d) {
+  const a = oLocalToUtc(d, 0), b = oLocalToUtc(d + 1, 0), n = Math.round((b - a) / 60000), free = new Uint8Array(n), wh = p < 0 ? [meet.wh0, meet.wh1] : AGENDAS[p].wh, ny = p >= 0 && AGENDAS[p].tz === "ny";
+  for (let h = 0; h * 60 < n; h++) { const P = (ny ? oNyParts : oParts)(a + h * 3600000), wd = (new Date(Date.UTC(P[0], P[1] - 1, P[2])).getUTCDay() + 6) % 7, m0 = P[3] * 60 + P[4];
+    for (let m = 0; m < 60 && h * 60 + m < n; m++) { const lm = m0 + m; if (wd < 5 && lm >= wh[0] && lm + 1 <= wh[1]) free[h * 60 + m] = 1; } }
+  const busy = [];
+  if (p < 0) { for (const o of oTimed(ctx, d)) if (o.sid >= 0 && o.s.transp !== "free") busy.push([o.u0, o.u1]); }
+  else for (let dl = d - 1; dl <= d + 1; dl++) for (const e of peopleLocalEvents(p, dl)) if (e[2] === "busy") busy.push([oPersonUtc(p, dl, e[0]), oPersonUtc(p, dl, e[1])]);
+  for (const [u0, u1] of busy) { const i0 = Math.max(0, Math.floor((u0 - a) / 60000)), i1 = Math.min(n, Math.ceil((u1 - a) / 60000)); for (let i = i0; i < i1; i++) free[i] = 0; }
+  return free;
+}
+function oAsstCounts(ctx, parts, d, D) {
+  const a = oLocalToUtc(d, 0), n = Math.round((oLocalToUtc(d + 1, 0) - a) / 60000), nk = Math.round(n / 15), c = new Uint8Array(nk);
+  for (const p of parts) { const f = oAsstMinutes(ctx, p, d), cs = new Int32Array(n + 1); for (let i = 0; i < n; i++) cs[i + 1] = cs[i] + (f[i] ? 0 : 1);
+    for (let k = 0; k < nk; k++) { const s = 15 * k; if (s + D <= n && cs[s + D] - cs[s] === 0) c[k]++; } }
+  return c;
+}
+function oAsstSugg(ctx, parts, from, days, D, now) {
+  const N = parts.length, best = [], part = [];
+  for (let d = from; d < from + days; d++) { if (d < model.d0 || d >= model.d1) continue; const c = oAsstCounts(ctx, parts, d, D), a = oLocalToUtc(d, 0); let bk = -1, pk = -1;
+    for (let k = 0; k < c.length; k++) { if (a + k * 900000 < now) continue; if (c[k] === N && bk < 0) bk = k; if (c[k] > 0 && (pk < 0 || c[k] > c[pk])) pk = k; }
+    if (bk >= 0) best.push({ d, k: bk, n: N }); else if (pk >= 0) part.push({ d, k: pk, n: c[pk] }); }
+  part.sort((x, y) => y.n - x.n || x.d - y.d || x.k - y.k);
+  return [...best, ...part].slice(0, 3).map((q) => `${q.d}@${q.k}:${q.n}`);
+}
+TESTS.C15 = async function C15() {
+  freshModel(); if (asst.open) asstOpen(false); asst.people = new Set(AGENDAS.map((a) => a.id)); asst.dur = 60; const ctx = oCtx(cloneSeries()), H0 = modelCanon(), dpr = cam.dpr;
+  let A = todayDay + 7; A -= oCivil(A)[3];   // lundi de la semaine prochaine
+  setCam(levelTarget("W", A, 8 * 60)); nudge(); await settle(); asstOpen(true); await settle(); await nextFrame();
+  const parts = [-1, ...AGENDAS.map((a) => a.id)], vdays = []; for (let d = A; d < A + 7; d++) vdays.push(d);
+  const heatCheck = (D) => { let bad = 0, ex = null; for (const d of vdays) { const e = asstCounts(d), o = oAsstCounts(ctx, parts, d, D); for (let k = 0; k < o.length; k++) if ((e[k] || 0) !== o[k]) { bad++; if (!ex) ex = `${dayLabelShort(d)} ${hm(15 * k)} : ${e[k] || 0} libres, oracle ${o[k]}`; } }
+    // ce qui est posé sur la grille à la dernière frame (segments de débuts consécutifs de même valeur)
+    let dBad = 0; for (const s of asst.drawn) { const o = oAsstCounts(ctx, parts, s.d, D); for (let k = s.k0; k < s.k1; k++) if (o[k] !== s.n) { dBad++; if (!ex) ex = `posé ${dayLabelShort(s.d)} ${hm(15 * k)} : ${s.n}, oracle ${o[k]}`; break; } }
+    return { bad, dBad, ex, drawn: asst.drawn.length, all: vdays.reduce((a, d) => a + [...oAsstCounts(ctx, parts, d, D)].filter((x) => x === parts.length).length, 0) }; };
+  const h60 = heatCheck(60), aOk = h60.bad === 0 && h60.dBad === 0 && h60.drawn > 0;
+  // (b) molette au clavier : → (+15), → (+15), Fin (3 h), Début (15 min) ; après chaque cran, la frame suivante = oracle de la nouvelle durée
+  const tr = $("twDur").querySelector(".tw-track"), steps = [["ArrowRight", 75], ["ArrowRight", 90], ["End", 180], ["Home", 15], ["PageUp", 75]], B = [];
+  for (const [key, D] of steps) { const ev2 = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }); tr.dispatchEvent(ev2); const ms = asst.lastMs; await nextFrame(); await nextFrame(); const h = heatCheck(D); B.push({ key, D, got: asst.dur, ms, ...h, aria: tr.getAttribute("aria-valuetext") }); }
+  const bOk = B.every((b) => b.got === b.D && b.bad === 0 && b.dBad === 0 && b.aria === durTxt(b.D));
+  // (c) suggestions = oracle (durée 75 min)
+  const now = nowUtc(), sE = asst.sugg.map((q) => `${q.d}@${q.k}:${q.n}`), sO = oAsstSugg(ctx, parts, asst.from, asst.horizon, asst.dur, now), cOk = sE.join() === sO.join() && sE.length === 3;
+  // (d) coût d'un changement de durée : 12 participants × 8 semaines (56 jours), courses mémorisées
+  asstRecalc(56); const T = []; for (const D of [30, 45, 60, 90, 120, 75]) { asst.dur = D; T.push(asstRecalc(56)); } asstSetDur(75, false); asstRecalc();
+  const tMax = Math.max(...T), tMed = T.slice().sort((a, b) => a - b)[3], dOk = tMax < 16.7;
+  // (e) suggestion 1 : fantôme avec les invités ; Échap annule au bit près ; Entrée (bouton Créer) crée la série attendue ; annuler
+  asstPick(0); for (let i = 0; i < 80 && camAnim; i++) await nextFrame(); await settle(); asstCancel(); await settle(); await nextFrame(); const capX = await captureNext();
+  const g = asstPick(0); for (let i = 0; i < 80 && camAnim; i++) await nextFrame(); await settle(); await nextFrame();
+  const gs = model.series.get(-1), q0 = asst.sugg[0], [gd, gm] = q0 ? utcToLocal(q0.u0) : [0, 0], names = AGENDAS.map((a) => a.name);
+  const ghostOk = !!gs && gs.d0 === gd && gs.min === gm && gs.dur === 75 && JSON.stringify(gs.who) === JSON.stringify(names) && lastItems.items.some((it) => it.o.sid === -1 && it.a > 0.99);
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  HANDLERS.keydown({ key: "Escape", synthetic: true, target: null, preventDefault() {} }); await settle(); await nextFrame(); const capY = await captureNext();
+  let pxd = capX.px.length === capY.px.length ? 0 : -1; if (!pxd) for (let i = 0; i < capX.px.length; i++) if (capX.px[i] !== capY.px[i]) pxd++;
+  asstPick(0); await settle(); const nid = model.nextId; HANDLERS.keydown({ key: "Enter", synthetic: true, target: null, preventDefault() {} }); await settle();
+  const ns = model.series.get(nid), created = !!ns && ns.d0 === gd && ns.min === gm && ns.dur === 75 && ns.title === "Réunion" && JSON.stringify(ns.who) === JSON.stringify(names) && !model.series.has(-1);
+  undo(); await settle(); const undoOk = modelCanon() === H0;
+  const eOk = !!g && ghostOk && pxd === 0 && created && undoOk;
+  asstOpen(false);
+  return { test: "C15", checks: [
+    chk("a", "carte de chaleur (12 participants, Paris et New York, heures ouvrées, « libre / occupé ») = force brute à la minute (Intl), y compris ce qui est posé", aOk, `semaine du ${dayLabelShort(A)}, 1 h : ${h60.bad} début(s) ≠ oracle, ${h60.dBad} segment(s) posé(s) ≠ ; ${h60.drawn} segments, ${h60.all} débuts où tous sont libres${h60.ex ? " ; " + h60.ex : ""}`),
+    chk("b", "molette de durée au clavier : la carte est recalculée en direct à chaque cran (frame suivante = oracle)", bOk, B.map((b) => `${b.key} → ${durTxt(b.got)} (attendu ${durTxt(b.D)}, aria « ${b.aria} ») : ${b.bad} ≠, ${b.dBad} posé(s) ≠, ${b.ms.toFixed(2)} ms`).join(" ; ") + (B.find((b) => b.ex) ? " ; " + B.find((b) => b.ex).ex : "")),
+    chk("c", "3 meilleures suggestions = oracle", cOk, `moteur ${sE.map((x) => { const [d, r] = x.split("@"); return dayLabelShort(+d) + " " + hm(15 * +r.split(":")[0]) + " (" + r.split(":")[1] + ")"; }).join(", ")} / oracle ${sO.map((x) => { const [d, r] = x.split("@"); return dayLabelShort(+d) + " " + hm(15 * +r.split(":")[0]) + " (" + r.split(":")[1] + ")"; }).join(", ")}`),
+    chk("d", "coût d'un changement de durée < 1 frame (12 participants × 8 semaines)", dOk, `${T.map((t) => t.toFixed(2)).join(" / ")} ms (médiane ${tMed.toFixed(2)}, max ${tMax.toFixed(2)})`),
+    chk("e", "clic : fantôme avec les invités ; Échap annule au bit près ; Entrée crée la série attendue ; annuler au bit près", eOk, `fantôme ${ghostOk ? "= suggestion (11 invités)" : "≠"}, Échap ${pxd === 0 ? "image identique" : pxd + " octet(s) ≠"}, Entrée ${created ? "série créée" : "≠"}, annuler ${undoOk ? "=" : "≠"}`),
+  ], rastered: stats.rasterTotal, oracle: 0, extra: { B, T } };
+};
+
 // ============================================================ boucle de frame
 let mode = "l0", overlay = false, testGesture = false, lastNow = 0, stopped = false, testLog = null, frameHook = null, lastInfo = null, lastItems = null, lastView = null;
 const tele = { last: null };
@@ -5537,7 +6260,7 @@ const gestureActive = (now) => testGesture || input.dragging || input.pointers.s
 function frame(now) {
   if (stopped) return;
   const dt = lastNow ? Math.min(100, now - lastNow) : 16.7; lastNow = now; frameNo++;
-  stepCamAnim(now); stepInertia(dt); stepLongPress(now); stepYearSnap(now); stepAgenda(); wheelsFrame(now, dt);
+  stepCamAnim(now); stepInertia(dt); stepLongPress(now); stepYearSnap(now); stepAgenda(); wheelsFrame(now, dt); stepStripPages(now);
   clampCam();
   const rawDt = perf.lastT ? now - perf.lastT : 16.7; perf.lastT = now;
   if (dom.on) {   // mode comparatif DOM : pas de rendu GPU ; mêmes caméra, gestes et couche outils
@@ -5577,6 +6300,9 @@ function frameBody(now, pan, dc, dtIn) {
   work.glyphs_emitted += nT;
   const text = { n: nT };
   const enc = device.createCommandEncoder(), tex = ctx.getCurrentTexture(), view = tex.createView();
+  // passe 12 : en bande (ou en direct) les tuiles ne servent pas — les demandes laissées par la dernière frame en rangées sont abandonnées
+  // (sinon la file restait pleine en bande : le repos n'était jamais atteint, cause de C9 (c, f) après d'autres tests)
+  if ((mode === "direct" || strip.on) && queue.size) { stats.cancelled += queue.size; queue.clear(); }
   const info = mode === "direct" || strip.on ? encodeDirect(enc, view, canvasFormat, { lv: I, text, drag: drag.active }) : encodeTiled(enc, view, canvasFormat, true, { pan, lv: I, text, drag: drag.active });
   lastInfo = info;
   let cap = null;
@@ -5630,7 +6356,7 @@ function stepCamAnim(now) {
 const TAU = 325, V_STOP = 0.02;
 function stepInertia(dt) {
   if (!inertia) return;
-  cam.cx -= inertia.vx * dt / cam.S; cam.cy -= inertia.vy * dt / yRate();
+  cam.cx -= inertia.vx * dt / cam.S; cam.cy -= inertia.vy * dt / yRate(); if (strip.on && inertia.vy) { strip.yFree = true; strip.scrollT = performance.now(); }
   if (dayBound() && dayClamp()) { inertia = null; return; }
   const k = Math.exp(-dt / TAU); inertia.vx *= k; inertia.vy *= k; inertia.frames++;
   if (Math.hypot(inertia.vx, inertia.vy) < V_STOP) inertia = null;
@@ -5696,14 +6422,14 @@ function levelTarget(L, d, min, days) {
   return t;
 }
 function focusDay() {
-  if (strip.on) { const [x0] = worldRect(), a = stripFirstDay({ x0, S: cam.S }), n = Math.max(1, Math.round(visDays())); if (todayDay >= a && todayDay < a + n) return todayDay; return Math.floor(x0 + (GUT() * cam.dpr + (cam.W - GUT() * cam.dpr) / 2) / cam.S); }
+  if (strip.on) { const [x00, y00] = worldRect(), x0 = stripMainView({ x0: x00, y0: y00, S: cam.S, Sy: cam.Sy }).x0, a = stripFirstDay({ x0, S: cam.S }), n = Math.max(1, Math.round(visDays())); if (todayDay >= a && todayDay < a + n) return todayDay; return Math.floor(x0 + (GUT() * cam.dpr + (cam.W - GUT() * cam.dpr) / 2) / cam.S); }
   if (vOf() > 0.5) { const d = Math.floor(dayfOfCy(cam.cy)); return ymd(d)[0] === ymd(todayDay)[0] ? todayDay : d; }
   const hdr = HDR() * cam.dpr, [x0, y0] = worldRect(), wy = y0 + (hdr + (cam.H - hdr) * 0.45) / cam.Sy, w = weekAtY(wy);
   if (weekOf(todayDay) === w) return todayDay;
   const k = Math.min(6, Math.max(0, Math.floor(x0 + (GUT() * cam.dpr + (cam.W - GUT() * cam.dpr) / 2) / cam.S)));
   return 7 * w + (visDays() < 6.5 ? k : 0);
 }
-function focusMin() { const hdr = HDR() * cam.dpr, [x0, y0] = worldRect(), wB = strip.on ? Math.floor(stripFirstDay({ x0, S: cam.S }) / 7) : 0, wy = (strip.on ? rowTop(wB) : 0) + y0 + (hdr + 40 * cam.dpr) / cam.Sy, w = strip.on ? wB : weekAtY(wy), s = Math.max(0, wy - rowTop(w) - A_BAND); return Math.round(localMinOfElapsed(7 * w, elapsedOfSlot(7 * w, Math.min(s, 23))) / 60) * 60 + 60; }
+function focusMin() { const hdr = HDR() * cam.dpr, [x00, y00] = worldRect(), vM0 = strip.on ? stripMainView({ x0: x00, y0: y00, S: cam.S, Sy: cam.Sy }) : { x0: x00, y0: y00 }, x0 = vM0.x0, y0 = vM0.y0, wB = strip.on ? Math.floor(stripFirstDay({ x0, S: cam.S }) / 7) : 0, wy = (strip.on ? rowTop(wB) : 0) + y0 + (hdr + 40 * cam.dpr) / cam.Sy, w = strip.on ? wB : weekAtY(wy), s = Math.max(0, wy - rowTop(w) - A_BAND); return Math.round(localMinOfElapsed(7 * w, elapsedOfSlot(7 * w, Math.min(s, 23))) / 60) * 60 + 60; }
 function goLevel(L, d = focusDay(), min = uOf() >= 1 ? focusMin() : 8 * 60, days) {
   if (strip.on) { stripGoLevel(L, d, min, days); return; }
   if (L === "Y" || vOf() > 0) yearAnchorMf = monthFrac(d + 0.5); animTo(levelTarget(L, d, min, days));
@@ -5728,7 +6454,9 @@ const snap15 = (m) => Math.round(m / 15) * 15;
 const drag = { active: false, occ: null, kind: "", skip: null, target: null, grab: [0, 0], rect: null, lift_tiles: 0, frames: 0, pending: null };
 let creating = null, pendRec = null;
 function liftSkip() { return drag.active && drag.skip ? drag.skip : null; }
-function screenToWorld(x, y) { const [x0, y0] = worldRect(), wx = x0 + x / cam.S, wy = y0 + y / cam.Sy; if (!strip.on) return [wx, wy]; const w = Math.floor(wx / 7); return [wx - 7 * w, rowTop(w) + wy]; }   // bande : repère des rangées (jour absolu → semaine, colonne)
+function screenToWorld(x, y) { const [x0, y0] = worldRect(); let wx = x0 + x / cam.S, wy = y0 + y / cam.Sy; if (!strip.on) return [wx, wy];
+  if (strip.yFree) { const p = Math.floor(wy / STRIP_RH); wx += p * stripShift(); wy -= p * STRIP_RH; }   // passe 12 : page sous le point
+  const w = Math.floor(wx / 7); return [wx - 7 * w, rowTop(w) + wy]; }   // bande : repère des rangées (jour absolu → semaine, colonne)
 function hitItem(x, y) {
   if (!lastItems) return null; let best = null; const tol = 1.5 * cam.dpr;
   for (const it of lastItems.items) if (it.a >= 0.5 && x >= it.x0 - tol && x <= it.x1 + tol && y >= it.y0 - tol && y <= it.y1 + tol) best = it;
@@ -5766,11 +6494,11 @@ function updateLift(x, y) {
 }
 // rect écran (px) de l'élément soulevé à sa cible
 function dragRectPx(t = drag.target) {
-  const v0 = lastView || (() => { const [x0, y0] = worldRect(); return { x0, y0, S: cam.S, Sy: cam.Sy }; })(), dpr = cam.dpr, w = weekOf(t.day), k = dow(t.day), v = vw(v0, w);
+  const v0 = lastView || (() => { const [x0, y0] = worldRect(); return { x0, y0, S: cam.S, Sy: cam.Sy }; })(), dpr = cam.dpr, w = weekOf(t.day), k = dow(t.day), v = vwd(v0, t.day);
   if (drag.weekMode) {
     if (t.allDay) { const k1 = Math.min(6, k + t.days - 1), ty = Y(rowTop(w), v); return { x0: X(k, v) + 2 * dpr, x1: X(k1 + 1, v) - 2 * dpr, y0: ty + BAND_TOP * dpr, y1: ty + (BAND_TOP + BCHIP_H) * dpr }; }
     const u0 = localToUtc(t.day, t.min), u1 = u0 + t.dur * MIN_MS, r = { x0: X(k, v) + dpr, x1: X(k + 1, v) - 2 * dpr, y0: Y(slotY(w, slotOfUtc(t.day, u0)), v) + dpr, y1: Y(slotY(w, Math.max(slotOfUtc(t.day, u1), slotOfUtc(t.day, u0) + 0.25)), v) - dpr };
-    if (t.min + t.dur > 1440) { const d2 = t.day + 1, w2 = weekOf(d2), k2 = dow(d2), v2 = vw(v0, w2); r.r2 = { x0: X(k2, v2) + dpr, x1: X(k2 + 1, v2) - 2 * dpr, y0: Y(slotY(w2, 0), v2) + dpr, y1: Y(slotY(w2, Math.max(slotOfUtc(d2, u1), 0.25)), v2) - dpr }; }   // suite le lendemain
+    if (t.min + t.dur > 1440) { const d2 = t.day + 1, w2 = weekOf(d2), k2 = dow(d2), v2 = vwd(v0, d2); r.r2 = { x0: X(k2, v2) + dpr, x1: X(k2 + 1, v2) - 2 * dpr, y0: Y(slotY(w2, 0), v2) + dpr, y1: Y(slotY(w2, Math.max(slotOfUtc(d2, u1), 0.25)), v2) - dpr }; }   // suite le lendemain
     return r;
   }
   const ty = Y(rowTop(w), v), k1 = t.allDay ? Math.min(6, k + t.days - 1) : k;
@@ -5811,7 +6539,8 @@ function applyMove(o, t, scope) {
   const s = model.series.get(o.sid);
   endLift(true);
   const dirty = moveOcc(o, t.day, t.min, t.dur, scope);
-  sel.id = !s.rr ? s.id + ":s" : scope === "all" ? s.id + ":" + (o.orig + (t.day - o.day)) : o.id; sel.sid = s.id;
+  const nid = model.nextId - 1, fol = scope === "following" && model.series.has(nid) && nid !== s.id && model.series.get(nid).d0 === o.orig + (t.day - o.day);
+  sel.id = !s.rr ? s.id + ":s" : scope === "all" ? s.id + ":" + (o.orig + (t.day - o.day)) : fol ? nid + ":" + (o.orig + (t.day - o.day)) : o.id; sel.sid = fol ? nid : s.id;
   renderDetail();
   return dirty;
 }
@@ -5819,6 +6548,7 @@ function showRecPop(msg) { $("recMsg").textContent = msg; const d = $("recDlg");
 function resolveRec(scope) {
   const p = pendRec; pendRec = null; const d = $("recDlg"); if (d && "open" in d && customElements.get("ui-alert-dialog")) { if (d.open) d.open = false; } else $("recPop").hidden = true; if (!p) return null;
   if (p.kind === "move") { if (!scope) { endLift(false); return null; } return applyMove(p.o, p.t, scope); }
+  if (p.kind === "edit") { if (!scope) { renderDetail(); return null; } return applyEdit(p.o, p.fields, scope); }
   if (p.kind === "del") { if (!scope) return null; const title = model.series.get(p.o.sid).title, r = deleteOcc(p.o, scope); sel.id = null; renderDetail(); notifyDeleted(`« ${title} »${scope === "one" ? " (cette occurrence)" : ""} supprimé`); return r; }
   return null;
 }
@@ -5864,7 +6594,8 @@ function bindInput() {
     tool.kind = touch ? "pendTouch" : "pan"; if (tool.kind === "pan") input.dragging = true;
   };
   const onMove = (e) => {
-    { const [hx, hy] = local(e); hover.x = hx; hover.y = hy; hover.on = true; hover.type = e.pointerType || "mouse"; }
+    { const [hx, hy] = local(e); hover.x = hx; hover.y = hy; hover.on = true; hover.type = e.pointerType || "mouse";
+      if (meet.on.size && lastView && !input.pointers.size) { const r = meetFreeRects(lastView).find((q) => hx >= q.x0 && hx <= q.x1 && hy >= q.y0 && hy <= q.y1); const nd = r ? r.d : null, nu = r ? r.u0 : null; if (nd !== freeHover.d || nu !== freeHover.u) { freeHover.d = nd; freeHover.u = nu; } } }   // passe 12 : créneau libre survolé
     if (!input.pointers.has(e.pointerId)) return;
     const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]); input.lastEvent = performance.now();
     if (tool.kind === "pinch" && input.pointers.size === 2) {
@@ -5894,7 +6625,7 @@ function bindInput() {
       creating.min = Math.min(creating.start, m); creating.dur = Math.max(15, Math.abs(m - creating.start) || 15); if (m < creating.start) creating.dur = creating.start - m + 15;
       return;
     }
-    if (tool.kind === "pan") { const dx = (e.clientX - prev[0]) * cam.dpr, dy = (e.clientY - prev[1]) * cam.dpr; cam.cx -= dx / cam.S; if (dayBound()) dayScroll(-dy, false); else cam.cy -= dy / yRate(); }
+    if (tool.kind === "pan") { const dx = (e.clientX - prev[0]) * cam.dpr, dy = (e.clientY - prev[1]) * cam.dpr; cam.cx -= dx / cam.S; if (strip.on && dy) { strip.yFree = true; strip.scrollT = performance.now(); } if (dayBound()) dayScroll(-dy, false); else cam.cy -= dy / yRate(); }
   };
   const onUp = (e) => {
     if (!input.pointers.has(e.pointerId)) return;
@@ -5952,7 +6683,7 @@ function onWheel(e) {
     const h = hoursOf() * Math.exp(e.deltaY * k); if (h > HOURS_MAX + 0.01 && stripAligned7()) { exitStrip(); zoomAt(1, Math.exp(-e.deltaY * k), sx, sy); } else setHoursAt(h, sy);
   } else if (e.ctrlKey || e.metaKey) { const f = Math.exp(-e.deltaY * k); if (inYearRegime(cam.Sy, cam.Sy * f)) { const [d, fr] = anchorAt(sx, sy); zoomYearTo(cam.Sy * f, d, fr, sy); } else zoomAt(1, f, sx, sy); }
   else if (e.shiftKey) { if (canStrip()) { setDaysAt(visDays() * Math.exp((e.deltaY || e.deltaX) * k), sx); wheel.idle.days = performance.now(); } else zoomAt(Math.exp(-(e.deltaY || e.deltaX) * k), 1, sx, sy); }   // molette des jours
-  else { const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1) * cam.dpr; if (dayBound()) dayScroll(dy, true); else cam.cy += dy / yRate(); cam.cx += e.deltaX * cam.dpr / cam.S; clampCam(); }
+  else { const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1) * cam.dpr; if (strip.on && dy) { strip.yFree = true; strip.scrollT = performance.now(); } if (dayBound()) dayScroll(dy, true); else cam.cy += dy / yRate(); cam.cx += e.deltaX * cam.dpr / cam.S; clampCam(); }
   input.lastEvent = performance.now();
 }
 function onKey(e) {
@@ -5970,6 +6701,7 @@ function onKey(e) {
   if (mod && (k === "y" || k === "Y")) { if (e.preventDefault) e.preventDefault(); redo(); return; }
   if (mod && (k === "k" || k === "K")) { if (!e.synthetic) return; if (e.preventDefault) e.preventDefault(); if (pal.open) palClose(); else palOpen(); return; }   // au clavier réel : raccourci du déclencheur UI SDK
   if (pal.open) return;
+  if (asst.ghost && (k === "Enter" || k === "Escape")) { if (e.preventDefault) e.preventDefault(); if (k === "Enter") asstCommit(); else asstCancel(); return; }   // passe 12 : fantôme de l'assistant
   if (selKey(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (mod) return;
   if (k === " ") { spaceDown = true; return; }
@@ -6026,7 +6758,7 @@ function agendaList(d) {   // all-day d'abord (début, id), puis horaires (débu
   return [...ad, ...tm];
 }
 function agendaHTML(L) {
-  return L.length ? L.map((o) => { const s = model.series.get(o.sid); return `<li><button type="button" data-id="${o.id}" style="--sw:var(${CAL_VAR[o.cal]})" aria-current="${o.id === sel.id}"><i></i><span class="t">${o.allDay ? "journée" : occTimes(o)[0] + "<small>" + hm(utcToLocal(o.u1)[1]) + "</small>"}</span><span class="w">${esc(s.title)}${s.loc ? "<small>" + esc(s.loc) + "</small>" : ""}</span></button></li>`; }).join("")
+  return L.length ? L.map((o) => { const s = model.series.get(o.sid); return `<li><button type="button" data-id="${o.id}" style="--sw:var(${CAL_VAR[o.cal]})" aria-current="${o.id === sel.id}"><i></i><span class="t">${o.allDay ? "journée" : occTimes(o)[0] + "<small>" + hm(utcToLocal(o.u1)[1]) + "</small>"}</span><span class="w">${esc(o.title ?? s.title)}${s.loc ? "<small>" + esc(s.loc) + "</small>" : ""}</span></button></li>`; }).join("")
     : `<li class="empty">Rien de prévu. Appui long sur la grille pour créer un événement.</li>`;
 }
 function openAgenda(d) {
@@ -6084,7 +6816,7 @@ function bindUiSdk() {
   // « +N » : fermeture par UI SDK (Échap, clic extérieur, focus sorti) → état du moteur
   $("stackRoot").addEventListener("openchange", (e) => { if (!e.detail.value) closeStackState(); });
   // choix récurrent : la valeur du bouton de fermeture choisi ; Échap = annuler
-  $("recDlg").addEventListener("openchange", (e) => { if (e.detail.value || !pendRec) return; const v = e.detail.returnValue; resolveRec(v === "one" || v === "all" ? v : null); });
+  $("recDlg").addEventListener("openchange", (e) => { if (e.detail.value || !pendRec) return; const v = e.detail.returnValue; resolveRec(v === "one" || v === "all" || v === "following" ? v : null); });
   // Échap depuis le panneau de détail : retour du focus à l'événement dans l'arbre accessible
   $("side").addEventListener("keydown", (e) => { if (e.key !== "Escape" || e.defaultPrevented || !mirror.cameFrom) return; if (bugs.focusLost) return; if (mirrorFocusOcc(mirror.cameFrom)) e.preventDefault(); });
   mirrorInit();
@@ -6113,16 +6845,16 @@ function mirrorView() {
   if (L === "Y") return { L, year: ymd(Math.floor(dayfOfCy(cam.cy)))[0] };
   if (L === "M") { const ws = []; for (let w = weekAtY(y0 + hd); w <= weekAtY(y1 - 1e-6); w++) if (w >= model.w0 && w < model.w1) ws.push(w); return { L, weeks: ws }; }
   const days = [];
-  if (strip.on) for (let d = Math.floor(x0 + g + 1e-6); d < x1 - 1e-6; d++) days.push(d);
+  if (strip.on) { const m = stripMainView({ x0, y0, S: cam.S, Sy: cam.Sy }), dx = m.x0 - x0; for (let d = Math.floor(m.x0 + g + 1e-6); d < x1 + dx - 1e-6; d++) days.push(d); }
   else { const w = weekAtY(y0 + hd + (y1 - y0 - hd) / 2); for (let k = Math.max(0, Math.floor(x0 + g + 1e-6)); k <= Math.min(6, Math.ceil(x1 - 1e-6) - 1); k++) days.push(7 * w + k); }
   return { L, days };
 }
-function mirrorKeyOf(V) { return `${V.L}|${V.year ?? (V.weeks || V.days).join(",")}|${revision}|${calMask()}|${V.L === "Y" || V.L === "M" ? "" : Math.round(cam.S)}`; }
+function mirrorKeyOf(V) { return `${V.L}|${V.year ?? (V.weeks || V.days).join(",")}|${revision}|${calMask()}|${V.L === "Y" || V.L === "M" ? "" : Math.round(cam.S)}|${srch.rev}|${[...meet.on].join(".")}:${meet.minDur}:${meet.wh0}:${meet.wh1}|${asst.rev}`; }
 // nom accessible d'un événement (moteur) : « Revue produit, mardi 10 novembre, 14:00 – 15:30, Salle Didot, calendrier Travail »
 function a11yEventName(o, d, seg) {
-  const s = model.series.get(o.sid), loc = s.loc ? `, ${s.loc}` : "", cal = `, calendrier ${CAL_A11Y[o.cal]}`;
-  if (o.allDay) return `${s.title}, ${a11yDay(d)}, toute la journée${o.days > 1 ? `, du ${a11yDay(o.day)} au ${a11yDay(o.day + o.days - 1)}` : ""}${loc}${cal}`;
-  return `${s.title}, ${a11yDay(d)}, ${seg ? "suite, " : ""}${a11yHm(o.u0)} – ${a11yHm(o.u1)}${loc}${cal}`;
+  const s = model.series.get(o.sid), loc = s.loc ? `, ${s.loc}` : "", cal = `, calendrier ${CAL_A11Y[o.cal]}`, title = o.title ?? s.title;
+  if (o.allDay) return `${title}, ${a11yDay(d)}, toute la journée${o.days > 1 ? `, du ${a11yDay(o.day)} au ${a11yDay(o.day + o.days - 1)}` : ""}${loc}${cal}`;
+  return `${title}, ${a11yDay(d)}, ${seg ? "suite, " : ""}${a11yHm(o.u0)} – ${a11yHm(o.u1)}${loc}${cal}`;
 }
 const a11yDayCount = (d) => dayOccs(d).filter((o) => o.sid >= 0 && (o.allDay || o.day === d)).length;
 // contenu de l'arbre (données pures) ; nav = ordre et positions pour les flèches
@@ -6146,10 +6878,13 @@ function mirrorSpecOf(V) {
     for (const it of P.items) {
       if (it.o.sid < 0) continue;
       const seg = it.id.endsWith("~"), cas = blockX(it, Wpx)[2], t = seg ? 0 : utcToLocal(it.o.u0)[1];
-      items.push({ key: `${it.id}@${d}`, occ: it.o.id, kind: "event", day: d, t, text: a11yEventName(it.o, d, seg) + (cas && it.host ? ", replié sous +N" : "") });
+      items.push({ key: `${it.id}@${d}`, occ: it.o.id, kind: "event", day: d, t, text: a11yEventName(it.o, d, seg) + (cas && it.host ? ", replié sous +N" : "") + (srchHit(it.o) ? ", correspond à la recherche" : "") });
       if (cas && it.hidden.length) { const hid = it.hidden.map((id) => P.byId.get(id)).filter(Boolean), u0 = Math.min(...hid.map((h) => h.o.u0)), u1 = Math.max(...hid.map((h) => h.o.u1));
         items.push({ key: `plus:${it.id}@${d}`, host: it.id, kind: "plus", day: d, t, text: `+${it.hidden.length}, ${it.hidden.length} autre${it.hidden.length > 1 ? "s" : ""} événement${it.hidden.length > 1 ? "s" : ""} replié${it.hidden.length > 1 ? "s" : ""}, ${a11yDay(d)}, ${a11yHm(u0)} – ${a11yHm(u1)}` }); }
     }
+    // passe 12 : créneaux libres communs (tous, y compris ceux qui ne sont pas dessinés) et suggestions de l'assistant
+    if (meet.on.size && !bugs.meetOverlay) for (const x of freeRanked(d)) items.push({ key: `free:${d}:${x.iv[0]}`, kind: "free", day: d, t: utcToLocal(x.iv[0])[1], text: `Créneau libre commun, ${a11yDay(d)}, ${a11yHm(x.iv[0])} – ${a11yHm(x.iv[1])}, ${durTxt(Math.round((x.iv[1] - x.iv[0]) / MIN_MS))}${x.top ? "" : ", affiché au survol"}` });
+    if (asst.open) asst.sugg.forEach((q, i) => { if (q.d === d) items.push({ key: `sugg:${i}:${q.u0}`, kind: "sugg", day: d, t: utcToLocal(q.u0)[1], text: `Suggestion ${i + 1}, ${a11yDay(d)}, ${a11yHm(q.u0)} – ${a11yHm(q.u0 + asst.dur * MIN_MS)}, ${q.all ? "tous libres" : `${q.n} participants libres sur ${q.of}`}` }); });
     return { day: d, head: a11yDay(d), items };
   });
   const a = V.days[0], b = V.days[V.days.length - 1], [ya, ma, da] = ymd(a), [yb, mb, db] = ymd(b);
@@ -6212,7 +6947,8 @@ function mirrorFrame() {
   if (!mirror.root) return;
   const k = mirrorKeyOf(mirrorView());
   if (k !== mirror.seen) { mirror.seen = k; if (mirror.timer) clearTimeout(mirror.timer); mirror.timer = setTimeout(mirrorRefresh, MIRROR_DEBOUNCE); }
-  if (sel.id !== mirror.selSeen) { mirror.selSeen = sel.id; if (!mirror.syncT) mirror.syncT = setTimeout(mirrorSyncSel, 0); }   // les changements venus de l'arbre ont déjà posé selSeen
+  if (sel.id !== mirror.selSeen) { mirror.selSeen = sel.id; if (!mirror.syncT && !srch.focusId) mirror.syncT = setTimeout(mirrorSyncSel, 0); }   // les changements venus de l'arbre ont déjà posé selSeen
+  if (srch.focusId && !camAnim && !mirror.timer && mirror.key === k) srchFocusTree();
 }
 function mirrorRefresh() {
   mirror.timer = 0; if (!mirror.root) return;
@@ -6223,7 +6959,8 @@ function mirrorRefresh() {
   mirror.key = key; mirror.seen = key; mirror.refreshes++;
   const spec = mirrorSpecOf(V), prevSpec = mirror.spec; mirror.spec = spec;
   mirrorRender(spec, prevSpec && prevSpec.grid === spec.grid && prevSpec.L === spec.L);
-  if (spec.label !== mirror.spoken) { mirror.spoken = spec.label; UI.announce(spec.label); }
+  if (spec.label !== mirror.spoken && !srch.focusId) { mirror.spoken = spec.label; UI.announce(spec.label); }
+  srchFocusTree();
 }
 // rendu avec réutilisation : cellules par position, éléments par clé ; un nœud focalisé déplacé reprend le focus
 function mirrorRender(spec, same) {
@@ -6291,13 +7028,13 @@ function mirrorTip(occ) {
   const it = lastItems && lastItems.items.find((q) => q.o && q.o.id === occ && q.kind === "t");
   if (!inTree || !it || it.lod !== 0 || it.u < 0.999) { if (R.open) R.open = false; return; }
   const o = findOcc(occ), s = o && model.series.get(o.sid); if (!s) return;
-  C.innerHTML = `<b>${esc(s.title)}</b><span>${a11yHm(o.u0)} – ${a11yHm(o.u1)}</span>${s.loc ? `<span>${esc(s.loc)}</span>` : ""}`;
+  C.innerHTML = `<b>${esc(o.title ?? s.title)}</b><span>${a11yHm(o.u0)} – ${a11yHm(o.u1)}</span>${s.loc ? `<span>${esc(s.loc)}</span>` : ""}`;
   const cv = $("gpu"), anchor = { getBoundingClientRect: () => { const q = lastItems && lastItems.items.find((x) => x.o && x.o.id === occ && x.kind === "t"), rc = cv.getBoundingClientRect(); return q ? new DOMRect(rc.left + q.x0 / cam.dpr, rc.top + q.y0 / cam.dpr, (q.x1 - q.x0) / cam.dpr, (q.y1 - q.y0) / cam.dpr) : new DOMRect(-9999, -9999, 0, 0); } };
   R.api.open({ anchor });
 }
 function mirrorReveal(id, d) {
   const o = findOcc(id); if (!o || uOf() < 0.5) return;
-  const v = view(), w = weekOf(d), sc = sceneRect(), pv = vw(v, w), s0 = o.allDay || o.day !== d ? 0 : slotOfUtc(d, o.u0), s1 = o.allDay ? 0 : Math.min(24, slotOfUtc(d, o.u1));
+  const v = view(), w = weekOf(d), sc = sceneRect(), pv = vwd(v, d), s0 = o.allDay || o.day !== d ? 0 : slotOfUtc(d, o.u0), s1 = o.allDay ? 0 : Math.min(24, slotOfUtc(d, o.u1));
   if (o.allDay) return;   // bande all-day : toujours sous l'en-tête
   const ya = Y(slotY(w, s0), pv), yb = Y(slotY(w, Math.max(s1, s0 + 0.25)), pv);
   if (ya >= sc[1] && yb <= cam.H) return;
@@ -6314,6 +7051,8 @@ function mirrorActivate(el) {
     const p = dayLayout(d).byId.get(host); if (p) openStack({ id: p.id, o: p.o, hidden: p.hidden }, cam.W / 2, cam.H / 2); return;
   }
   if (kind === "day") { if (mirror.spec && mirror.spec.L === "Y") goLevel("M", d); else goLevel("D", d, 8 * 60); }
+  if (kind === "sugg") { const i = +el.getAttribute("value").split(":")[1]; asstPick(i, false); return; }
+  if (kind === "free") { const u = +el.getAttribute("value").split(":")[2]; freeHover.d = d; freeHover.u = u; textRev++; sayA(el.textContent); }
 }
 // moteur → arbre : une sélection faite dans le canvas (clic, clavier du moteur, tests) déplace l'arrêt de tabulation, et le focus quand il
 // n'est pas déjà ailleurs dans un champ ou un panneau
@@ -6386,9 +7125,15 @@ function bindUI() {
   $("meetH0").addEventListener("change", (e) => { const m = hmv(e.target.value); if (m !== null) meet.wh0 = m; });
   $("meetH1").addEventListener("change", (e) => { const m = hmv(e.target.value); if (m !== null) meet.wh1 = m; });
   $("meetDur").addEventListener("change", (e) => { meet.minDur = +e.target.value || 30; });
-  bindUiSdk();
-  $("search").addEventListener("input", (e) => runSearch(e.target.value));
-  $("results").addEventListener("click", (e) => { let n = e.target; while (n && !(n.dataset && n.dataset.s)) n = n.parentNode; if (n) jumpToSeries(+n.dataset.s, +n.dataset.d); });
+  bindUiSdk(); asstBind();
+  for (const id of ["meetH0", "meetH1"]) $(id).addEventListener("change", () => { if (asst.open) { asstRecalc(); asstRender(); } });
+  $("search").addEventListener("input", (e) => srchSet(e.target.value, "panel"));
+  $("search").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); srchStep(e.key === "ArrowDown" ? 1 : -1); }
+    else if (e.key === "Enter") { e.preventDefault(); if (srch.on) srchGo(); }
+    else if (e.key === "Escape") { if (e.target.value || srch.on) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; srchClear(); } }
+  });
+  $("results").addEventListener("click", (e) => { let n = e.target; while (n && !(n.dataset && n.dataset.i !== undefined)) n = n.parentNode; if (n) srchGo(+n.dataset.i); });
   $("cals").addEventListener("click", (e) => { let n = e.target; while (n && !(n.dataset && n.dataset.c !== undefined)) n = n.parentNode; if (n) setCal(+n.dataset.c, !calOn[+n.dataset.c]); });
   $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
   $("btnClear").addEventListener("click", () => resetCache());
@@ -6468,6 +7213,7 @@ function uninstallProfiler() {
   const phone = cam.W / cam.dpr < 600;
   cam.Sy = SY_MIN();
   const t = levelTarget(phone ? "D" : "W", todayDay, utcToLocal(nowUtc())[1] - 120, phone ? 3 : undefined); Object.assign(cam, t); clampCam();
+  if (phone) enterStrip();   // passe 12 : téléphone = bande de 3 jours, continue dans le temps (le défilement vertical mène aux 3 jours suivants)
   requestAnimationFrame(frame);
 })();
 </script>
