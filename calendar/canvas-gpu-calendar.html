@@ -485,6 +485,18 @@ ui-toast-region:not([data-has-toasts]):empty{display:none}
         <div class="row"><button type="button" class="btn primary" id="btnC16">UC-C16 Bande agrégée des agendas</button><label class="chk"><input type="checkbox" id="bugbandsUnmerged"> Défaut : bandes individuelles au-delà de 4</label><label class="chk"><input type="checkbox" id="bugbandCountWrong"> Défaut : une personne non comptée</label></div>
         <div class="verdict" id="vC16">11 personnes : (a) largeur des bandes mesurée à l'image ≤ 10 px ; (b) intensité de la bande agrégée lue dans les pixels = niveau de l'oracle ; (c) popover au clic et info-bulle au survol = personnes occupées (oracle) ; (d) arbre accessible ; (e) 3 personnes : bandes individuelles compactes.</div>
       </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC17">UC-C17 Contours et cartes</button><label class="chk"><input type="checkbox" id="bugoutlineOverEvent"> Défaut : contour par-dessus les cartes</label><label class="chk"><input type="checkbox" id="bugallOutlineFragmented"> Défaut : contour « tous » en morceaux</label></div>
+        <div class="verdict" id="vC17">Semaine où un événement « libre » est dans un créneau commun : (a) aucun pixel de contour (« tous », pointillé des créneaux communs) dans une carte ; (b) contour « tous » = une seule forme fermée, interrompue seulement par les cartes posées dessus.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC18">UC-C18 Tiroir du téléphone</button><label class="chk"><input type="checkbox" id="bugdrawerHidesSlot"> Défaut : le tiroir cache le créneau</label></div>
+        <div class="verdict" id="vC18">Téléphone (390 × 844 et 360 × 640) : à l'ouverture de l'assistant, au changement de durée et au choix d'une suggestion, le contour « tous » lu dans les pixels est entre l'en-tête et le haut du tiroir ; tiroir plein → mi-hauteur ; mouvement réduit = sans animation.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnC19">UC-C19 Créneaux « tous » chaque semaine</button><label class="chk"><input type="checkbox" id="bugdemoWeekNoAll"> Défaut : données de démo d'avant</label></div>
+        <div class="verdict" id="vC19">Lancement simulé à chaque jour de la plage de données : au moins 2 réunions d'1 h où les 12 sont libres dans la semaine affichée et la suivante (oracle) ; suggestions du moteur = oracle ; un événement « libre » dans un créneau « tous ».</div>
+      </div>
       <div class="row"><button type="button" class="btn" id="btnAll">Lancer tous les tests</button></div>
       <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Verdict</th><th>Checks</th><th>Tuiles</th><th>Oracle px</th></tr></thead><tbody></tbody></table></div>
       <p class="note">Chaque test reconstruit le modèle depuis la graine, pilote la caméra et les gestes par les mêmes gestionnaires que la souris et le doigt, puis compare à des oracles recalculés hors moteur : expansion jour par jour avec le fuseau du navigateur (Intl), empaquetage par graphe d'intervalles, rendu de référence sans tuiles ni cache. Les durées sont indicatives et ne font jamais échouer un test.</p>
@@ -616,6 +628,7 @@ const HOLI = (y) => { const out = [[1, 1], [5, 1], [5, 8], [7, 14], [8, 15], [11
 const WORK_T = ["Revue de maquettes", "Entretien candidat", "Point client Ardoise", "Atelier typographie", "Préparation démo", "Appel fournisseur", "Session de tests utilisateurs",
   "Revue de code", "Rétrospective", "Synchro design et dev", "Bilan trimestriel", "Visite d'atelier", "Point budget", "Revue des icônes", "Brief agence", "Calage impression",
   "Comité éditorial", "Démo client Halde", "Point juridique", "Choix des papiers", "Revue d'accessibilité", "Appel recrutement", "Préparer la présentation", "Lecture de spécifications"];
+const FREE_T = new Set(["Lecture de spécifications", "Préparer la présentation"]);   // intitulés « libre » (TRANSP) des rendez-vous ponctuels
 const ROOMS = ["Salle Garamond", "Salle Didot", "Visio", "Bureau 4.12", "Atelier", "Salle Jenson", "Café Pernette", "Chez le client"];
 const PEOPLE = ["Camille Roux", "Hugo Martin", "Inès Benali", "Théo Laurent", "Sarah Klein", "Malik Diallo", "Jeanne Petit", "Lucas Moreau", "Nora Haddad", "Paul Girard"];
 const DESCS = ["Apporter les épreuves imprimées.", "Ordre du jour partagé la veille.", "Décider entre les deux variantes.", "Compte rendu à envoyer après.", "Lien de visio dans l'invitation.", "Relire les retours de la semaine."];
@@ -676,7 +689,12 @@ function buildModel(tierKey) {
         for (let k = 0; k < n; k++) {
           const st = 540 + Math.floor(rd() * 36) * 15, du = [30, 30, 45, 60, 60, 60, 90, 120][Math.floor(rd() * 8)];
           let ti = Math.floor(rd() * WORK_T.length); while (usedT.has(ti)) ti = (ti + 1) % WORK_T.length; usedT.add(ti);
-          add({ cal: 0, title: WORK_T[ti], loc: ROOMS[Math.floor(rd() * ROOMS.length)], d0: d, min: Math.min(st, 1140 - du), dur: du,
+          // passe 14 : la plage d'équipe protégée (lundi et vendredi, 15 h – 17 h) reste libre dans MON agenda aussi : un rendez-vous « occupé » qui
+          // la touche est posé juste avant (fin à 15 h) ou juste après (17 h), selon le côté de son milieu ; les « libre » (TRANSP) restent en place
+          // (ils ne bloquent pas). Aucun tirage ajouté : le reste de la graine est inchangé. Défaut demoWeekNoAll : données d'avant (rien de déplacé).
+          let mn = Math.min(st, 1140 - du);
+          if ((wd === 0 || wd === 4) && !bugs.demoWeekNoAll && !FREE_T.has(WORK_T[ti]) && mn < 1020 && mn + du > 900) mn = mn + du / 2 < 960 ? 900 - du : 1020;
+          add({ cal: 0, title: WORK_T[ti], loc: ROOMS[Math.floor(rd() * ROOMS.length)], d0: d, min: mn, dur: du,
             who: rd() < 0.7 ? [PEOPLE[Math.floor(rd() * 10)], PEOPLE[Math.floor(rd() * 10)]].filter((v, q, a) => a.indexOf(v) === q) : [], desc: rd() < 0.5 ? DESCS[Math.floor(rd() * DESCS.length)] : "" });
         }
       }
@@ -708,7 +726,7 @@ function buildModel(tierKey) {
     }
   }
   // passe 12 : disponibilité « libre » (TRANSP:TRANSPARENT) — travail solitaire, interruptible : n'occupe pas le créneau pour « Rencontrer… »
-  for (const s of M.series.values()) if (!s.rr && (s.title === "Lecture de spécifications" || s.title === "Préparer la présentation")) s.transp = "free";
+  for (const s of M.series.values()) if (!s.rr && FREE_T.has(s.title)) s.transp = "free";
   for (const s of M.series.values()) {
     if (s.rr) M.recurring.push(s.id);
     else { const w = weekOf(s.d0); for (let k = w; k <= weekOf(s.d0 + (s.allDay ? s.dur - 1 : crossDays(s.min, s.dur) + (s.tz === "ny" ? 1 : 0))); k++) { if (!M.singlesByWeek.has(k)) M.singlesByWeek.set(k, []); M.singlesByWeek.get(k).push(s.id); } }
@@ -731,7 +749,9 @@ const bugs = { plusPrev: false, srcPack: false, utc: false, isoPinch: false, yea
   // passe 12
   ghostInPlusN: false, cascadeBleed: false, bandWeekJump: false, recurScopeAll: false, slotNoise: false, bandOverlap: false, searchStaleMask: false, searchAccent: false, searchRetile: false, slotTzIgnored: false, slotHeatStale: false, slotOffByOne: false,
   // passe 13
-  heatFlat: false, heatAllMissing: false, heatLegendMismatch: false, bandsUnmerged: false, bandCountWrong: false, icsDropsOverride: false };
+  heatFlat: false, heatAllMissing: false, heatLegendMismatch: false, bandsUnmerged: false, bandCountWrong: false, icsDropsOverride: false,
+  // passe 14
+  drawerHidesSlot: false, outlineOverEvent: false, allOutlineFragmented: false, demoWeekNoAll: false };
 const work = { expand_weeks: 0, candidates: 0, days_packed: 0, rows_laned: 0, glyphs_emitted: 0, nodes_generated: 0 };
 const packedLog = { on: false, days: new Set() };
 function* candidates(s) {
@@ -3230,11 +3250,38 @@ function busyNodes(p, d, list, out, g = GEO, alpha = 1, Wpx = cam.S) {
     for (const [a, b] of cutIv(s0, s1, cuts)) { if (b - a < 1e-6) continue; const y0 = top + a, y1 = top + b;
       out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.28], K_HATCH, 1, off, bw, alpha); out.push(k + 1, y0, k + 1, y1, [c[0], c[1], c[2], 0.9], K_HATCH, st, off, bw, alpha); } }
 }
-function freeNodes(d, list, out, g = GEO, alpha = 1) {
-  const w = weekOf(d), k = dow(d), P = PAL;
+// passe 14 : rects px des cartes du jour d dans la vue v (rect entier arrondi vers l'extérieur ; hôte d'une cascade exclu) — mêmes règles que la
+// découpe de la carte de chaleur
+function dayCardsPx(d, v) {
+  const w = weekOf(d), k = dow(d), top = rowTop(w) + A_BAND, out = [];
+  for (const it of dayLayout(d).items) { const [bx0, bx1, cas] = blockX(it, v.S); if (cas && it.host) continue; const yb = cas && it.hidden.length && it.y1d > it.y1 ? it.y1d : it.y1;
+    out.push([Math.floor(X(k + bx0, v)), Math.floor(Y(top + it.y0, v)), Math.ceil(X(k + bx1, v)), Math.ceil(Y(top + yb, v))]); }
+  return out;
+}
+// passe 14 : contour pointillé d'un créneau commun qui croise une carte (événement « libre ») : tirets posés un à un (même motif que K_DASH :
+// tirets de per/2 px tous les per px depuis le coin haut gauche, le long de chaque côté), interrompus à OUTLINE_GAP px de la carte
+function dashMinus(x0, y0, x1, y1, z, per, cards) {
+  const h = Math.ceil(per / 2), L = [];
+  for (let i = 0; x0 + i < x1; i += per) { const a = x0 + i, b = Math.min(x1, a + h); L.push([a, y0, b, y0 + z], [a, y1 - z, b, y1]); }
+  for (let j = 0; y0 + j < y1; j += per) { const a = y0 + j, b = Math.min(y1, a + h); L.push([x0, a, x0 + z, b], [x1 - z, a, x1, b]); }
+  let R = L; const g = pxi(OUTLINE_GAP); for (const c of cards) R = rectMinus(R, [c[0] - g, c[1] - g, c[2] + g, c[3] + g]);
+  return R;
+}
+function freeNodes(d, list, out, g = GEO, alpha = 1, v = null) {
+  const w = weekOf(d), k = dow(d), P = PAL; let cards = null;
   for (const [u0, u1] of list) { const y0 = g.rowTop(w) + A_BAND + g.slotOfUtc(d, u0), y1 = g.rowTop(w) + A_BAND + g.slotOfUtc(d, u1);
     if (bugs.meetOverlay) { out.push(k, y0, k + 1, y1, P.acc, K_BOX, 3 * cam.dpr, insetCode(pxi(3), pxi(1), pxi(4), pxi(1)), 0, 0.07 * alpha); out.push(k, y0, k + 1, y1, P.acc, K_BOX, 3 * cam.dpr, insetCode(pxi(3), pxi(1), pxi(4), pxi(1)), pxi(2), 0.7 * alpha); continue; }
-    out.push(k, y0, k + 1, y1, P.acc, K_DASH, pxi(MEET_DASH), Math.max(1, pxi(1)), pxi(MEET_IN), 0.85 * alpha); }
+    const z = Math.max(1, pxi(1)), per = Math.max(2, pxi(MEET_DASH)), m = pxi(MEET_IN);
+    if (v && !bugs.outlineOverEvent) {   // passe 14 : le contour ne passe jamais sur une carte (défaut outlineOverEvent : par-dessus, comportement d'avant)
+      const rx0 = Math.round(X(k, v)) + m, rx1 = Math.round(X(k + 1, v)) - m, ry0 = Math.round(Y(y0, v)) + m, ry1 = Math.round(Y(y1, v)) - m, gg = pxi(OUTLINE_GAP);
+      cards ||= dayCardsPx(d, v);
+      const sx0 = rx0 - m, sx1 = rx1 + m, sy0 = ry0 - m, sy1 = ry1 + m;   // carte posée sur le créneau (recouvrement > 1 px), pas une voisine
+      const hit = cards.filter((c) => c[0] < sx1 - 1 && c[2] > sx0 + 1 && c[1] < sy1 - 1 && c[3] > sy0 + 1).filter((c) => c[0] - gg < rx1 && c[2] + gg > rx0 && c[1] - gg < ry1 && c[3] + gg > ry0 && !(c[0] - gg >= rx0 + z && c[2] + gg <= rx1 - z && c[1] - gg >= ry0 + z && c[3] + gg <= ry1 - z));
+      if (hit.length) { const ox = out.ox, oy = out.oy; out.ox = 0; out.oy = 0;   // px écran / densité (direct : job à l'origine de la vue)
+        for (const [a, b, c, e] of dashMinus(rx0, ry0, rx1, ry1, z, per, hit)) out.push(a / v.S, b / v.Sy, c / v.S, e / v.Sy, P.acc, K_BOX, 0, 0, 0, 0.85 * alpha);
+        out.ox = ox; out.oy = oy; continue; }
+    }
+    out.push(k, y0, k + 1, y1, P.acc, K_DASH, per, z, m, 0.85 * alpha); }
 }
 // passe 12 : créneaux communs affichés = les 3 plus longs du jour (à durée égale, le plus tôt) ; les autres restent dans l'arbre accessible et
 // apparaissent au survol. Défaut slotNoise : tous (comportement d'avant).
@@ -3267,7 +3314,7 @@ function meetLiveNodes(v, out, tiled) {   // passe directe : personnes (si pas e
   for (let w = wA; w <= wB; w++) for (let k = kA; k <= kB; k++) {
     const d = 7 * w + k;
     if (!tiled) { if (meetAgg()) aggNodes(d, out, GEO, u, v.S); else for (const p of meet.on) busyNodes(p, d, busyUtc(p, d), out, GEO, u, v.S); }
-    freeNodes(d, freeShown(d), out, GEO, u);
+    freeNodes(d, freeShown(d), out, GEO, u, v);
   }
   out.ox = ox; out.oy = oy;
 }
@@ -3328,14 +3375,60 @@ function asstRecalc(days = asst.horizon) {
 function asstSetDur(m, announce = true) {
   m = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.round(m / 15) * 15)); if (m === asst.dur && asst.sugg.length) return;
   asst.dur = m; asstRecalc(); asstRender(); if (asst.ghost) asstPick(asst.pick, false);
+  if (drawerMode() && !bugs.drawerHidesSlot) asstReveal(asst.ghost ? asst.sugg[asst.pick] : asst.sugg[0]);   // passe 14 : le créneau reste au-dessus du tiroir
   if (announce) { clearTimeout(asst.annT); asst.annT = setTimeout(() => sayA(`${durTxt(asst.dur)} : ${asstSummary()}`), 350); }
 }
 function asstSummary() { const n = asst.sugg.filter((q) => q.all).length; return n ? `${n} créneau${n > 1 ? "x" : ""} où tous sont libres` : "aucun créneau où tous sont libres, meilleurs créneaux partiels"; }
 function asstOpen(on = !asst.open) {
   asst.open = on; const el = $("asst"), b = $("btnAsst"); if (el) el.hidden = !on; if (b) b.setAttribute("aria-expanded", String(on));
-  if (on) { asst.from = Math.max(todayDay, focusDay() - dow(focusDay())); asstRecalc(); asstRender(); if (typeof window !== "undefined" && window.innerWidth <= 820) { const pd = $("asstPd"); if (pd) pd.open = false; $("side").classList.add("open", "half"); if (el.scrollIntoView) el.scrollIntoView({ block: "start" }); } }
+  if (on) { asst.from = Math.max(todayDay, focusDay() - dow(focusDay())); asstRecalc(); asstRender(); if (typeof window !== "undefined" && window.innerWidth <= 820) { const pd = $("asstPd"); if (pd) pd.open = false; $("side").classList.add("open", "half"); $("drawerBtn").setAttribute("aria-expanded", "true"); if (el.scrollIntoView) el.scrollIntoView({ block: "start" });
+    if (!bugs.drawerHidesSlot) asstReveal(asst.sugg[0]); } }
   else { asstCancel(); $("side").classList.remove("half"); }
   asst.rev++; textRev++;
+}
+// ------------------------------------------------------------ passe 14 : téléphone — créneau visible au-dessus du tiroir
+// Tiroir (≤ 820 px) : à l'ouverture de l'assistant, au choix d'une suggestion et au changement de durée, la grille défile (ease-out 240 ms ; immédiat
+// si prefers-reduced-motion) pour que le créneau visé tienne entre l'en-tête de jours et le haut du tiroir, à REVEAL_M px (CSS) de chacun. Créneau visé =
+// union de la zone « tous » qui contient le début (contour dessiné) et de la fenêtre de la réunion [début, début + durée). S'il est plus haut que la
+// place, son haut est calé sous l'en-tête. En bande, l'axe vertical est libéré (strip.yFree) quand le bas de la journée doit monter au-dessus du
+// tiroir (la bande continue montre les jours suivants dessous). Défaut drawerHidesSlot : comportement d'avant (aucun défilement, tiroir inchangé).
+const REVEAL_M = 16, REVEAL_MS = 240;
+const drawerMode = () => typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 820;
+const reducedMotion = () => typeof matchMedia === "function" && !!matchMedia("(prefers-reduced-motion: reduce)").matches;
+function drawerTopPx() {   // haut du tiroir (position finale, hors transition), en px du canevas
+  const s = $("side"), c = $("view"); if (!s || !c || !c.getBoundingClientRect) return cam.H;   // #view : même rect que le canevas (celui du canevas est retouché par le banc)
+  const open = /\bopen\b/.test(s.className || ""), top = open ? window.innerHeight - s.offsetHeight : window.innerHeight - 56;
+  return Math.min(cam.H, Math.max(0, Math.round((top - c.getBoundingClientRect().top) * cam.dpr)));
+}
+function asstSpan(q) {   // [jour, début, fin] (UTC) du créneau à montrer
+  const c = asstCounts(q.d), a = localToUtc(q.d, 0), N = asstParts().length; let r = q.k + 1;
+  if (c[q.k] === N) { r = q.k; while (r < c.length && c[r] === N) r++; let k0 = q.k; while (k0 > 0 && c[k0 - 1] === N) k0--; return [q.d, Math.min(q.u0, a + k0 * Q_MS), Math.max(a + r * Q_MS, q.u0 + asst.dur * MIN_MS)]; }
+  return [q.d, q.u0, q.u0 + asst.dur * MIN_MS];
+}
+function asstRevealTarget(q) {
+  const [d, u0, u1] = asstSpan(q), dpr = cam.dpr, top = HDR() * dpr + REVEAL_M * dpr, bot = drawerTopPx() - REVEAL_M * dpr, w = weekOf(d); let t, ya, yb, free = false;
+  if (strip.on) {
+    stripBound(); const n = Math.max(1, Math.round(visDays())), [x0] = worldRect(), a = stripFirstDay({ x0, S: cam.S });
+    t = d >= a && d + 1 <= a + n ? { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy } : stripTarget(d - (n > 2 ? 1 : 0), n);
+    ya = A_BAND + slotOfUtc(d, u0); yb = A_BAND + slotOfUtc(d, u1);   // ordonnées locales de la rangée (bande : page 0)
+  } else {
+    const [x0, , x1] = worldRect(), k = dow(d), wv = weekAtY(cam.cy);
+    t = k + 1 <= x1 + 1e-6 && k >= x0 - 1e-6 && wv === w && uOf() >= 0.98 ? { S: cam.S, Sy: cam.Sy, cx: cam.cx, cy: cam.cy } : levelTarget(visDays() <= 3.01 ? "D" : "W", d, 8 * 60, visDays() <= 3.01 ? Math.max(1, Math.round(visDays())) : undefined);
+    ya = slotY(w, slotOfUtc(d, u0)); yb = slotY(w, slotOfUtc(d, u1));
+  }
+  const y0v = t.cy - cam.H / (2 * t.Sy), pa = (ya - y0v) * t.Sy, pb = (yb - y0v) * t.Sy;
+  const s = pa < top || pb - pa > bot - top ? pa - top : pb > bot ? pb - bot : 0; t.cy += s / t.Sy;
+  if (strip.on) {   // bornes de la bande au repos : sinon, axe libéré
+    const sv = { ...cam }; Object.assign(cam, t); clampCam(); free = Math.abs(cam.cy - t.cy) * t.Sy > 0.5; Object.assign(cam, sv);
+  } else { const sv = { ...cam }; Object.assign(cam, t); clampCam(); t.cy = cam.cy; Object.assign(cam, sv); }
+  return { t, free };
+}
+function asstReveal(q) {
+  if (!q) return false; const { t, free } = asstRevealTarget(q);
+  if (Math.abs(t.cy - cam.cy) * cam.Sy < 0.5 && Math.abs(t.cx - cam.cx) * cam.S < 0.5 && Math.abs(t.S - cam.S) < 1e-9) return false;
+  if (strip.on && free) { strip.yFree = true; strip.scrollT = performance.now(); }
+  if (reducedMotion()) { camAnim = null; inertia = null; Object.assign(cam, t); clampCam(); } else animTo(t, REVEAL_MS);
+  return true;
 }
 function asstLabel(q) { const t1 = q.u0 + asst.dur * MIN_MS; return `${dayLabelShort(q.d)}, ${a11yHm(q.u0)} – ${a11yHm(t1)}`; }
 function asstRender() {
@@ -3352,7 +3445,9 @@ function asstPick(i, reveal = true) {
   const [d, m] = utcToLocal(q.u0), names = asstParts().filter((p) => p >= 0).map((p) => AGENDAS[p].name);
   const g = { cal: 0, title: "Réunion", loc: "", who: names, desc: "", allDay: false, d0: d, min: m, dur: asst.dur, rr: null, ex: [], ov: {} };
   asst.ghost = g; palSetGhost({ ...g, who: names.slice() });
-  if (reveal) { const v = view(), w = weekOf(d), vis = strip.on ? d >= stripFirstDay(stripMainView(v)) && d < stripMainView(v).x0 + cam.W / cam.S - 1 : weekAtY(cam.cy) === w;
+  const phone = drawerMode() && !bugs.drawerHidesSlot;   // passe 14 : tiroir à mi-hauteur (redescend s'il était plein), créneau au-dessus du tiroir
+  if (phone) { $("side").classList.add("open", "half"); $("drawerBtn").setAttribute("aria-expanded", "true"); if (reveal) asstReveal(q); }
+  if (reveal && !phone) { const v = view(), w = weekOf(d), vis = strip.on ? d >= stripFirstDay(stripMainView(v)) && d < stripMainView(v).x0 + cam.W / cam.S - 1 : weekAtY(cam.cy) === w;
     if (!vis || uOf() < 0.98) { if (strip.on) stripBound(); flyTo(strip.on ? stripTarget(d - (Math.round(visDays()) > 2 ? 1 : 0), Math.max(1, Math.round(visDays()))) : levelTarget(visDays() <= 3.01 ? "D" : "W", d, Math.max(0, m - 60), visDays() <= 3.01 ? Math.max(1, Math.round(visDays())) : undefined)); } }
   asstRender(); const b = $("asstCreate"); if (b && b.focus) b.focus();
   sayA(`Suggestion ${i + 1} : ${asstLabel(q)}, ${q.all ? "tous libres" : `${q.n} participants libres sur ${q.of}`}. Entrée pour créer, Échap pour annuler.`);
@@ -3376,6 +3471,13 @@ function rectMinus(L, b) {   // rects [x0, y0, x1, y1] moins le rect b (jusqu'à
     const y0 = Math.max(r[1], b[1]), y1 = Math.min(r[3], b[3]); if (b[0] > r[0]) out.push([r[0], y0, b[0], y1]); if (b[2] < r[2]) out.push([b[2], y0, r[2], y1]); }
   return out.filter((r) => r[2] - r[0] >= 1 && r[3] - r[1] >= 1);
 }
+// passe 14 : contour plein d'un rect px [x0, y0, x1, y1) en 4 côtés de sw px, moins les cartes (rects px) dilatées de OUTLINE_GAP
+const OUTLINE_GAP = 2;   // px CSS entre un contour (« tous », créneau commun) et une carte posée dessus
+function outlineMinus(x0, y0, x1, y1, sw, cards) {
+  let L = [[x0, y0, x1, y0 + sw], [x0, y1 - sw, x1, y1], [x0, y0 + sw, x0 + sw, y1 - sw], [x1 - sw, y0 + sw, x1, y1 - sw]].filter((r) => r[2] > r[0] && r[3] > r[1]);
+  const g = pxi(OUTLINE_GAP); for (const b of cards) L = rectMinus(L, [b[0] - g, b[1] - g, b[2] + g, b[3] + g]);
+  return L;
+}
 function heatSegs(v0) {
   const R = []; if (!asst.open || uOf(v0.Sy) < 0.5 || vOf(v0.Sy) > 0) return R;
   const N = asstParts().length, dpr = cam.dpr, res = meet.on.size ? pxi(meetReserve()) : 0, M = glyphAtlas(), pw = textW(M, "plus", "tous") + pxi(10), ph = M.ms.plus.h + pxi(2);
@@ -3388,7 +3490,7 @@ function heatSegs(v0) {
       for (let q = 0; q < c.length;) { const L = heatLevel(c[q], N); let r = q + 1; while (r < c.length && heatLevel(c[r], N) === L) r++;
         if (L > 0) { const y0 = Math.round(Y(top + slotOfUtc(d, a + q * Q_MS), v)), y1 = Math.round(Y(top + slotOfUtc(d, a + r * Q_MS), v));
           if (y1 > y0 && cx1 > cx0) { let pieces = [[cx0, y0, cx1, y1]]; for (const b of blk) pieces = rectMinus(pieces, b);
-            const seg = { d, k0: q, k1: r, L, x0: cx0, y0, x1: cx1, y1, pieces, v, pill: null };
+            const seg = { d, k0: q, k1: r, L, x0: cx0, y0, x1: cx1, y1, pieces, v, pill: null, blk: blk.filter((b) => b[0] < cx1 - 1 && b[2] > cx0 + 1 && b[1] < y1 - 1 && b[3] > y0 + 1) };   // cartes posées dessus (recouvrement > 1 px ; une carte voisine ne coupe rien)
             if (L === 3 && pieces.length === 1 && pieces[0][1] === y0 && y1 - y0 >= ph + pxi(10) && pieces[0][2] - pieces[0][0] >= pw + pxi(12)) seg.pill = { x0: pieces[0][0] + pxi(5), y0: y0 + pxi(5), x1: pieces[0][0] + pxi(5) + pw, y1: y0 + pxi(5) + ph };
             R.push(seg); } }
         q = r; }
@@ -3404,9 +3506,13 @@ function slotHeatNodes(v0, out) {
       for (let q = 0; q < c.length;) { const n = c[q]; let r = q + 1; while (r < c.length && c[r] === n) r++; if (n > 0) asst.drawn.push({ d, k0: q, k1: r, n }); q = r; } } });   // valeurs exactes (banc)
   for (const s of heatSegs(v0)) {
     const v = s.v, wx = (x) => x / v.S, wy = (y) => y / v.Sy; out.ox = 0; out.oy = 0;   // px écran / densité (convention de pxRect)
-    for (const [x0, y0, x1, y1] of s.pieces) {
-      out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_BOX, 0, 0, 0, P.heatF[s.L - 1] * u);
-      if (s.L === 3 && !bugs.heatAllMissing) out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_DASH, 1e5, sw, 0, u);   // contour plein (période infinie)
+    for (const [x0, y0, x1, y1] of s.pieces) out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_BOX, 0, 0, 0, P.heatF[s.L - 1] * u);
+    // passe 14 : « tous » = UN contour fermé (le rect du créneau), posé sous les cartes : il s'interrompt à OUTLINE_GAP px de toute carte qu'il
+    // croiserait (événement « libre », fantôme), comme un objet posé sur un cadre ; la teinte reste découpée au ras des cartes. Défauts :
+    // allOutlineFragmented (contour de chaque morceau, comportement d'avant), outlineOverEvent (contour par-dessus les cartes).
+    if (s.L === 3 && !bugs.heatAllMissing) {
+      if (bugs.allOutlineFragmented) { for (const [x0, y0, x1, y1] of s.pieces) out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_DASH, 1e5, sw, 0, u); }
+      else for (const [x0, y0, x1, y1] of outlineMinus(s.x0, s.y0, s.x1, s.y1, sw, bugs.outlineOverEvent ? [] : s.blk)) out.push(wx(x0), wy(y0), wx(x1), wy(y1), P.acc, K_BOX, 0, 0, 0, u);
     }
     if (s.pill && !bugs.heatAllMissing) out.push(wx(s.pill.x0), wy(s.pill.y0), wx(s.pill.x1), wy(s.pill.y1), P.acc, K_BOX, 3 * cam.dpr, 0, 0, u);
   }
@@ -4783,7 +4889,7 @@ const TESTS = {
     ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { nav, afterV, afterH, Sy1, S2, vy0, inertiaFrames: fl.length, dCy, dayView, hashGot, hashExp, holes, phase, frames: log.length } };
   },
 };
-const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16"];
+const ALL_TESTS = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19"];
 let benchFull = false;   // banc --full : tous les contrôles sont joués même après un échec (diagnostic) ; par défaut, arrêt au premier groupe en échec
 // ------------------------------------------------------------ cibles de C2, choisies par règle (indépendantes de la densité du palier)
 // Règles (écrites deux fois : côté banc sur le modèle du moteur, côté oracle sur l'expansion de l'oracle) :
@@ -5610,8 +5716,10 @@ function oMeetPx(ctx, v) {
         for (const [c0, c1] of cuts) segs = segs.flatMap(([s0, s1]) => (c1 <= s0 || c0 >= s1 ? [[s0, s1]] : [...(c0 > s0 ? [[s0, c0]] : []), ...(c1 < s1 ? [[c1, s1]] : [])]));
         for (const [s0, s1] of segs) if (s1 - s0 > 1e-6 * v.Sy) bands.push({ p, d, x0, x1, y0: s0, y1: s1 }); } }
     // créneaux communs : tous (all), affichés = les 3 plus longs du jour, à durée égale le plus tôt (spécification passe 12)
+    // passe 14 (spécification) : rects px des cartes du jour (arrondis vers l'extérieur), pour interrompre les contours qui les croisent
+    const cards = blk.map(({ q, bx }) => [Math.floor(Xo(k + bx.x0)), Math.floor(Yo(top + q.y0)), Math.ceil(Xo(k + bx.x1)), Math.ceil(Yo(top + (bx.cas && q.hiddenIds.length && q.y1d > q.y1 ? q.y1d : q.y1)))]);
     const m = R(2 * dpr), fl = oFreeSlots(ctx, d, [...meet.on], meet.wh0, meet.wh1, meet.minDur), keep = new Set(fl.slice().sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0]).slice(0, 3).map((x) => x[0]));
-    for (const [a, b] of fl) { const r = { d, x0: R(Xo(k)) + m, x1: R(Xo(k + 1)) - m, y0: R(yOf(a)) + m, y1: R(yOf(b)) - m, min: R((b - a) / 60000), u0: a }; (all ||= []).push(r); if (keep.has(a)) free.push(r); }
+    for (const [a, b] of fl) { const r = { d, x0: R(Xo(k)) + m, x1: R(Xo(k + 1)) - m, y0: R(yOf(a)) + m, y1: R(yOf(b)) - m, min: R((b - a) / 60000), u0: a, cards }; (all ||= []).push(r); if (keep.has(a)) free.push(r); }
   }
   return { bands, free, all: all || [], agg };
 }
@@ -5631,7 +5739,21 @@ function oLvlColor(bgHex, tintHex, Lt) {
 function oMeetNodes(ctx, v, u, out) {   // nœuds de la référence, posés depuis les rects px de l'oracle (aucun émetteur du moteur)
   const G = oMeetPx(ctx, v), dpr = cam.dpr, wx = (x) => v.x0 + x / v.S, wy = (y) => v.y0 + y / v.Sy, hx = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
   for (const b of G.bands) { const c = hx(AGENDAS[b.p].col); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [c[0], c[1], c[2], 0.28], 8, 1, 0, 0, u); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [c[0], c[1], c[2], 0.9], 8, Math.max(3, Math.round(3 * dpr)), 0, 0, u); }
-  for (const f of G.free) out.push(wx(f.x0), wy(f.y0), wx(f.x1), wy(f.y1), PAL.acc, 9, Math.round(4 * dpr), Math.max(1, Math.round(dpr)), 0, 0.85 * u);
+  // passe 14 (spécification) : un contour qui croise une carte (rect dilaté de arrondi(2·dpr)) est posé tiret par tiret — tirets de ⌈p/2⌉ px tous les
+  // p = arrondi(4·dpr) px depuis le coin haut gauche, le long de chaque côté, trait arrondi(dpr) ≥ 1 — moins les cartes dilatées ; sinon contour entier
+  const z = Math.max(1, Math.round(dpr)), per = Math.max(2, Math.round(4 * dpr)), gp = Math.round(2 * dpr), hp = Math.ceil(per / 2);
+  const sub = (L, c) => L.flatMap((q) => { if (c[0] >= q[2] || c[2] <= q[0] || c[1] >= q[3] || c[3] <= q[1]) return [q]; const o = [];
+    if (c[1] > q[1]) o.push([q[0], q[1], q[2], c[1]]); if (c[3] < q[3]) o.push([q[0], c[3], q[2], q[3]]); const a = Math.max(q[1], c[1]), b = Math.min(q[3], c[3]);
+    if (c[0] > q[0]) o.push([q[0], a, c[0], b]); if (c[2] < q[2]) o.push([c[2], a, q[2], b]); return o.filter((t) => t[2] - t[0] >= 1 && t[3] - t[1] >= 1); });
+  for (const f of G.free) {
+    const mi = Math.round(2 * dpr);   // cartes posées sur le créneau (recouvrement de plus d'1 px du rect non retiré), dilatées
+    const hit = (f.cards || []).filter((c) => c[0] < f.x1 + mi - 1 && c[2] > f.x0 - mi + 1 && c[1] < f.y1 + mi - 1 && c[3] > f.y0 - mi + 1).map((c) => [c[0] - gp, c[1] - gp, c[2] + gp, c[3] + gp]).filter((c) => c[0] < f.x1 && c[2] > f.x0 && c[1] < f.y1 && c[3] > f.y0 && !(c[0] >= f.x0 + z && c[2] <= f.x1 - z && c[1] >= f.y0 + z && c[3] <= f.y1 - z));
+    if (!hit.length) { out.push(wx(f.x0), wy(f.y0), wx(f.x1), wy(f.y1), PAL.acc, 9, per, z, 0, 0.85 * u); continue; }
+    let L = []; for (let x = f.x0; x < f.x1; x += per) L.push([x, f.y0, Math.min(f.x1, x + hp), f.y0 + z], [x, f.y1 - z, Math.min(f.x1, x + hp), f.y1]);
+    for (let y = f.y0; y < f.y1; y += per) L.push([f.x0, y, f.x0 + z, Math.min(f.y1, y + hp)], [f.x1 - z, y, f.x1, Math.min(f.y1, y + hp)]);
+    for (const c of hit) L = sub(L, c);
+    for (const q of L) out.push(wx(q[0]), wy(q[1]), wx(q[2]), wy(q[3]), PAL.acc, 0, 0, 0, 0, 0.85 * u);
+  }
   const dk = PAL.dark, ink = dk ? "#e7e8ec" : "#1b1e25", bg = dk ? "#16181d" : "#f6f7f4";
   for (const b of G.agg) { const c = oLvlColor(bg, ink, O_LV[dk ? "dark" : "light"][b.lv - 1]), t = hx(ink); out.push(wx(b.x0), wy(b.y0), wx(b.x1), wy(b.y1), [t[0], t[1], t[2], c.a], 0, 0, 0, 0, u); }
 }
@@ -5670,6 +5792,8 @@ TESTS.C7 = async function C7() {
   const evG = glD.filter((q) => q.k === "ev" && q.iid != null); D.glyphs = evG.length;
   // passe 13 (attente ajustée, signalée) : un événement « libre » (TRANSP, passe 12) se trouve légitimement dans un créneau commun — ses glyphes
   // ne comptent pas comme « texte sous un créneau commun » ; v19 passait parce qu'aucun ne tombait dans les créneaux des jours testés
+  // passe 14 : un événement « libre » dans un créneau commun est admis ici (attente de la passe 13, inchangée) ; que le contour ne passe pas sur sa
+  // carte ni sur son texte est vérifié dans les pixels par UC-C17 (a)
   const trFree = (q) => { const sr = ctx.series.get(+String(q.iid).split(":")[0]); return !!sr && sr.transp === "free"; }; D.trFree = 0;
   for (const q of evG) { const b = GD.bands.find((r) => hit(q, r)), f0 = GD.free.find((r) => hit(q, r)), f = f0 && trFree(q) ? null : f0; if (f0 && !f) D.trFree++; if (b) D.onBand++; if (f) D.onFree++; if ((b || f) && !D.ex) D.ex = `« ${q.ch} » de ${q.iid} sur ${b ? "la bande de " + AGENDAS[b.p].name : "un créneau commun"}`; }
   const labs = new Map(); for (const q of glD) if (q.k === "free") { if (!labs.has(q.lb)) labs.set(q.lb, []); labs.get(q.lb).push(q); }
@@ -6565,6 +6689,173 @@ TESTS.C16 = async function C16() {
   ], rastered: stats.rasterTotal, oracle: img.ratio, extra: { W11, W3 } };
 };
 
+// ============================================================ passe 14 — UC-C17 : contours et cartes (événement « libre » dans un créneau commun)
+// Oracle : créneaux « tous » par comptage à la minute (oAsstCounts, Intl), créneaux communs (oMeetPx), cartes = rects des blocs de l'oracle (oItems),
+// couleur d'accent de la spécification (#2a43e0 clair, #8a98ff sombre), pixels lus dans la texture. Ne lit ni les défauts ni la géométrie du moteur.
+// Critère (b), écrit ici : R = rect « tous » de l'oracle, S = pixels à ΔE < 12 de l'accent dans R élargi de 3 px (pastille « tous » exclue), C = cartes
+// dilatées de arrondi(2·dpr) + 1 px. (b1) aucun pixel de S hors de la bordure de R (épaisseur arrondi(2·dpr) + 1 px de tolérance) : pas de trait
+// intérieur ; (b2) la ligne médiane de chaque côté est dans S partout hors de C (coins exclus) ; (b3) S ∪ C n'a qu'une composante 8-connexe qui
+// contienne des pixels de S : le contour est une seule forme fermée, dont les seules interruptions sont des cartes posées dessus.
+const O_ACC = { light: "#2a43e0", dark: "#8a98ff" };
+function oTousRuns(c, N) { const out = []; for (let k = 0; k < c.length;) { if (c[k] !== N) { k++; continue; } let r = k; while (r < c.length && c[r] === N) r++; out.push([k, r]); k = r; } return out; }
+// première semaine (depuis le début des données) où une occurrence « libre » chevauche un créneau « tous » d'1 h (12 participants)
+function oTransTousFixture(ctx, parts) {
+  for (let d = model.d0; d < model.d1; d++) { if (oCivil(d)[3] >= 5) continue; const tr = oTimed(ctx, d).filter((o) => o.s.transp === "free"); if (!tr.length) continue;
+    const c = oAsstCounts(ctx, parts, d, 60), a = oLocalToUtc(d, 0);
+    for (const [k, r] of oTousRuns(c, parts.length)) { const o = tr.find((x) => x.u0 < a + r * 900000 && x.u1 > a + k * 900000); if (o) return { d, k, r, o }; } }
+  return null;
+}
+async function c17Scene(ctx, parts, F, dark) {
+  const dpr = cam.dpr, R = Math.round, Q = 900000, NP = parts.length, acc = oLab(...oHex(O_ACC[dark ? "dark" : "light"])), res = { dark };
+  if (asst.open) asstOpen(false); for (const p of [...meet.on]) setPerson(p, false);
+  setCam(levelTarget("W", F.d, 12 * 60)); nudge(); await settle(); await settle(); await nextFrame(); const capOff = await captureNext(), v = capOff.view;
+  const oc = oChrome(v.Sy), Xo = (x) => (x - v.x0) * v.S, cards = oItems(ctx, v).items.filter((it) => it.kind === "t" && it.a > 0.5).map((it) => [it.x0, it.y0, it.x1, it.y1]);
+  const isAcc = (cap, x, y, t) => oDE(oLab(...oPix(cap, x, y)), acc) < t;
+  const diff = (A, B, x, y) => { const p = oPix(A, x, y), q = oPix(B, x, y); return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > 12; };
+  // (a) pixels d'accent apparus dans l'intérieur d'une carte (retrait arrondi(dpr) : liseré propre de la carte exclu)
+  const inCards = (capOn, t) => { let n = 0, ex = null; const m = R(dpr);
+    for (const [x0, y0, x1, y1] of cards) for (let y = Math.max(Math.ceil(y0) + m, oc.hdr); y < Math.min(Math.floor(y1) - m, capOn.H); y++) for (let x = Math.max(Math.ceil(x0) + m, oc.gut); x < Math.min(Math.floor(x1) - m, capOn.W); x++)
+      if (diff(capOn, capOff, x, y) && isAcc(capOn, x, y, t)) { n++; if (!ex) ex = `x ${x}, y ${y}`; }
+    return { n, ex }; };
+  // créneaux « tous » de la semaine (oracle), rects px
+  const segs = [];
+  for (let d = 7 * Math.floor(F.d / 7); d < 7 * Math.floor(F.d / 7) + 5; d++) { const dk = oCivil(d)[3], top = oRowTop((d - dk) / 7) + A_BAND, yOf = (u) => (top + oSlotOfUtc(d, u) - v.y0) * v.Sy, a = oLocalToUtc(d, 0), c = oAsstCounts(ctx, parts, d, 60);
+    for (const [k, r] of oTousRuns(c, NP)) { const s = { d, x0: R(Xo(dk)) + R(dpr), x1: R(Xo(dk + 1)) - R(dpr), y0: R(yOf(a + k * Q)), y1: R(yOf(a + r * Q)) }; if (s.y0 >= oc.hdr + 4 && s.y1 <= capOff.H - 4) segs.push(s); } }
+  asstOpen(true); await settle(); await nextFrame(); await nextFrame(); const capOn = await captureNext(), gl = (lastGl || []).slice();
+  res.a = inCards(capOn, 30);
+  const sw = Math.max(1, R(2 * dpr)), gp = R(2 * dpr) + 1; let checked = 0, withCard = 0, interior = 0, misses = 0, multi = 0, ex = null;
+  for (const s of segs) {
+    const pg = gl.filter((g) => g.k === "tous" && g.x >= s.x0 && g.x < s.x1 && g.y >= s.y0 && g.y < s.y1), pill = pg.length ? [Math.min(...pg.map((g) => g.x)) - 7 * dpr, Math.min(...pg.map((g) => g.y)) - 6 * dpr, Math.max(...pg.map((g) => g.x)) + 14 * dpr, Math.max(...pg.map((g) => g.y)) + 20 * dpr] : null;
+    const inP = (x, y) => pill && x >= pill[0] && x <= pill[2] && y >= pill[1] && y <= pill[3], C = cards.map((c) => [c[0] - gp, c[1] - gp, c[2] + gp, c[3] + gp]).filter((c) => c[0] < s.x1 + 3 && c[2] > s.x0 - 3 && c[1] < s.y1 + 3 && c[3] > s.y0 - 3);
+    const inC = (x, y) => C.some((c) => x >= c[0] && x < c[2] && y >= c[1] && y < c[3]);
+    const wx0 = s.x0 - 3, wy0 = s.y0 - 3, W = s.x1 - s.x0 + 6, H = s.y1 - s.y0 + 6, Sm = new Uint8Array(W * H), Cm = new Uint8Array(W * H); let nb = 0, inner = 0, miss = 0;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = wx0 + i, y = wy0 + j; if (x < 0 || y < 0 || x >= capOn.W || y >= capOn.H) continue; if (inC(x, y)) Cm[j * W + i] = 1;
+      if (inP(x, y) || !isAcc(capOn, x, y, 12)) continue; Sm[j * W + i] = 1; nb++;
+      const band = x < s.x0 + sw + 1 || x >= s.x1 - sw - 1 || y < s.y0 + sw + 1 || y >= s.y1 - sw - 1, out = x < s.x0 - 1 || x >= s.x1 + 1 || y < s.y0 - 1 || y >= s.y1 + 1;
+      if (!band || out) { if (!inC(x, y)) inner++; } }
+    const mid = Math.floor(sw / 2), probe = (x, y) => { if (inC(x, y) || inP(x, y) || y < oc.hdr) return; if (!isAcc(capOn, x, y, 12)) miss++; };
+    for (let x = s.x0 + sw + 1; x < s.x1 - sw - 1; x++) { probe(x, s.y0 + mid); probe(x, s.y1 - 1 - mid); }
+    for (let y = s.y0 + sw + 1; y < s.y1 - sw - 1; y++) { probe(s.x0 + mid, y); probe(s.x1 - 1 - mid, y); }
+    // composantes 8-connexes de S ∪ C qui contiennent des pixels de S
+    const seen = new Uint8Array(W * H); let comps = 0;
+    for (let st = 0; st < W * H; st++) { if (!Sm[st] || seen[st]) continue; comps++; const stack = [st]; seen[st] = 1;
+      while (stack.length) { const p = stack.pop(), pi = p % W, pj = (p - pi) / W; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const i = pi + di, j = pj + dj; if (i < 0 || j < 0 || i >= W || j >= H) continue; const q = j * W + i; if (!seen[q] && (Sm[q] || Cm[q])) { seen[q] = 1; stack.push(q); } } } }
+    checked++; if (C.length) withCard++; interior += inner; misses += miss; if (comps !== 1) multi++;
+    if ((inner || miss || comps !== 1 || nb === 0) && !ex) ex = `${dayLabelShort(s.d)} : ${nb} px de contour, ${inner} à l'intérieur, ${miss} manquant(s) sur les côtés, ${comps} composante(s)${C.length ? ", " + C.length + " carte(s)" : ""}`;
+    if (nb === 0) multi++;
+  }
+  res.b = { checked, withCard, interior, misses, multi, ex };
+  // créneaux communs (11 personnes, pointillé) : même contrôle (a) ; contour croisant une carte (oracle) présent
+  asstOpen(false); for (const a of AGENDAS) setPerson(a.id, true); await settle(); await settle(); await nextFrame(); const capM = await captureNext(), GD = oMeetPx(ctx, capM.view);
+  res.m = inCards(capM, 30); res.mHit = GD.free.filter((f) => f.cards.some((c) => c[0] < f.x1 && c[2] > f.x0 && c[1] < f.y1 && c[3] > f.y0)).length; res.mFree = GD.free.length;
+  for (const p of [...meet.on]) setPerson(p, false);
+  return res;
+}
+TESTS.C17 = async function C17() {
+  freshModel(); asst.people = new Set(AGENDAS.map((a) => a.id)); asst.dur = 60; const ctx = oCtx(cloneSeries()), parts = [-1, ...AGENDAS.map((a) => a.id)];
+  const F = oTransTousFixture(ctx, parts);
+  if (!F) return { test: "C17", checks: [chk("a", "fixture : un événement « libre » dans un créneau « tous »", false, "aucune semaine des données"), chk("b", "contour « tous » d'un seul tenant", false, "—")], rastered: stats.rasterTotal, oracle: 0 };
+  const th0 = themePref, L = await c17Scene(ctx, parts, F, false); setTheme("dark"); await settle(); const D = await c17Scene(ctx, parts, F, true); setTheme(th0); await settle();
+  const aOk = [L, D].every((r) => r.a.n === 0 && r.m.n === 0 && r.mHit > 0 && r.b.withCard > 0);
+  const bOk = [L, D].every((r) => r.b.checked >= 2 && r.b.withCard > 0 && r.b.interior === 0 && r.b.misses === 0 && r.b.multi === 0);
+  const fa = (r) => `${r.dark ? "sombre" : "clair"} : « tous » ${r.a.n} px d'accent dans les cartes${r.a.ex ? " (" + r.a.ex + ")" : ""}, pointillé ${r.m.n} px${r.m.ex ? " (" + r.m.ex + ")" : ""} (${r.mHit} créneau(x) commun(s) sur ${r.mFree} croisent une carte)`;
+  const fb = (r) => `${r.dark ? "sombre" : "clair"} : ${r.b.checked} créneaux « tous » lus (${r.b.withCard} avec une carte posée dessus), ${r.b.interior} px de trait intérieur, ${r.b.misses} px manquant(s) hors cartes, ${r.b.multi} contour(s) en plusieurs composantes${r.b.ex ? " ; " + r.b.ex : ""}`;
+  if (asst.open) asstOpen(false);
+  return { test: "C17", checks: [
+    chk("a", "aucun pixel de contour (« tous » plein, créneau commun pointillé) dans une carte, hors de son liseré ; clair et sombre", aOk, `semaine du ${dayLabelShort(7 * Math.floor(F.d / 7))} ${ymd(F.d)[0]} (« ${F.o.s.title} », ${dayLabelShort(F.d)}) — ${fa(L)} — ${fa(D)}`),
+    chk("b", "contour « tous » : une seule forme fermée par créneau, interrompue seulement par les cartes posées dessus (bordure seule, côtés complets hors cartes, une composante avec les cartes)", bOk, `${fb(L)} — ${fb(D)}`),
+  ], rastered: stats.rasterTotal, oracle: 0, extra: { L, D } };
+};
+
+// ============================================================ passe 14 — UC-C18 : téléphone, le créneau visé reste au-dessus du tiroir
+// Joué à 390 × 844 et 360 × 640. Oracle : suggestions et zones « tous » recalculées (oAsstSugg, oAsstCounts, Intl) ; géométrie de la bande écrite ici
+// (x = jour absolu, page p décalée de p·N jours et p·(bande + 24) unités ; y = bande + créneau oSlotOfUtc) ; contour « tous » lu dans les pixels
+// (ΔE < 12 de l'accent) ; haut du tiroir lu dans le DOM après sa transition ; en-tête = 40 px CSS (spécification téléphone). Marge exigée : 8 px CSS.
+function c18Look(ctx, parts, cap, q, D, drawerTop, ghost) {
+  const v = cap.view, dpr = cam.dpr, Q = 900000, NP = parts.length, oc = oChrome(v.Sy), acc = oLab(...oHex(O_ACC.light)), M = 8 * dpr;
+  const [ds, rest] = q.split("@"), d = +ds, k = +rest.split(":")[0], c = oAsstCounts(ctx, parts, d, D), a = oLocalToUtc(d, 0);
+  let k0 = k, r = k + 1; if (c[k] === NP) { while (k0 > 0 && c[k0 - 1] === NP) k0--; r = k; while (r < c.length && c[r] === NP) r++; }
+  const u0 = a + k * Q, sA = c[k] === NP ? a + k0 * Q : u0, sB = Math.max(a + r * Q, u0 + D * 60000), N = Math.round((cam.W - oc.gut) / v.S), RH = A_BAND + 24;
+  let best = null;
+  for (const p of [0, -1, 1]) { const X0 = (d - p * N - v.x0) * v.S, X1 = X0 + v.S, Yo = (u) => (A_BAND + oSlotOfUtc(d, u) - v.y0 + p * RH) * v.Sy;
+    if (X1 <= oc.gut + 1 || X0 >= cap.W - 1) continue; const g = { p, X0, X1, Ya: Yo(sA), Yb: Yo(sB), Yc: Yo(a + k0 * Q), Yd: Yo(a + r * Q) }; if (!best || Math.abs(g.Ya - cap.H / 2) < Math.abs(best.Ya - cap.H / 2)) best = g; }
+  if (!best) return { ok: false, ex: `${dayLabelShort(d)} hors de la bande affichée` };
+  let n = 0, y0 = Infinity, y1 = -Infinity;
+  if (c[k] === NP) for (let y = Math.max(0, Math.floor(best.Yc - 6 * dpr)); y < Math.min(cap.H, Math.ceil(best.Yd + 6 * dpr)); y++) for (let x = Math.max(0, Math.round(best.X0) + 1); x < Math.min(cap.W, Math.round(best.X1) - 1); x++)
+    if (oDE(oLab(...oPix(cap, x, y)), acc) < 12) { n++; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const hidden = ghost && sA >= u0 && a + r * Q <= u0 + D * 60000;   // zone « tous » entièrement sous le fantôme : contour invisible, admis
+  const geoOk = best.Ya >= oc.hdr + M && best.Yb <= drawerTop - M, pixOk = n > 0 ? y0 >= oc.hdr + M && y1 <= drawerTop - M : hidden || c[k] !== NP;
+  return { ok: geoOk && pixOk, ex: `${dayLabelShort(d)} ${oHmU(u0)} (${D} min) : créneau ${Math.round(best.Ya / dpr)}–${Math.round(best.Yb / dpr)} px CSS, contour lu ${n ? Math.round(y0 / dpr) + "–" + Math.round(y1 / dpr) : "absent" + (hidden ? " (sous le fantôme)" : "")}, en-tête ${Math.round(oc.hdr / dpr)}, tiroir ${Math.round(drawerTop / dpr)}` };
+}
+TESTS.C18 = async function C18() {
+  freshModel(); if (asst.open) asstOpen(false); asst.people = new Set(AGENDAS.map((a) => a.id)); asst.dur = 60;
+  const ctx = oCtx(cloneSeries()), parts = [-1, ...AGENDAS.map((a) => a.id)], dpr = cam.dpr, side = $("side"), vw0 = window.innerWidth + " × " + window.innerHeight;
+  side.className = "side"; setCam(levelTarget("D", todayDay, utcToLocal(nowUtc())[1] - 120, 3)); enterStrip(); nudge(); await settle(); await settle();
+  const drawerTop = () => Math.round((side.getBoundingClientRect().top - $("view").getBoundingClientRect().top) * dpr);
+  const waitMove = async () => { const saw = !!camAnim; let f = 0; while (camAnim && f < 90) { await nextFrame(); f++; } await waitMs(380); await settle(); await nextFrame(); await nextFrame(); return { saw, f }; };
+  const clickSugg = (i) => { const b = $("asstSugg").querySelector(`button[data-g="${i}"]`); if (b) b.click(); return !!b; };
+  const look = async (q, D, ghost = false) => { const cap = await captureNext(); return c18Look(ctx, parts, cap, q, D, drawerTop(), ghost); };
+  const anim = [];
+  // (a) ouverture : première suggestion
+  asstOpen(true); let m = await waitMove(); anim.push(m); const s60 = oAsstSugg(ctx, parts, asst.from, asst.horizon, 60, nowUtc()), A = s60[0] ? await look(s60[0], 60) : { ok: false, ex: "aucune suggestion" };
+  // (b) changement de durée (→ 1 h 15) : nouvelle première suggestion
+  $("twDur").querySelector(".tw-track").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); m = await waitMove(); anim.push(m);
+  const s75 = oAsstSugg(ctx, parts, asst.from, asst.horizon, 75, nowUtc()), B = s75[0] ? await look(s75[0], 75) : { ok: false, ex: "aucune suggestion" };
+  // (c) choix de la 2e suggestion
+  const cl = clickSugg(1); m = await waitMove(); anim.push(m); const C = cl && s75[1] ? await look(s75[1], 75, true) : { ok: false, ex: "suggestion 2 absente" };
+  // (d) tiroir à pleine hauteur puis choix de la 3e : redescend à mi-hauteur, créneau visible
+  side.className = "side open"; await nextFrame(); await waitMs(380); const hFull = side.getBoundingClientRect().height;
+  clickSugg(2); m = await waitMove(); anim.push(m); const hHalf = side.getBoundingClientRect().height, want = Math.min(0.5 * window.innerHeight, 440);
+  const Dd = s75[2] ? await look(s75[2], 75, true) : { ok: false, ex: "suggestion 3 absente" }, dHalf = /\bhalf\b/.test(side.className) && Math.abs(hHalf - want) <= 2 && hFull > want + 40;
+  // (e) prefers-reduced-motion : retour en haut de la journée, choix de la 1re suggestion → caméra déjà en place à la frame suivante, sans animation
+  const mm = window.matchMedia; let E;
+  try {
+    window.matchMedia = (qq) => (/reduced-motion/.test(qq) ? { matches: true, media: qq, addEventListener() {}, removeEventListener() {} } : mm.call(window, qq));
+    asstCancel(); setCam({ ...cam, cy: -1e6 }); await settle(); clickSugg(0); const animAfter = !!camAnim; await nextFrame(); await nextFrame(); await settle(); await nextFrame();
+    const L = await look(s75[0], 75, true); E = { ok: !animAfter && L.ok, ex: `${animAfter ? "animation lancée" : "sans animation"} ; ${L.ex}` };
+  } finally { window.matchMedia = mm; }
+  const moved = anim.filter((x) => x.saw), animOk = moved.length >= 2 && moved.every((x) => x.f <= 21);
+  asstOpen(false); side.className = "side"; $("drawerBtn").setAttribute("aria-expanded", "false"); await settle();
+  return { test: "C18", checks: [
+    chk("a", "ouverture de l'assistant : la première suggestion (contour « tous » lu dans les pixels) est entre l'en-tête et le haut du tiroir", A.ok, `${vw0} : ${A.ex}`),
+    chk("b", "changement de durée : la nouvelle première suggestion reste visible au-dessus du tiroir", B.ok, B.ex),
+    chk("c", "choix d'une suggestion : le créneau choisi est visible au-dessus du tiroir", C.ok, C.ex),
+    chk("d", "tiroir à pleine hauteur + choix d'une suggestion : le tiroir redescend à mi-hauteur, créneau visible", dHalf && Dd.ok, `tiroir ${Math.round(hFull)} → ${Math.round(hHalf)} px (mi-hauteur attendue ${Math.round(want)}) ; ${Dd.ex}`),
+    chk("e", "défilement animé ≤ 350 ms ; avec prefers-reduced-motion, sans animation", animOk && E.ok, `${moved.length} défilement(s) animé(s) sur ${anim.length} actions, ${moved.map((x) => Math.round(x.f * 16.67) + " ms").join(", ")} ; mouvement réduit : ${E.ex}`),
+  ], rastered: stats.rasterTotal, oracle: 0 };
+};
+
+// ============================================================ passe 14 — UC-C19 : créneaux « tous » quel que soit le jour de lancement
+// Oracle : pour chaque jour de lancement L de la plage de données (semaine de L et suivante dans la plage), réunions d'1 h sans chevauchement où les 12
+// participants sont libres (comptage à la minute, Intl) dans la semaine affichée (celle de L) et la suivante ; « à venir » : celles qui commencent après
+// L à 10 h. Moteur : lancement simulé (aujourd'hui = L, maintenant = L 10 h) sur 14 jours consécutifs et un jour par mois → suggestions = oracle.
+TESTS.C19 = async function C19() {
+  freshModel(); const ctx = oCtx(cloneSeries()), parts = [-1, ...AGENDAS.map((a) => a.id)], NP = parts.length, td0 = todayDay, t0 = performance.now();
+  const wk = new Map(), meet1h = (w) => { if (wk.has(w)) return wk.get(w); const L = [];
+    for (let d = 7 * w; d < 7 * w + 5; d++) { if (d < model.d0 || d >= model.d1) continue; const c = oAsstCounts(ctx, parts, d, 60), a = oLocalToUtc(d, 0);
+      for (const [k, r] of oTousRuns(c, NP)) for (let j = k; j < r; j += 4) L.push({ d, u: a + j * 900000 }); }
+    wk.set(w, L); return L; };
+  let nL = 0, minW = Infinity, minUp = Infinity, exW = null, exU = null; const hist = {};
+  for (let L = model.d0; L < model.d1; L++) { const w = Math.floor(L / 7); if (7 * (w + 2) > model.d1) break; nL++;
+    const a = meet1h(w), b = meet1h(w + 1), now = oLocalToUtc(L, 600), up = a.concat(b).filter((x) => x.u >= now).length;
+    const m = Math.min(a.length, b.length); hist[a.length] = (hist[a.length] || 0) + 1; if (m < minW) { minW = m; exW = `${dayLabelShort(L)} ${oCivil(L)[0]} : ${a.length} + ${b.length}`; } if (up < minUp) { minUp = up; exU = `${dayLabelShort(L)} ${oCivil(L)[0]} : ${up}`; } }
+  const tA = performance.now() - t0, aOk = nL >= 365 && minW >= 2 && minUp >= 2;
+  // (b) fixture du point 2 : un événement « libre » dans un créneau « tous »
+  const F = oTransTousFixture(ctx, parts), bOk = !!F;
+  // (c) lancement simulé (moteur) : suggestions = oracle, au moins 2 « tous libres » parmi les 3
+  const Ls = []; for (let i = 0; i < 14; i++) Ls.push(td0 + i); for (let mo = 1; mo <= 12; mo++) Ls.push(dayOf(2026, mo, 10)); let cBad = 0, cEx = null, nC = 0;
+  asst.people = new Set(AGENDAS.map((a) => a.id)); asst.dur = 60;
+  for (const L of Ls.filter((x) => x >= model.d0 && x + 14 < model.d1)) { todayDay = L; testNow = localToUtc(L, 600); if (asst.open) asstOpen(false); setCam(levelTarget("W", L, 9 * 60)); asstOpen(true);
+    const e = asst.sugg.map((q) => `${q.d}@${q.k}:${q.n}`), o = oAsstSugg(ctx, parts, asst.from, asst.horizon, 60, testNow), all = o.filter((x) => +x.split(":")[1] === NP).length; nC++;
+    if (e.join() !== o.join() || all < 2) { cBad++; if (!cEx) cEx = `lancement ${dayLabelShort(L)} ${oCivil(L)[0]} : moteur ${e.join(" ")} / oracle ${o.join(" ")} (${all} « tous »)`; } }
+  asstOpen(false); todayDay = td0; testNow = localToUtc(todayDay, 10 * 60 + 42); const cOk = nC >= 20 && cBad === 0;
+  return { test: "C19", checks: [
+    chk("a", "tout jour de lancement : au moins 2 réunions d'1 h « tous » (12 participants) dans la semaine affichée et dans la suivante (oracle) ; au moins 2 à venir", aOk, `${nL} jours de lancement simulés, minimum ${minW} par semaine (${exW}), minimum à venir ${minUp} (${exU}) ; réunions par semaine : ${Object.entries(hist).map(([k, n]) => k + " → " + n + " j").join(", ")} ; ${tA.toFixed(0)} ms`),
+    chk("b", "un événement « libre » (TRANSP) est dans un créneau « tous » au moins une semaine (fixture de UC-C17)", bOk, F ? `« ${F.o.s.title} », ${dayLabelShort(F.d)} ${oCivil(F.d)[0]}` : "aucun"),
+    chk("c", "lancement simulé par le moteur (14 jours consécutifs, un jour par mois) : 3 suggestions = oracle, dont au moins 2 « tous libres »", cOk, `${nC} lancements, ${cBad} ≠${cEx ? " ; " + cEx : ""}`),
+  ], rastered: stats.rasterTotal, oracle: 0 };
+};
+
 // ============================================================ boucle de frame
 let mode = "l0", overlay = false, testGesture = false, lastNow = 0, stopped = false, testLog = null, frameHook = null, lastInfo = null, lastItems = null, lastView = null;
 const tele = { last: null };
@@ -7397,6 +7688,7 @@ function mirrorSyncSel() {
 function rebuildModel(tier) {
   model = buildModel(tier); weekSlotsCache.clear(); weekCache.clear(); memo.clear(); dayLayoutCache.clear(); rowLaneCache.clear(); heatCache.clear(); cellCache.clear(); weekLayoutCache.clear();
   history.undo.length = 0; history.redo.length = 0; sel.id = null; buildRows();
+  if (typeof asst !== "undefined") { asst.runsKey = ""; asst.runs.clear(); asst.heatKey = ""; asst.heat.clear(); }   // passe 14 : courses de l'assistant d'un modèle reconstruit (clé sans le modèle)
   const td = utcToLocal(Date.now())[0]; todayDay = Math.min(model.d1 - 1, Math.max(model.d0, td));
   textRev++;
 }

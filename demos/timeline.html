@@ -1,0 +1,2153 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Timeline GPU</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout : instrument de laboratoire — viewport GPU à gauche, colonne de panneaux à droite (empilés sous le viewport sur téléphone). */
+:root{
+  --bg:#e9ecef; --panel:#f6f7f8; --panel-2:#eef0f2; --line:#d3d8dd; --fg:#1b2026; --muted:#5d6670; --accent:#2a55c8; --accent-ink:#ffffff;
+  --ok:#2f8a57; --warn:#a87a12; --fallback:#8a4fa0; --bad:#c43d3d;
+  --font-ui:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.stage{position:relative;min-width:0;min-height:0;background:#1a1d20}
+#gpu,#chrome{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#chrome{pointer-events:none}
+.stage-hud{position:absolute;left:12px;top:30px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{font-family:var(--font-data);font-size:11.5px;padding:3px 7px;border-radius:3px;background:rgba(18,21,24,.78);color:#e8ecef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:500;color:#9fc0ff}
+.stage-hint{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);font-size:12px;color:#e6e8ea;background:rgba(18,21,24,.72);padding:4px 8px;border-radius:3px;pointer-events:none}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
+.title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--fg);background:var(--panel-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12.5px;font-weight:500;background:var(--panel-2);color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.bar span{display:block;height:100%}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
+.verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th:first-child,td:first-child{text-align:left}
+select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
+.fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.fatal div{max-width:46ch;line-height:1.5}
+.fatal h2{margin:0 0 8px;font-size:18px}
+.utest{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px dashed var(--line)}
+.utest:first-of-type{border-top:0;padding-top:0}
+.utest .row{justify-content:space-between}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto;height:auto;min-height:100%}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+  .sec,.title{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="gpu" aria-label="Viewport WebGPU : timeline de montage et piano roll"></canvas>
+    <canvas id="chrome" aria-hidden="true"></canvas>
+    <div class="stage-hud" id="hudChips"></div>
+    <div class="stage-hint" id="hint">Espace : lecture · glisser un clip ou une note : déplacer (magnétisme) · glisser le vide : vue · molette : zoom temps · Maj+molette : zoom vertical · Échap · Ctrl+Z</div>
+    <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
+  </div>
+
+  <aside class="side" aria-label="Contrôles, tests et télémétrie">
+    <div class="title">
+      <h1>Timeline de montage et piano roll</h1>
+      <p>Moteur P_VEC (cache de tuiles par octave, ici une octave par axe) et résidence des formes d'onde par LOD temporel sous budget, décodées dans des workers. Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    </div>
+
+    <section class="sec">
+      <h2>Vue <span id="sceneInfo">—</span></h2>
+      <div class="seg" role="group" aria-label="Vue" id="viewSeg">
+        <button type="button" data-view="mont" aria-pressed="true">Montage</button>
+        <button type="button" data-view="pr">Piano roll</button>
+      </div>
+      <div class="seg" role="group" aria-label="Palier de charge" id="tierSeg">
+        <button type="button" data-tier="reduit" aria-pressed="true">Réduit · 400 / 10 k</button>
+        <button type="button" data-tier="nominal">Nominal · 4 000 / 100 k</button>
+      </div>
+      <dl class="kv" id="docInfo"></dl>
+      <p class="note">Montage : 24 pistes sur 6 h à 48 kHz, 4 pistes vidéo (vignettes procédurales, une par intervalle de temps choisi selon l'octave) et 20 pistes audio, chaque clip avec un signal procédural seedé. Piano roll : 88 hauteurs sur 1 h, vélocité en couleur. Magnétisme : temps à la noire (0,5 s) en montage, à la double croche (0,125 s) en piano roll ; pistes et hauteurs entières.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Transport <span id="transportInfo">—</span></h2>
+      <div class="row">
+        <button type="button" class="btn primary" id="btnPlay">Lecture</button>
+        <label class="chk"><input type="checkbox" id="optFollow" checked> La vue suit</label>
+        <button type="button" class="btn" id="btnHome">Recadrer</button>
+      </div>
+      <p class="note">Lecture simulée à vitesse réelle : la tête de lecture avance du temps écoulé entre deux frames et la vue la garde à 30 % de la largeur. Elle est dessinée dans la couche outils (canvas 2D), jamais dans les tuiles. Pendant un déplacement, le suivi est suspendu (la tête continue d'avancer).</p>
+    </section>
+
+    <section class="sec">
+      <h2>Tests <span>UC-L1 · L2 · L3</span></h2>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnL1">UC-L1 Lecture qui défile</button><label class="chk"><input type="checkbox" id="bugL1"> Défaut : invalider la vue à chaque frame</label><label class="chk"><input type="checkbox" id="bugL1bilinOct"> Défaut : composition bilinéaire de l'octave</label><label class="chk"><input type="checkbox" id="bugL1panfrac"> Défaut : pan non calé</label></div>
+        <div class="verdict" id="vL1">La vue suit la tête de lecture pendant 4 s. (a) 0 trou de couverture non déclaré, frames échantillonnées = rendu direct ; (b) tuiles rastérisées = exactement les colonnes qui entrent dans la vue (et la colonne d'avance), chacune une fois ; (c) tête de lecture dans la couche outils à temps × échelle ± 0,5 px ; (d) la lecture qui défile est un pan pur calé au pixel : 0 frame en octave, seules les colonnes exactes entrantes (et celle d'avance) sont rastérisées, niveau gardé et caméra calée à l'arrêt ; (e) netteté à l'arrêt (vue de 8 s puis zoom ×2,3) : bords des clips sans pixel partiel de plus que la référence calée hors moteur.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnL2">UC-L2 Zoom heure → échantillon</button><label class="chk"><input type="checkbox" id="bugL2"> Défaut : LOD 1 s pour toujours</label></div>
+        <div class="verdict" id="vL2">Zoom en 6 paliers de 6 h à environ 100 échantillons sur un clip, budget de fixture. (a) LOD affiché = LOD requis (oracle) à chaque palier stabilisé ; (b) budget respecté, évictions observées, aucun LOD obsolète publié ; (c) au palier échantillons, tracé = signal procédural.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnL3">UC-L3 Drag avec magnétisme</button><label class="chk"><input type="checkbox" id="bugL3"> Défaut : magnétisme au rendu seulement</label><label class="chk"><input type="checkbox" id="bugL3s"> Défaut : nœud de scène périmé au drop (un clip sur deux)</label></div>
+        <div class="verdict" id="vL3">3 clips (montage) puis 4 notes (piano roll), lecture en cours. Référence = état cloné avant le drag + offset calculé par l'oracle depuis le pointeur injecté, rendu sans lire la scène ni le BVH du moteur. (a) positions après drop = grille, scène = réencodage du modèle attendu, frame après drop = rendu du modèle attendu ; (b) drag par lift : 0 raster de tuile, offset = pointeur et frames = référence à chaque frame échantillonnée ; (c) undo bit à bit.</div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="btnAll">Lancer les 3 tests</button></div>
+      <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Verdict</th><th>Checks</th><th>Tuiles rast.</th><th>Pages</th><th>Oracle px</th><th>Durée</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Chaque test reconstruit le document depuis la graine, vide les caches, stabilise la vue en L0, puis vérifie des invariants et des oracles recalculés hors moteur (ensembles de tuiles, niveaux de LOD, pages voulues, signal, positions). Les durées sont indicatives et ne font jamais échouer un test.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Formes d'onde <span id="resTitle">—</span></h2>
+      <div class="row">
+        <label>Budget <select id="budgetSel" aria-label="Budget des pages de formes d'onde"><option value="8">8 Mio</option><option value="16">16 Mio</option><option value="32" selected>32 Mio</option><option value="64">64 Mio</option></select></label>
+        <label>Workers <select id="workersSel" aria-label="Nombre de workers"></select></label>
+      </div>
+      <div class="bar" id="lodBar" aria-label="Pages résidentes par niveau"></div>
+      <div class="legend">
+        <span><i style="background:#5b7fd6"></i>Pics 1 s</span>
+        <span><i style="background:#3fa7a0"></i>Pics 0,1 s</span>
+        <span><i style="background:#7cb35a"></i>Pics 10 ms</span>
+        <span><i style="background:#d9a43c"></i>Pics 1 ms</span>
+        <span><i style="background:#d2604f"></i>Échantillons bruts</span>
+      </div>
+      <dl class="kv" id="resInfo"></dl>
+      <p class="note">Une page = 1 024 colonnes (min, max) d'un niveau pour un clip, 4 Kio. Niveau requis d'une tuile = le plus grossier dont la colonne tient dans un texel ; sous 1 ms par texel, échantillons bruts (trait interpolé). Une tuile n'est rastérisée qu'avec toutes ses pages au niveau requis ; un résultat de décodage qui n'est plus voulu à son arrivée est jeté, jamais publié. Éviction LRU des pages non voulues. Les pics des niveaux ≥ 10 ms sont estimés sur 48 points par colonne (exacts à 1 ms).</p>
+    </section>
+
+    <section class="sec">
+      <h2>Piste de rendu</h2>
+      <div class="seg" role="group" aria-label="Piste de rendu" id="modeSeg">
+        <button type="button" data-mode="l0" aria-pressed="true">L0 tuilé</button>
+        <button type="button" data-mode="lproto">L_proto</button>
+        <button type="button" data-mode="direct">Direct</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optOverlay"> Afficher les tuiles</label>
+        <button type="button" class="btn" id="btnClear">Vider les caches</button>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--ok)"></i>L0 courante</span>
+        <span><i style="background:var(--warn)"></i>L_proto (octave −1)</span>
+        <span><i style="background:var(--fallback)"></i>Repli autre octave</span>
+        <span><i style="background:var(--bad)"></i>Trou déclaré</span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Télémétrie <span id="hzInfo">—</span></h2>
+      <div class="bar" id="areaBar" aria-label="Répartition de l'aire visible"></div>
+      <dl class="kv" id="tele"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Oracle <span>tuilé contre direct</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnOracle">Comparer la vue actuelle</button></div>
+      <div class="verdict" id="oracleVerdict">Rend la vue actuelle en tuilé L0 et en direct à la même caméra et au même LOD, relit les deux images et compte les pixels qui divergent.</div>
+      <p class="note">Tolérance provisoire : moins de 0,5 % des pixels avec un écart de plus de 48/255 sur un canal, après une tolérance de position de 1 px (le pixel le plus proche du voisinage 3 × 3 de la référence). Les tuiles sont rastérisées à 1× à 2× la densité de l'écran puis réduites en bilinéaire : les traits fins des formes d'onde bougent d'une fraction de pixel.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Ce que la démo ne prouve pas</h2>
+      <p class="note">Netteté : à l'arrêt, les tuiles visibles sont re-rastérisées aux échelles exactes de la caméra (x et y), sur une grille de 254 px ancrée au coin de la vue, 1 texel = 1 pixel, lues texel à texel ; couloirs, clips et notes y sont calés au pixel comme dans le direct ; les formes d'onde suivent le niveau de l'octave de l'échelle, comme le direct. Pendant un zoom, tuiles d'octave composées en bilinéaire (bords flous, saut ≤ ½ px au début du geste). Pendant la lecture suivie et un glisser à zoom constant, la composition est calée au pixel entier : la colonne exacte d'avance est rastérisée avant d'entrer dans la vue, une bande manquante l'est dans la frame ; à l'arrêt, la caméra est calée (&lt; ½ px) et le niveau gardé. Chaque arrêt de zoom rastérise environ 20 tuiles exactes ; les tuiles d'octave restent en cache pour le geste suivant. Les séparateurs des vignettes vidéo sont un seuil dur sur un temps interpolé en float32 : à une quasi-égalité, un séparateur peut se décaler d'un pixel entre tuile et direct.</p>
+      <p class="note">La cadence est celle de requestAnimationFrame, pas celle de l'écran ; aucun p99 n'est certifié. Sous SwiftShader (banc d'essai), les durées ne mesurent rien. Aucun son n'est joué : la lecture est une horloge. Les octets de pages sont ceux que le moteur déclare dans un pool GPU unique ; la VRAM physique n'est pas observable. Le signal est procédural, pas un fichier audio décodé ; les pics grossiers sont estimés. Le rendu direct du moteur (bouton Oracle) ne vérifie que la cohérence du cache ; après une mutation, les images sont comparées au rendu d'un modèle attendu construit hors moteur (état cloné + effet calculé par l'oracle), sans lire la scène ni le BVH. Ce rendu partage encore l'encodeur de nœuds et les pages de formes d'onde du moteur : un défaut commun à ces deux pièces resterait invisible à l'image (le signal est vérifié à part par UC-L2). Dans les tuiles, les formes d'onde sont dessinées après tous les corps de clips : deux clips qui se chevauchent sur une piste montrent les deux formes d'onde.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+// ============================================================ constantes
+const SR = 48000;                                     // fréquence d'échantillonnage (Hz)
+const TRACKS = 24, VIDEO_TRACKS = 4, MONT_DUR = 6 * 3600;   // montage : 24 pistes, 6 h
+const PR_DUR = 3600, PR_Y = 30, PR_LO = 21, PR_HI = 108, PR_ROWS = PR_HI - PR_LO + 1;   // piano roll : 88 hauteurs sur 1 h, sous le montage en y
+const TIERS = { reduit: { clips: 400, notes: 10000 }, nominal: { clips: 4000, notes: 100000 } };
+const SLOT = 256, INNER = 254;                        // texels par slot, texels intérieurs (1 texel de bordure de chaque côté)
+const MAX_TILES_PER_FRAME = 24, MAX_INFLIGHT = 64, MAX_JOBS_ENCODED = 96;
+const IDX_CAP = 1 << 21, MAX_COMPOSITE = 6000, GESTURE_END_MS = 50;
+const SCENE_BG = [0.102, 0.112, 0.125, 1];
+// formes d'onde : échantillons par colonne de chaque niveau (pics 1 s, 0,1 s, 10 ms, 1 ms, puis échantillons bruts)
+const LV_STEP = [48000, 4800, 480, 48, 1], LV_NAME = ["1 s", "0,1 s", "10 ms", "1 ms", "échantillons"], RAW = 4;
+const LV_COLOR = ["#5b7fd6", "#3fa7a0", "#7cb35a", "#d9a43c", "#d2604f"];
+const PAGE_COLS = 1024, PAGE_BYTES = PAGE_COLS * 4, POOL_PAGES = 16384;   // pool GPU unique de 64 Mio, budget logique ≤ pool
+const KEY_CH = 2097152;                               // clé de page = (clip × 5 + niveau) × 2^21 + chunk
+const MAX_SEGS = 1 << 17, TILE_WAIT_MAX = 90, UPLOAD_PAGES_PER_FRAME = 512, NO_PAGE = 65535;
+const BAND0 = 0.22, BAND1 = 0.92, BAND_AMP = 0.95;    // bande de forme d'onde dans la piste (unités de piste) et marge d'amplitude
+const GRID_MONT = SR / 2, GRID_PR = SR / 8;           // magnétisme : noire à 120 BPM, double croche
+const FOLLOW_AT = 0.3, PH_COLOR = "#ff4d3d", RULER_PX = 22;
+const LIFT_BIT = 0x80000000, DRAG_MG = 2;
+const $ = (id) => document.getElementById(id);
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hsl(h, s, l) { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
+
+// ============================================================ signal procédural (fonctions pures, partagées avec les workers par leur source)
+function sigParams(seed) {
+  const r = mulberry32(seed);
+  return { seed: seed | 0, f1: 70 + r() * 480, f2: 220 + r() * 900, a1: 0.42 + r() * 0.2, a2: 0.12 + r() * 0.16, an: 0.04 + r() * 0.1,
+    p1: r() * 6.2832, p2: r() * 6.2832, per: 0.25 + r() * 1.2, dec: 2 + r() * 7, ph: r() * 3, sw: 15 + r() * 90 };
+}
+// valeur de l'échantillon i (entier, local au clip) dans [−1, 1] : rafales à décroissance exponentielle × deux sinus + bruit haché
+function sig(P, i) {
+  const t = i / 48000, u = (t + P.ph) / P.per, k = Math.floor(u), f = u - k;
+  let h = Math.imul(k ^ P.seed, 0x9E3779B1); h ^= h >>> 15;
+  const burst = 0.35 + 0.65 * ((h >>> 0) / 4294967296);
+  const env = (0.12 + 0.88 * Math.exp(-P.dec * f * P.per)) * burst * (0.72 + 0.28 * Math.sin(6.283185307179586 * t / P.sw));
+  let n = Math.imul(i ^ (P.seed << 7), 0x85EBCA6B); n ^= n >>> 13; n = Math.imul(n, 0xC2B2AE35); n ^= n >>> 16;
+  const noise = (n >>> 0) / 2147483648 - 1;
+  const v = env * (P.a1 * Math.sin(6.283185307179586 * P.f1 * t + P.p1) + P.a2 * Math.sin(6.283185307179586 * P.f2 * t + P.p2) + P.an * noise);
+  return Math.max(-1, Math.min(1, v));
+}
+function packPeak(lo, hi) { const q = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767) & 0xffff; return (q(lo) | (q(hi) << 16)) >>> 0; }
+// page de 1 024 colonnes (min, max) au pas de step échantillons ; brut : min = max = échantillon ; vide au-delà du clip : min > max
+function computePage(seed, len, step, chunk) {
+  const P = sigParams(seed), out = new Uint32Array(1024), base = chunk * 1024, n = step === 1 ? 1 : 48;
+  for (let c = 0; c < 1024; c++) {
+    const s0 = (base + c) * step;
+    if (s0 >= len) { out[c] = 0x80017fff; continue; }
+    let lo = 2, hi = -2;
+    for (let k = 0; k < n; k++) { const i = s0 + Math.floor((k + 0.5) * step / n); if (i >= len) break; const v = sig(P, i); if (v < lo) lo = v; if (v > hi) hi = v; }
+    out[c] = packPeak(lo, hi);
+  }
+  return out;
+}
+const WORKER_SRC = [mulberry32, sigParams, sig, packPeak, computePage].map(String).join("\n") + `
+function handle(m){const d=computePage(m.seed,m.len,m.step,m.chunk);send({key:m.key,gen:m.gen,level:m.level,data:d.buffer},[d.buffer])}
+let send;
+if(typeof self!=='undefined'&&typeof self.postMessage==='function'){send=(m,t)=>self.postMessage(m,t);self.onmessage=(e)=>handle(e.data)}
+else{const wt=require('node:worker_threads');send=(m,t)=>wt.parentPort.postMessage(m,t);wt.parentPort.on('message',handle)}
+`;
+
+// ============================================================ modèle autoritatif (indépendant du GPU)
+// clip : piste, début et longueur en échantillons (entiers), vidéo ou audio, graine ; note : hauteur, début, longueur, vélocité.
+const model = { tier: "reduit", clips: [], notes: [] };
+function buildModel(tierKey) {
+  const T = TIERS[tierKey], r = mulberry32(20261019 + T.clips), clips = [], notes = [];
+  const per = T.clips / TRACKS;
+  for (let tr = 0; tr < TRACKS; tr++) {
+    const n = Math.round(per * (tr + 1)) - Math.round(per * tr), slot = MONT_DUR / n, video = tr < VIDEO_TRACKS;
+    const hue = video ? 0.74 : (0.02 + tr * 0.137) % 1;
+    for (let i = 0; i < n; i++) {
+      const len = slot * (0.5 + r() * 0.45), s = i * slot + r() * (slot - len);
+      const body = video ? hsl(0.74, 0.22, 0.3) : hsl(hue, 0.42, 0.66), wave = hsl(hue, 0.55, 0.19);
+      clips.push({ track: tr, start: Math.round(s * SR), len: Math.round(len * SR), video, seed: (1 + clips.length * 7919 + tr * 104729) >>> 0, body, wave });
+    }
+  }
+  // notes : marche aléatoire de hauteur, sur la grille des doubles croches (plusieurs notes par pas au palier nominal : accords)
+  const n16 = PR_DUR * 8; let p = 60;
+  for (let i = 0; i < T.notes; i++) {
+    const pos = Math.floor(i * n16 / T.notes);
+    p = Math.max(PR_LO + 8, Math.min(PR_HI - 8, p + Math.round((r() - 0.5) * 9 + (60 - p) * 0.12)));   // rappel vers le do central
+    const l = 1 + Math.floor(r() * r() * 8);
+    notes.push({ pitch: p, start: pos * GRID_PR, len: l * GRID_PR - SR / 200, vel: 20 + Math.floor(r() * 108) });
+  }
+  model.tier = tierKey; model.clips = clips; model.notes = notes;
+}
+function cloneModel(m) { return { tier: m.tier, clips: m.clips.map((c) => ({ ...c })), notes: m.notes.map((n) => ({ ...n })) }; }
+function fnvMix(h, v) { h ^= v & 0xffff; h = Math.imul(h, 16777619); h ^= v >>> 16; return Math.imul(h, 16777619); }
+function modelHash(m) { let h = 0x811c9dc5; for (const c of m.clips) { h = fnvMix(h, c.track); h = fnvMix(h, c.start >>> 0); h = fnvMix(h, c.len >>> 0); } for (const n of m.notes) { h = fnvMix(h, n.pitch); h = fnvMix(h, n.start >>> 0); } return h >>> 0; }
+
+// ============================================================ scène dérivée du modèle : 12 floats par nœud + 2 floats auxiliaires (partie basse de x)
+// Le temps (x, en secondes) dépasse la précision f32 au zoom échantillon : x = hi + lo, hi arrondi vers l'extérieur (bornes du BVH
+// conservatrices), lo = reste exact. Le shader soustrait l'origine hi/lo de la tuile (arithmétique double-float).
+const scene = { N: 0, data: null, aux: null, nodeClip: null, nodeNote: null, clip0: 0, note0: 0, buildMs: 0 };
+const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
+function f32Down(x) { F32[0] = x; if (F32[0] > x) { if (F32[0] > 0) U32[0]--; else if (F32[0] < 0) U32[0]++; else F32[0] = -1.4e-45; } return F32[0]; }
+function f32Up(x) { F32[0] = x; if (F32[0] < x) { if (F32[0] > 0) U32[0]++; else if (F32[0] < 0) U32[0]--; else F32[0] = 1.4e-45; } return F32[0]; }
+function velColor(v) { const k = (v - 20) / 107; return hsl(0.62 - 0.5 * k, 0.6 + 0.25 * k, 0.42 + 0.2 * k); }
+// écrit le nœud id depuis le modèle mdl dans (d, a) ; même code pour la scène du moteur et pour les rendus de référence
+function nodeInto(d, a, id, mdl) {
+  const o = id * 12;
+  let x0, x1, y0, y1, col, kind = 0, rad = 0, p2 = 0;
+  if (id <= TRACKS) {                                   // couloirs du montage
+    const tr = id - 1, v = tr < VIDEO_TRACKS ? [0.135, 0.125, 0.16] : tr % 2 ? [0.128, 0.139, 0.153] : [0.145, 0.157, 0.172];
+    x0 = -120; x1 = MONT_DUR + 120; y0 = tr; y1 = tr + 1; col = v;
+  } else if (id <= TRACKS + PR_ROWS) {                  // couloirs du piano roll (touches noires plus sombres)
+    const row = id - TRACKS - 1, pc = (PR_HI - row) % 12, black = [1, 3, 6, 8, 10].includes(pc);
+    x0 = -120; x1 = PR_DUR + 120; y0 = PR_Y + row; y1 = y0 + 1; col = black ? [0.105, 0.112, 0.124] : pc === 0 ? [0.175, 0.186, 0.2] : [0.15, 0.16, 0.173];
+  } else if (id < scene.note0) {                        // clip
+    const c = mdl.clips[id - scene.clip0];
+    x0 = c.start / SR; x1 = (c.start + c.len) / SR; y0 = c.track + 0.05; y1 = c.track + 0.95; col = c.body; kind = c.video ? 4 : 0; rad = 0.12; p2 = c.video ? c.seed % 997 : 0;
+  } else {                                              // note
+    const n = mdl.notes[id - scene.note0], row = PR_HI - n.pitch;
+    x0 = n.start / SR; x1 = (n.start + n.len) / SR; y0 = PR_Y + row + 0.1; y1 = PR_Y + row + 0.9; col = velColor(n.vel); rad = 0.3;
+  }
+  const h0 = f32Down(x0), h1 = f32Up(x1);
+  d[o] = h0; d[o + 1] = y0; d[o + 2] = h1; d[o + 3] = y1; d[o + 4] = col[0]; d[o + 5] = col[1]; d[o + 6] = col[2]; d[o + 7] = 1;
+  d[o + 8] = kind; d[o + 9] = rad; d[o + 10] = p2; d[o + 11] = 0;
+  a[id * 2] = x0 - h0; a[id * 2 + 1] = x1 - h1;
+}
+function buildScene() {
+  const t0 = performance.now(), nc = model.clips.length, nn = model.notes.length;
+  scene.clip0 = TRACKS + PR_ROWS + 1; scene.note0 = scene.clip0 + nc; scene.N = scene.note0 + nn - 1;
+  const N = scene.N;
+  scene.data = new Float32Array((N + 1) * 12); scene.aux = new Float32Array((N + 1) * 2);
+  scene.data.set([-1e7, -1e7, 1e7, 1e7, ...SCENE_BG, 0, 0, 0, 0], 0);
+  scene.nodeClip = new Int32Array(N + 1).fill(-1); scene.nodeNote = new Int32Array(N + 1).fill(-1);
+  for (let c = 0; c < nc; c++) scene.nodeClip[scene.clip0 + c] = c;
+  for (let k = 0; k < nn; k++) scene.nodeNote[scene.note0 + k] = k;
+  for (let id = 1; id <= N; id++) nodeInto(scene.data, scene.aux, id, model);
+  bvh.build(scene.data, N);
+  scene.buildMs = performance.now() - t0;
+}
+// ============================================================ BVH statique avec refit (index spatial)
+const bvh = {
+  build(d, N) {
+    const cap = 2 * N + 16;
+    this.bmin = new Float32Array(cap * 2); this.bmax = new Float32Array(cap * 2);
+    this.left = new Int32Array(cap); this.start = new Int32Array(cap); this.count = new Int32Array(cap); this.parent = new Int32Array(cap);
+    this.items = new Uint32Array(N); for (let i = 0; i < N; i++) this.items[i] = i + 1;
+    this.leafOf = new Int32Array(N + 1); this.d = d; this.n = 0;
+    const cx = new Float32Array(N + 1), cy = new Float32Array(N + 1);
+    for (let i = 1; i <= N; i++) { cx[i] = (d[i * 12] + d[i * 12 + 2]) * 0.5; cy[i] = (d[i * 12 + 1] + d[i * 12 + 3]) * 0.5; }
+    const stack = [[0, N, -1]];
+    while (stack.length) {
+      const [s, e, par] = stack.pop(); const id = this.n++;
+      this.parent[id] = par; if (par >= 0 && this.left[par] === -2) this.left[par] = id;
+      this.fitRange(id, s, e);
+      if (e - s <= 8) { this.left[id] = -1; this.start[id] = s; this.count[id] = e - s; for (let q = s; q < e; q++) this.leafOf[this.items[q]] = id; continue; }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      for (let q = s; q < e; q++) { const it = this.items[q]; mnx = Math.min(mnx, cx[it]); mxx = Math.max(mxx, cx[it]); mny = Math.min(mny, cy[it]); mxy = Math.max(mxy, cy[it]); }
+      const ax = (mxx - mnx) >= (mxy - mny), c = ax ? cx : cy, mid = ax ? (mnx + mxx) / 2 : (mny + mxy) / 2;
+      let i = s, j = e - 1;
+      while (i <= j) { if (c[this.items[i]] < mid) i++; else { const t = this.items[i]; this.items[i] = this.items[j]; this.items[j] = t; j--; } }
+      if (i === s || i === e) i = (s + e) >> 1;
+      this.left[id] = -2; this.count[id] = 0;
+      stack.push([i, e, id]); stack.push([s, i, id]);  // gauche dépilée en premier : left = premier enfant créé
+    }
+    this.right = new Int32Array(this.n);
+    this.size = new Int32Array(this.n);
+    for (let id = this.n - 1; id >= 0; id--) { this.size[id] += 1; if (this.parent[id] >= 0) this.size[this.parent[id]] += this.size[id]; }
+    for (let id = 0; id < this.n; id++) if (this.left[id] >= 0) this.right[id] = this.left[id] + this.size[this.left[id]];
+  },
+  fitRange(id, s, e) {
+    let a = 1e9, b = 1e9, c = -1e9, dd = -1e9; const d = this.d;
+    for (let q = s; q < e; q++) { const o = this.items[q] * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > dd) dd = d[o + 3]; }
+    this.bmin[id * 2] = a; this.bmin[id * 2 + 1] = b; this.bmax[id * 2] = c; this.bmax[id * 2 + 1] = dd;
+  },
+  refit(item) {   // après mutation d'un nœud : feuille puis remontée
+    let id = this.leafOf[item]; this.fitRange(id, this.start[id], this.start[id] + this.count[id]); let steps = 1;
+    id = this.parent[id];
+    while (id >= 0) {
+      const l = this.left[id], r = this.right[id];
+      this.bmin[id * 2] = Math.min(this.bmin[l * 2], this.bmin[r * 2]); this.bmin[id * 2 + 1] = Math.min(this.bmin[l * 2 + 1], this.bmin[r * 2 + 1]);
+      this.bmax[id * 2] = Math.max(this.bmax[l * 2], this.bmax[r * 2]); this.bmax[id * 2 + 1] = Math.max(this.bmax[l * 2 + 1], this.bmax[r * 2 + 1]);
+      id = this.parent[id]; steps++;
+    }
+    return steps;
+  },
+  // rect query : écrit les items dans out à partir de off, renvoie le nouveau off
+  query(x0, y0, x1, y1, out, off) {
+    const st = this.stack || (this.stack = new Int32Array(2048)); let sp = 0; st[sp++] = 0; const d = this.d;
+    while (sp) {
+      const id = st[--sp];
+      if (this.bmax[id * 2] < x0 || this.bmin[id * 2] > x1 || this.bmax[id * 2 + 1] < y0 || this.bmin[id * 2 + 1] > y1) continue;
+      if (this.left[id] === -1) {
+        for (let q = this.start[id], e = q + this.count[id]; q < e; q++) {
+          const it = this.items[q], o = it * 12;
+          if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue;
+          if (out) out[off] = it; off++;
+        }
+      } else { st[sp++] = this.left[id]; st[sp++] = this.right[id]; }
+    }
+    return off;
+  },
+};
+
+// ============================================================ caméra (échelles indépendantes en x et en y) et entrée
+const cam = { cx: MONT_DUR / 2, cy: 12, S: 0.05, Sy: 30, W: 1, H: 1, dpr: 1 };   // S : px par seconde, Sy : px par unité de piste
+const input = { lastEvent: -1e9, dragging: false, moved: false, px: 0, py: 0, pointers: new Map(), pinchDist: 0 };
+let mode = "l0", overlay = false, view = "mont";
+function worldRect() { const hw = cam.W / cam.S / 2, hh = cam.H / cam.Sy / 2; return [cam.cx - hw, cam.cy - hh, cam.cx + hw, cam.cy + hh]; }
+const viewDur = () => view === "mont" ? MONT_DUR : PR_DUR;
+const viewRows = () => view === "mont" ? [-RULER_PX / 30, TRACKS + 0.1] : [PR_Y - 0.5, PR_Y + PR_ROWS + 0.5];
+function setCamX(tc, width) { cam.S = cam.W / width; cam.cx = tc; }
+function setCamY(y0, y1) { cam.Sy = cam.H / (y1 - y0); cam.cy = (y0 + y1) / 2; }
+function homeView() {
+  const [r0, r1] = viewRows();
+  if (view === "mont") setCamX(MONT_DUR / 2, MONT_DUR * 1.02); else setCamX(16, 32);
+  setCamY(r0 - (view === "mont" ? 0.6 : 0), r1);
+}
+function clampZoom() {
+  const d = viewDur(), [r0, r1] = viewRows();
+  cam.S = Math.min(Math.max(cam.S, cam.W / (d * 1.1)), cam.W / (24 / SR));
+  cam.Sy = Math.min(Math.max(cam.Sy, cam.H / (r1 - r0 + 2)), cam.H / 1.5);
+}
+function zoomAt(fx, fy, sx, sy) {   // sx, sy en pixels physiques ; fx, fy : facteurs par axe
+  const wx = cam.cx + (sx - cam.W / 2) / cam.S, wy = cam.cy + (sy - cam.H / 2) / cam.Sy;
+  cam.S *= fx; cam.Sy *= fy; clampZoom();
+  cam.cx = wx - (sx - cam.W / 2) / cam.S; cam.cy = wy - (sy - cam.H / 2) / cam.Sy;
+}
+const gestureActive = (now) => input.dragging || input.pointers.size > 1 || (now - input.lastEvent) < GESTURE_END_MS;
+
+// ============================================================ GPU
+let adapter, device, ctx, canvasFormat, hasTS = false, limits;
+const G = {};   // ressources GPU, recréables depuis le modèle (INV-1)
+// Job : origine du rendu (hi, lo) pour les nœuds fixes et pour les nœuds soulevés (origine − offset de drag), densités (px par
+// seconde, px par unité de piste), taille de la cible, densité x de l'octave pour les choix de LOD (identique tuile / direct).
+// lod.y = snap : 0 tuile d'octave ; 1 cible à l'échelle de l'écran (direct, drag, référence) : rects et clips calés au pixel, sommets
+// des quads sur des pixels entiers ; 2 tuile exacte (1 texel = 1 px) : idem puis décalage entier lod.zw (px) depuis l'ancre du niveau.
+const WGSL_JOB = /* wgsl */`struct Job { oHi: vec2f, oLo: vec2f, lHi: vec2f, lLo: vec2f, dens: vec2f, size: vec2f, lod: vec4f };`;
+const WGSL_RASTER = WGSL_JOB + /* wgsl */`
+struct Node { rect: vec4f, color: vec4f, params: vec4f };
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> idx: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+@group(0) @binding(3) var<storage, read> aux: array<vec2f>;
+struct VOut { @builtin(position) pos: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) hs: vec2f,
+  @location(2) @interpolate(flat) color: vec4f, @location(3) @interpolate(flat) params: vec4f, @location(4) tl: f32, @location(5) @interpolate(flat) ldx: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let raw = idx[ii];
+  let id = raw & 0x7fffffffu;
+  let n = nodes[id];
+  let ax = aux[id];
+  // nœud soulevé (bit de poids fort de l'index) : origine décalée de l'offset de drag ; les autres nœuds ne bougent pas
+  let lift = (raw & 0x80000000u) != 0u;
+  let oh = select(job.oHi, job.lHi, lift);
+  let ol = select(job.oLo, job.lLo, lift);
+  // x = hi + lo : (hi − origine hi) est exacte quand les deux sont proches, puis on ajoute la différence des parties basses
+  var p0 = vec2f(((n.rect.x - oh.x) + (ax.x - ol.x)) * job.dens.x, (n.rect.y - (oh.y + ol.y)) * job.dens.y);
+  var p1 = vec2f(((n.rect.z - oh.x) + (ax.y - ol.x)) * job.dens.x, (n.rect.w - (oh.y + ol.y)) * job.dens.y);
+  let snap = job.lod.y > 0.5;
+  let sh = select(vec2f(0.0), job.lod.zw, job.lod.y > 1.5);
+  if (snap && (n.params.x < 0.5 || n.params.x > 3.5)) {
+    // couloir, clip, note calés au pixel : bords arrondis, au moins 1 px ; un côté de moins de 0,5 px n'est pas calé
+    let r0 = floor(p0 + vec2f(0.5)); let r1 = max(floor(p1 + vec2f(0.5)), r0 + vec2f(1.0)); let big = (p1 - p0) >= vec2f(0.5);
+    p0 = select(p0, r0, big); p1 = select(p1, r1, big);
+  }
+  p0 = p0 - sh; p1 = p1 - sh;
+  // rects très grands au zoom profond : bornés à la cible élargie de 64 px (précision f32 de la SDF)
+  var q0 = p0; var q1 = p1;
+  if (n.params.x < 0.5 || n.params.x > 3.5) { q0 = max(p0, vec2f(-64.0)); q1 = max(min(p1, job.size + vec2f(64.0)), q0); }
+  let c = 0.5 * (q0 + q1);
+  let hsRaw = 0.5 * (q1 - q0);
+  let hs = max(hsRaw, vec2f(0.5));                       // formes sous-pixel : taille 1 px, alpha réduit à l'aire réelle
+  let shrink = min(vec2f(1.0), 2.0 * hsRaw);
+  var corners = array<vec2f, 6>(vec2f(-1., -1.), vec2f(1., -1.), vec2f(-1., 1.), vec2f(-1., 1.), vec2f(1., -1.), vec2f(1., 1.));
+  // à l'échelle de l'écran, sommets sur des pixels entiers (marge 2 px) : interpolation identique entre tuile exacte et direct
+  let e = hs + select(vec2f(1.0), vec2f(2.0), snap);
+  var px = c + corners[vi] * e;
+  if (snap) { px = floor(px + vec2f(0.5)); }
+  let lp = px - c;
+  var o: VOut;
+  o.pos = vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, 0.0, 1.0);
+  o.local = lp; o.hs = hs; o.color = vec4f(n.color.rgb, n.color.a * shrink.x * shrink.y); o.params = n.params;
+  // temps depuis le début du nœud (s) en double-float, pour les vignettes vidéo (position non décalée)
+  o.tl = ((oh.x - n.rect.x) + (ol.x - ax.x)) + (px.x + sh.x) / job.dens.x;
+  o.ldx = job.lod.x;
+  return o;
+}
+fn sdBox(p: vec2f, b: vec2f, r: f32) -> f32 { let q = abs(p) - b + vec2f(r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn sdEll(p: vec2f, ab: vec2f) -> f32 { let k0 = length(p / ab); let k1 = length(p / (ab * ab)); return select(k0 * (k0 - 1.0) / k1, -min(ab.x, ab.y), k1 < 1e-6); }
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  var d: f32;
+  var rgb = i.color.rgb;
+  let m = min(i.hs.x, i.hs.y);
+  if (i.params.x < 0.5) { d = sdBox(i.local, i.hs, i.params.y * m); }
+  else if (i.params.x < 1.5) { d = sdEll(i.local, i.hs); }
+  else if (i.params.x < 2.5) { let t = max(i.params.z * m, 0.5); d = abs(sdEll(i.local, i.hs) + t * 0.5) - t * 0.5; }
+  else {
+    // clip vidéo : une vignette procédurale par intervalle dl, puissance de 2 choisie d'après la densité de l'octave (LOD), ≥ 1 image à 24 i/s
+    d = sdBox(i.local, i.hs, i.params.y * m);
+    let dl = max(1.0 / 24.0, exp2(round(log2(48.0 / i.ldx))));
+    let k = floor(i.tl / dl);
+    let u = i.tl / dl - k;
+    let hsh = fract(sin((k * 0.618 + i.params.z * 17.0) * 12.9898) * 43758.5453);
+    let v = (i.local.y / i.hs.y) * 0.5 + 0.5;
+    rgb = mix(vec3f(0.16, 0.17, 0.27), vec3f(0.35 + 0.45 * hsh, 0.3 + 0.35 * fract(hsh * 7.13), 0.5 + 0.3 * fract(hsh * 3.7)), 0.25 + 0.75 * v);
+    let edge = min(u, 1.0 - u) * dl * i.ldx;
+    if (edge < 2.0 || abs(i.local.y) > i.hs.y - 3.0) { rgb = vec3f(0.07, 0.07, 0.09); }
+  }
+  let a = i.color.a * clamp(0.5 - d, 0.0, 1.0);
+  return vec4f(rgb * a, a);
+}`;
+// Segments de forme d'onde : un quad par chunk (page de 1 024 colonnes) visible d'un clip audio. Le fragment calcule la colonne
+// (ou l'échantillon) sous son texel, prend le min/max des colonnes couvertes (≤ 64) ou interpole les échantillons bruts, et dessine
+// le trait vertical correspondant dans la bande du clip (épaisseur minimale 1,5 texel).
+const WGSL_WAVE = WGSL_JOB + /* wgsl */`
+struct Seg { a: vec4f, b: vec4f, m: vec4f, col: vec4f };   // a : x0 hi, x0 lo, x1 hi, x1 lo ; b : y0, y1, colonne au début, colonnes par seconde ; m : page, page suivante, brut, soulevé
+@group(0) @binding(0) var<storage, read> segs: array<Seg>;
+@group(0) @binding(1) var<storage, read> pool: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+struct VOut { @builtin(position) pos: vec4f, @location(0) cv: f32, @location(1) py: f32, @location(2) @interpolate(flat) span: f32,
+  @location(3) @interpolate(flat) band: vec2f, @location(4) @interpolate(flat) pg: vec3u, @location(5) @interpolate(flat) col: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = segs[ii];
+  let lift = s.m.w > 0.5;
+  let oh = select(job.oHi, job.lHi, lift);
+  let ol = select(job.oLo, job.lLo, lift);
+  let x0 = ((s.a.x - oh.x) + (s.a.y - ol.x)) * job.dens.x;
+  let x1 = ((s.a.z - oh.x) + (s.a.w - ol.x)) * job.dens.x;
+  let y0 = (s.b.x - (oh.y + ol.y)) * job.dens.y;
+  let y1 = (s.b.y - (oh.y + ol.y)) * job.dens.y;
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let px = vec2f(mix(x0, x1, k.x), mix(y0 - 1.0, y1 + 1.0, k.y));
+  let pp = px - select(vec2f(0.0), job.lod.zw, job.lod.y > 1.5);   // tuile exacte : seule la position est décalée
+  var o: VOut;
+  o.pos = vec4f(pp.x / job.size.x * 2.0 - 1.0, 1.0 - pp.y / job.size.y * 2.0, 0.0, 1.0);
+  let cpp = s.b.w / job.dens.x;                          // colonnes par texel
+  o.cv = s.b.z + (px.x - x0) * cpp; o.py = px.y; o.span = cpp;
+  o.band = vec2f(0.5 * (y0 + y1), 0.5 * (y1 - y0) * ${BAND_AMP});
+  o.pg = vec3u(u32(s.m.x), u32(s.m.y), u32(s.m.z)); o.col = s.col;
+  return o;
+}
+fn val(p: u32, nx: u32, k: i32) -> f32 {                 // échantillon brut k de la page p (k ≥ 1024 : page suivante)
+  if (k >= 1024) {
+    if (nx >= 65535u) { return unpack2x16snorm(pool[p * 1024u + 1023u]).x; }
+    return unpack2x16snorm(pool[nx * 1024u + u32(min(k - 1024, 1023))]).x;
+  }
+  return unpack2x16snorm(pool[p * 1024u + u32(max(k, 0))]).x;
+}
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  let a = i.cv - 0.5 * i.span;
+  let b = i.cv + 0.5 * i.span;
+  var lo = 2.0; var hi = -2.0;
+  if (i.pg.z == 1u) {
+    // échantillons bruts : interpolation linéaire aux bords du texel, plus les échantillons intérieurs
+    for (var e = 0; e < 2; e++) {
+      let x = select(a, b, e == 1); let k = i32(floor(x)); let f = x - f32(k);
+      let v = mix(val(i.pg.x, i.pg.y, k), val(i.pg.x, i.pg.y, k + 1), f); lo = min(lo, v); hi = max(hi, v);
+    }
+    var k = i32(ceil(a)); let kb = i32(floor(b)); var n = 0;
+    loop { if (k > kb || n >= 64) { break; } let v = val(i.pg.x, i.pg.y, k); lo = min(lo, v); hi = max(hi, v); k++; n++; }
+  } else {
+    var k = max(i32(floor(a)), 0); let kb = min(i32(ceil(b)) - 1, 1023); var n = 0;
+    loop { if (k > kb || n >= 64) { break; } let w = unpack2x16snorm(pool[i.pg.x * 1024u + u32(k)]); if (w.x <= w.y) { lo = min(lo, w.x); hi = max(hi, w.y); } k++; n++; }
+  }
+  if (lo > hi) { discard; }
+  let yt = i.band.x - hi * i.band.y - 0.75;
+  let yb = i.band.x - lo * i.band.y + 0.75;
+  let c = clamp(min(i.py - yt, yb - i.py) + 0.5, 0.0, 1.0);
+  if (c <= 0.0) { discard; }
+  return vec4f(i.col.rgb * c, c);
+}`;
+const WGSL_COMPOSITE = /* wgsl */`
+struct Inst { dst: vec4f, uv: vec4f, misc: vec4f };
+@group(0) @binding(0) var<storage, read> insts: array<Inst>;
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
+@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var<uniform> scr: vec4f;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) ex: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = insts[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let p = mix(s.dst.xy, s.dst.zw, k);
+  var o: VOut;
+  o.pos = vec4f(p.x / scr.x * 2.0 - 1.0, 1.0 - p.y / scr.y * 2.0, 0.0, 1.0);
+  o.uv = mix(s.uv.xy, s.uv.zw, k); o.layer = i32(s.misc.x); o.ex = s.misc.z;
+  return o;
+}
+// misc.z : 0 tuile d'octave, bilinéaire ; 1 tuile exacte, lecture texel à texel (1:1, sans filtrage)
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  if (i.ex > 0.5) { return textureLoad(atlas, vec2i(floor(i.uv * vec2f(textureDimensions(atlas, 0)))), i.layer, 0); }
+  return textureSampleLevel(atlas, samp, i.uv, i.layer, 0.0);
+}`;
+
+async function initGPU() {
+  if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+  adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("Aucun adaptateur WebGPU disponible sur cette machine.");
+  hasTS = adapter.features.has("timestamp-query");
+  device = await adapter.requestDevice({ requiredFeatures: hasTS ? ["timestamp-query"] : [], requiredLimits: { maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, POOL_PAGES * PAGE_BYTES) } });
+  limits = device.limits;
+  device.lost.then((info) => { if (info.reason !== "destroyed") onDeviceLost(info); });
+  ctx = $("gpu").getContext("webgpu");
+  canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: canvasFormat, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  createResources();
+}
+
+function createResources() {
+  const A = Math.min(4096, limits.maxTextureDimension2D), layers = Math.min(A >= 4096 ? 2 : 8, limits.maxTextureArrayLayers);
+  G.A = A; G.layers = layers; G.perRow = A / SLOT; G.slots = G.perRow * G.perRow * layers;
+  G.atlas = device.createTexture({ size: [A, A, layers], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  G.layerViews = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1 }));
+  G.atlasView = G.atlas.createView({ dimension: "2d-array" });
+  G.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  G.uAlign = Math.max(256, limits.minUniformBufferOffsetAlignment);
+  G.jobBuf = device.createBuffer({ size: G.uAlign * (MAX_JOBS_ENCODED + 3), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.jobCPU = new Float32Array(G.uAlign / 4 * (MAX_JOBS_ENCODED + 3));
+  G.idxBuf = device.createBuffer({ size: IDX_CAP * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.idxCPU = new Uint32Array(IDX_CAP);
+  G.instBuf = device.createBuffer({ size: MAX_COMPOSITE * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.instCPU = new Float32Array(MAX_COMPOSITE * 12);
+  G.scrBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.segBuf = device.createBuffer({ size: MAX_SEGS * 64, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.pool = device.createBuffer({ size: POOL_PAGES * PAGE_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const rasterMod = device.createShaderModule({ code: WGSL_RASTER }), compMod = device.createShaderModule({ code: WGSL_COMPOSITE }), waveMod = device.createShaderModule({ code: WGSL_WAVE });
+  G.rasterBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 64 } },
+    { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } }] });
+  G.waveBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 64 } }] });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  G.rasterPipe = {}; G.wavePipe = {}; G.compPipe = {}; G.compBG = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.rasterPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }),
+      vertex: { module: rasterMod, entryPoint: "vs" }, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+    G.wavePipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.waveBGL] }),
+      vertex: { module: waveMod, entryPoint: "vs" }, fragment: { module: waveMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+    G.compPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: compMod, entryPoint: "vs" },
+      fragment: { module: compMod, entryPoint: "fs", targets: [{ format: fmt }] }, primitive: { topology: "triangle-list" } });
+    G.compBG[fmt] = device.createBindGroup({ layout: G.compPipe[fmt].getBindGroupLayout(0), entries: [
+      { binding: 0, resource: { buffer: G.instBuf } }, { binding: 1, resource: G.atlasView }, { binding: 2, resource: G.sampler }, { binding: 3, resource: { buffer: G.scrBuf } }] });
+  }
+  G.waveBG = device.createBindGroup({ layout: G.waveBGL, entries: [{ binding: 0, resource: { buffer: G.segBuf } }, { binding: 1, resource: { buffer: G.pool } }, { binding: 2, resource: { buffer: G.jobBuf, size: 64 } }] });
+  if (hasTS) {
+    G.qs = device.createQuerySet({ type: "timestamp", count: 2 });
+    G.qResolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    G.qRead = [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false }));
+  }
+  uploadScene();
+  resetCache();
+  resetPages();
+}
+function uploadScene() {
+  G.nodeBuf?.destroy(); G.auxBuf?.destroy();
+  G.nodeBuf = device.createBuffer({ size: scene.data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  G.auxBuf = device.createBuffer({ size: scene.aux.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.auxBuf, 0, scene.aux);
+  const bg = (idxBuf) => device.createBindGroup({ layout: G.rasterBGL, entries: [
+    { binding: 0, resource: { buffer: G.nodeBuf } }, { binding: 1, resource: { buffer: idxBuf } }, { binding: 2, resource: { buffer: G.jobBuf, size: 64 } }, { binding: 3, resource: { buffer: G.auxBuf } }] });
+  G.rasterBG = bg(G.idxBuf);
+  // passe directe de drag : liste d'index propre (sélection décalée + nœuds de z supérieur), même pipeline
+  G.dragIdxBuf?.destroy();
+  G.dragIdxBuf = device.createBuffer({ size: Math.max(16, (scene.N + 1) * 4), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.dragIdxCPU = new Uint32Array(scene.N + 1); G.dragTmp = new Uint32Array(scene.N + 1); G.tmpIdx = new Uint32Array(scene.N + 1);
+  drag.mark = new Uint32Array(scene.N + 1); drag.stamp = 0; drag.flag = new Uint8Array(scene.N + 1);
+  G.dragBG = bg(G.dragIdxBuf);
+}
+// uniform de job (16 floats) : origine (hi, lo), origine des soulevés (hi, lo), densités, taille, densité x de l'octave (LOD)
+// snap : 0 tuile d'octave, 1 échelle de l'écran (calage), 2 tuile exacte (calage + décalage entier shx, shy)
+function writeJob(u, x, y, lx, ly, dx, dy, w, h, lodx, snap = 0, shx = 0, shy = 0) {
+  const J = G.jobCPU;
+  J[u] = x; J[u + 1] = y; J[u + 2] = x - J[u]; J[u + 3] = y - J[u + 1];
+  J[u + 4] = lx; J[u + 5] = ly; J[u + 6] = lx - J[u + 4]; J[u + 7] = ly - J[u + 5];
+  J[u + 8] = dx; J[u + 9] = dy; J[u + 10] = w; J[u + 11] = h; J[u + 12] = lodx; J[u + 13] = snap; J[u + 14] = shx; J[u + 15] = shy;
+}
+
+// ============================================================ cache de tuiles (une octave par axe), files, révisions
+const cache = new Map();        // clé "ox:oy:tx:ty" -> { ox, oy, tx, ty, slot, rev, lastUsed, L, prov, missing }
+let freeSlots = [], revision = 0, frameNo = 0;
+const queue = new Map();        // demandes : clé -> { ox, oy, tx, ty, prio }
+const inflight = new Map();     // clé -> job
+let mutations = [];             // { rev, x0, y0, x1, y1 }
+const stats = { stale: 0, superseded: 0, cancelled: 0, evicted: 0, dupKeys: 0, queueMax: 0, inflightMax: 0, lastMut: null, invalidatedTotal: 0, atlasFull: 0, commits: 0, provTiles: 0, provRedo: 0, tilesWaiting: 0, rasterTotal: 0,
+  exactLevels: 0, exactFreed: 0, exactRastered: 0, octRastered: 0, panFrames: 0, panSnapped: 0, panEndSnaps: 0 };
+let urgent = new Set();         // tuiles invalidées affichées : re-rastérisées dans la même frame
+let lastDisplayed = new Set();
+const tileWait = new Map();     // tuile en attente de ses pages -> première frame d'attente
+const provWait = new Map();     // clé de page -> tuiles provisoires (rastérisées sans cette page)
+const trace = { on: false, tiles: [] };
+let rasterLog = null;           // tests : clés des tuiles rastérisées
+function resetCache() {
+  cache.clear(); queue.clear(); inflight.clear(); mutations = []; urgent = new Set(); tileWait.clear(); provWait.clear(); EX.clear(); exSeq = EXB; lastPan = null;
+  freeSlots = []; for (let s = G.slots - 1; s >= 0; s--) freeSlots.push(s);
+}
+// Niveaux exacts (repris de canvas-gpu-grid.html, 2026-10-30) : échelles exactes de la caméra à l'arrêt (S en x, Sy en y), grille de
+// INNER pixels ancrée sur le coin de la vue (ax, ay), 1 texel = 1 pixel, lue texel à texel. Clé « id:(id + EXY):tx:ty » : la partie x
+// vaut id (≥ EXB), la partie y id + EXY, ce qui garde tileW/tileDens par axe. Formes d'onde au niveau de l'octave de l'échelle (comme
+// le direct). Un déplacement d'un nombre entier de pixels garde le niveau (pan et lecture qui défile, calés au pixel) ; tout autre
+// changement en crée un à l'arrêt suivant et libère l'ancien. Les niveaux morts restent dans EX (géométrie relue par les traces).
+const EXB = 1000, EXY = 1000000, MAX_SYNC_EXACT = 24, ZOOM_HOLD = 150;
+const EX = new Map(); let exSeq = EXB;
+const exOf = (o) => EX.get(o >= EXY ? o - EXY : o);
+const tileW = (o) => o >= EXY ? INNER / exOf(o).Sy : o >= EXB ? INNER / exOf(o).S : 2 ** -o;
+const tileDens = (o) => o >= EXY ? exOf(o).Sy : o >= EXB ? exOf(o).S : INNER * 2 ** o;
+const tileOrg = (o) => o >= EXY ? exOf(o).ay : o >= EXB ? exOf(o).ax : 0;
+const isExact = (ox) => ox >= EXB;
+const lodDens = (ox) => isExact(ox) ? INNER * 2 ** octX(exOf(ox).S) : tileDens(ox);   // densité qui fixe le LOD des formes d'onde
+const levelDead = (ox) => isExact(ox) && (!EX.has(ox) || EX.get(ox).dead);
+const exactUsable = () => !bugs.L1bilinOct;   // défaut injectable : composition bilinéaire de l'octave, sans tuiles exactes
+function exactLevel(create) {   // niveau exact de la caméra courante (mêmes échelles, phase entière à 10⁻³ px près) ; créé si demandé
+  const [wx0, wy0] = worldRect();
+  for (const L of EX.values()) {
+    if (L.dead || L.S !== cam.S || L.Sy !== cam.Sy) continue;
+    const fx = (L.ax - wx0) * cam.S, fy = (L.ay - wy0) * cam.Sy;
+    if (Math.abs(fx - Math.round(fx)) < 1e-3 && Math.abs(fy - Math.round(fy)) < 1e-3) return L;
+  }
+  if (!create) return null;
+  for (const L of EX.values()) if (!L.dead) {
+    L.dead = true;
+    for (const [k, t] of cache) if (t.ox === L.id) { cache.delete(k); freeSlots.push(t.slot); stats.exactFreed++; }
+    for (const k of queue.keys()) if (k.startsWith(L.id + ":")) { queue.delete(k); tileWait.delete(k); }
+    for (const k of urgent) if (k.startsWith(L.id + ":")) urgent.delete(k);
+  }
+  const L = { id: ++exSeq, S: cam.S, Sy: cam.Sy, ax: wx0, ay: wy0, dead: false };
+  EX.set(L.id, L); stats.exactLevels++;
+  return L;
+}
+// Pan pur (repris de UC-O6 de canvas-gpu-oxy.html) : échelles inchangées à cette frame, vue qui bouge (geste, ou lecture qui défile), et
+// niveau exact de ces échelles présent (ou échelles stables depuis ZOOM_HOLD ms). La caméra d'affichage est décalée de moins d'½ px pour
+// que le niveau tombe sur la grille des pixels ; à la fin (geste relâché, lecture arrêtée), la caméra vraie est calée de même.
+// Défaut « pan non calé » (L1panfrac) : pas de calage, la vue qui défile compose les tuiles d'octave.
+let lastPan = null, prevS = 0, prevSy = 0, zoomFrame = -1, zoomT = -1e9;
+const levelAtS = () => { for (const x of EX.values()) if (!x.dead && x.S === cam.S && x.Sy === cam.Sy) return true; return false; };
+const viewMoving = () => gestureActive(performance.now()) || (transport.playing && transport.follow && !drag.active);
+const purePan = () => mode !== "direct" && exactUsable() && !drag.active && viewMoving() && zoomFrame !== frameNo && (levelAtS() || performance.now() - zoomT >= ZOOM_HOLD);
+function panDisplayCam(create) {
+  if (bugs.L1panfrac || !exactUsable()) return null;
+  let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S && x.Sy === cam.Sy) { L = x; break; }
+  if (!L && create) L = exactLevel(true);
+  if (!L) return null;
+  const [wx0, wy0] = worldRect(), fx = (L.ax - wx0) * cam.S, fy = (L.ay - wy0) * cam.Sy;
+  return [cam.cx + (fx - Math.round(fx)) / cam.S, cam.cy + (fy - Math.round(fy)) / cam.Sy, L.id];
+}
+const octX = (S = cam.S) => Math.ceil(Math.log2(S / INNER) - 1e-9);
+const octY = (Sy = cam.Sy) => Math.ceil(Math.log2(Sy / INNER) - 1e-9);
+const keyOf = (ox, oy, tx, ty) => ox + ":" + oy + ":" + tx + ":" + ty;
+function slotRect(s) { const perLayer = G.perRow * G.perRow, l = Math.floor(s / perLayer), r = s % perLayer; return { l, x: (r % G.perRow) * SLOT, y: Math.floor(r / G.perRow) * SLOT }; }
+function tileIntersects(ox, oy, tx, ty, m) {
+  const Tx = tileW(ox), Ty = tileW(oy), mx = 2 / tileDens(ox), my = 2 / tileDens(oy), bx = tileOrg(ox) + tx * Tx, by = tileOrg(oy) + ty * Ty;
+  return !(m.x1 < bx - mx || m.x0 > bx + Tx + mx || m.y1 < by - my || m.y0 > by + Ty + my);
+}
+function allocSlot() {
+  if (freeSlots.length) return freeSlots.pop();
+  let best = null, bk = null;
+  for (const [k, t] of cache) if (t.lastUsed < frameNo && (!best || t.lastUsed < best.lastUsed)) { best = t; bk = k; }
+  if (!best) { stats.atlasFull++; return -1; }
+  cache.delete(bk); stats.evicted++; return best.slot;
+}
+// niveau de forme d'onde requis pour une densité (texels par seconde) : le plus grossier dont la colonne tient dans un texel ;
+// sous 1 ms par texel, échantillons bruts. Défaut injecté UC-L2 : toujours le niveau 1 s.
+const bugs = { L1: false, L2: false, L3: false, L3s: false, L1bilinOct: false, L1panfrac: false };   // L3s : défaut de scène (nœud périmé au drop), voir applyPositions
+function requiredLevel(densX) {
+  if (bugs.L2) return 0;
+  const spt = SR / densX;
+  for (let L = 0; L < RAW; L++) if (LV_STEP[L] <= spt) return L;
+  return RAW;
+}
+const dispLevel = () => requiredLevel(tileDens(octX()));
+
+// ============================================================ mutations (modèle) et invalidation
+// Les opérations modifient le modèle, puis commitSceneChanges réécrit les nœuds concernés depuis le modèle,
+// met à jour le BVH, téléverse les plages modifiées et invalide les tuiles touchées (bornes ancienne et nouvelle).
+function writeNode(id) {
+  const d = scene.data, a = scene.aux, o = id * 12, old = d.slice(o, o + 12), oa0 = a[id * 2], oa1 = a[id * 2 + 1];
+  nodeInto(d, a, id, model);
+  for (let q = 0; q < 12; q++) if (old[q] !== d[o + q]) return true;
+  return oa0 !== a[id * 2] || oa1 !== a[id * 2 + 1];
+}
+function commitSceneChanges(idList, split = false) {
+  const d = scene.data, ids = Uint32Array.from(idList).sort(), rects = [], changed = [];
+  let refitSteps = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]; if (i && id === ids[i - 1]) continue;
+    const o = id * 12, ox0 = d[o], oy0 = d[o + 1], ox1 = d[o + 2], oy1 = d[o + 3];
+    if (!writeNode(id)) continue;
+    changed.push(id);
+    if (ox0 !== d[o] || oy0 !== d[o + 1] || ox1 !== d[o + 2] || oy1 !== d[o + 3]) refitSteps += bvh.refit(id);
+    if (split) { rects.push({ x0: ox0, y0: oy0, x1: ox1, y1: oy1 }); rects.push({ x0: d[o], y0: d[o + 1], x1: d[o + 2], y1: d[o + 3] }); }
+    else rects.push({ x0: Math.min(ox0, d[o]), y0: Math.min(oy0, d[o + 1]), x1: Math.max(ox1, d[o + 2]), y1: Math.max(oy1, d[o + 3]) });
+  }
+  if (!changed.length) return { n: 0, inv: 0 };
+  stats.commits++;
+  for (const id of changed) { device.queue.writeBuffer(G.nodeBuf, id * 48, d, id * 12, 12); device.queue.writeBuffer(G.auxBuf, id * 8, scene.aux, id * 2, 2); }
+  revision++;
+  const inv = invalidateRects(rects);
+  stats.invalidatedTotal += inv;
+  stats.lastMut = { n: changed.length, inv, urgent: urgent.size, refitSteps, rev: revision, t: performance.now() };
+  return { n: changed.length, inv };
+}
+function invalidateRects(rects) {
+  for (const m of rects) { m.rev = revision; mutations.push(m); }
+  const octs = new Map(); for (const t of cache.values()) octs.set(t.ox + ":" + t.oy, [t.ox, t.oy]);
+  let inv = 0;
+  for (const m of rects) for (const [ox, oy] of octs.values()) {
+    if (levelDead(ox)) continue;
+    const Tx = tileW(ox), Ty = tileW(oy), mx = 2 / tileDens(ox), my = 2 / tileDens(oy), bx = tileOrg(ox), by = tileOrg(oy);
+    const tx0 = Math.floor((m.x0 - bx - mx) / Tx), tx1 = Math.floor((m.x1 - bx + mx) / Tx), ty0 = Math.floor((m.y0 - by - my) / Ty), ty1 = Math.floor((m.y1 - by + my) / Ty);
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > cache.size * 4) {   // rect plus grand que le cache : parcours du cache
+      for (const [k, t] of cache) if (t.ox === ox && t.oy === oy && tileIntersects(ox, oy, t.tx, t.ty, m)) { cache.delete(k); freeSlots.push(t.slot); inv++; if (lastDisplayed.has(k)) urgent.add(k); }
+      continue;
+    }
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const k = keyOf(ox, oy, tx, ty), t = cache.get(k);
+      if (t && tileIntersects(ox, oy, tx, ty, m)) { cache.delete(k); freeSlots.push(t.slot); inv++; if (lastDisplayed.has(k)) urgent.add(k); }
+    }
+  }
+  return inv;
+}
+function invalidateClosure(rects) { revision++; const inv = invalidateRects(rects); stats.invalidatedTotal += inv; return inv; }
+// élément (clip ou note) le plus haut sous un point du monde ; 0 si aucun
+function itemAt(wx, wy) {
+  const buf = itemAt.buf || (itemAt.buf = new Uint32Array(4096));
+  const n = Math.min(bvh.query(wx, wy, wx, wy, buf, 0), 4096); let best = 0;
+  for (let i = 0; i < n; i++) {
+    const id = buf[i]; if (id < scene.clip0 || id <= best) continue;
+    const g = itemGeom(id, model); if (wx >= g.x0 && wx <= g.x1 && wy >= g.y0 && wy <= g.y1) best = id;
+  }
+  return best;
+}
+function itemGeom(id, mdl) {   // géométrie exacte (f64) d'un clip ou d'une note
+  const c = scene.nodeClip[id];
+  if (c >= 0) { const k = mdl.clips[c]; return { x0: k.start / SR, x1: (k.start + k.len) / SR, y0: k.track + 0.05, y1: k.track + 0.95 }; }
+  const n = mdl.notes[scene.nodeNote[id]], row = PR_HI - n.pitch;
+  return { x0: n.start / SR, x1: (n.start + n.len) / SR, y0: PR_Y + row + 0.1, y1: PR_Y + row + 0.9 };
+}
+const itemKind = (id) => scene.nodeClip[id] >= 0 ? "c" : "n";
+function itemPos(id, mdl = model) { const c = scene.nodeClip[id]; if (c >= 0) { const k = mdl.clips[c]; return { start: k.start, row: k.track }; } const n = mdl.notes[scene.nodeNote[id]]; return { start: n.start, row: PR_HI - n.pitch }; }
+function setItemPos(id, start, row, mdl = model) { const c = scene.nodeClip[id]; if (c >= 0) { mdl.clips[c].start = start; mdl.clips[c].track = row; } else { const n = mdl.notes[scene.nodeNote[id]]; n.start = start; n.pitch = PR_HI - row; } }
+
+// ============================================================ résidence des formes d'onde : pages, budget, éviction, workers (logique de board)
+const res = { map: new Map(), free: [], budget: 32 << 20, maxBytes: 0, gen: 0 };   // map : clé -> { page, lastUsed, L }
+const pq = new Map();            // demandes : clé -> prio
+const pin = new Map();           // décodages en vol : clé -> gen
+const pres = [];                 // résultats arrivés, publiés en début de frame
+const pstats = { installed: 0, evictions: 0, stale: 0, superseded: 0, denied: 0, cancelled: 0, closed: 0, uploads: 0, installLog: null };
+const denied = new Map();        // clé -> frame jusqu'à laquelle la demande est suspendue (budget dépassé par le visible)
+let pagesWanted = new Map(), depWant = new Set(), depWantPrev = new Set();
+const workers = [];
+const pkey = (c, L, ch) => (c * 5 + L) * KEY_CH + ch;
+const pkeyParts = (k) => { const ch = k % KEY_CH, q = (k - ch) / KEY_CH; return { c: Math.floor(q / 5), L: q % 5, ch }; };
+function resetPages() {
+  res.map.clear(); res.free = []; for (let p = POOL_PAGES - 1; p >= 0; p--) res.free.push(p);
+  pq.clear(); pres.length = 0; denied.clear(); res.gen++; res.maxBytes = 0; depWantPrev = new Set(); pagesWanted = new Map();
+}
+function spawnWorkers(n) {
+  for (const w of workers) w.terminate(); workers.length = 0; pin.clear();
+  const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+  for (let i = 0; i < n; i++) { const w = new Worker(url); w.busy = false; w.onmessage = (e) => onPageResult(w, e.data); workers.push(w); }
+}
+function onPageResult(w, m) {
+  w.busy = false; pin.delete(m.key);
+  if (m.gen !== res.gen) { pstats.closed++; dispatchPages(); return; }
+  pres.push(m); dispatchPages();
+}
+function dispatchPages() {
+  for (const w of workers) {
+    if (w.busy) continue;
+    let bk = -1, bp = Infinity;
+    for (const [k, p] of pq) if (p < bp) { bp = p; bk = k; }
+    if (bk < 0) return;
+    pq.delete(bk);
+    if (pin.has(bk)) continue;
+    const { c, L, ch } = pkeyParts(bk), cl = model.clips[c];
+    pin.set(bk, res.gen); w.busy = true;
+    w.postMessage({ key: bk, gen: res.gen, level: L, seed: cl.seed, len: cl.len, step: LV_STEP[L], chunk: ch });
+  }
+}
+// région voulue : colonnes de tuiles de la vue, plus une colonne de chaque côté, plus deux d'avance pendant la lecture suivie ;
+// rangées de tuiles visibles plus une de chaque côté ; niveau de l'octave courante. La même définition sert d'oracle (UC-L2).
+const lookahead = () => transport.playing && transport.follow && !drag.active;
+function wantedRegion() {
+  const [x0, y0, x1, y1] = worldRect(), ox = octX(), oy = octY(), Tx = tileW(ox), Ty = tileW(oy);
+  return { t0: (Math.floor(x0 / Tx) - 1) * Tx, t1: (Math.floor(x1 / Tx) + 2 + (lookahead() ? 2 : 0)) * Tx, y0: (Math.floor(y0 / Ty) - 1) * Ty, y1: (Math.floor(y1 / Ty) + 2) * Ty, L: requiredLevel(tileDens(ox)) };
+}
+function computeWanted() {
+  const W = new Map(), r = wantedRegion(), span = LV_STEP[r.L] * PAGE_COLS, buf = G.tmpIdx, n = bvh.query(r.t0, r.y0, r.t1, r.y1, buf, 0);
+  const add = (c, cl, t0, t1, off) => {
+    const la = Math.max(0, Math.floor(t0 * SR - cl.start)), lb = Math.min(cl.len, Math.ceil(t1 * SR - cl.start));
+    for (let ch = Math.floor(la / span), e = Math.floor((lb - 1) / span); la < lb && ch <= e; ch++) W.set(pkey(c, r.L, ch), Math.abs((cl.start + (ch + 0.5) * span) / SR + off - cam.cx));
+  };
+  for (let i = 0; i < n; i++) { const id = buf[i], c = scene.nodeClip[id]; if (c < 0 || model.clips[c].video || (drag.active && drag.flag[id])) continue; const cl = model.clips[c]; if (cl.track + 0.95 < r.y0 || cl.track + 0.05 > r.y1) continue; add(c, cl, r.t0, r.t1, 0); }
+  if (drag.active) for (const id of drag.ids) { const c = scene.nodeClip[id]; if (c >= 0 && !model.clips[c].video) add(c, model.clips[c], r.t0 - drag.offW[0], r.t1 - drag.offW[0], drag.offW[0]); }
+  for (const k of depWantPrev) if (W.has(k)) W.set(k, -1e9);   // pages qui bloquent une tuile : en tête
+  for (const k of W.keys()) { const e = res.map.get(k); if (e) e.lastUsed = frameNo; }
+  return W;
+}
+function evictOne(wanted) {   // LRU parmi les pages non voulues dans cette frame
+  let bk = -1, be = null;
+  for (const [k, e] of res.map) if (e.lastUsed < frameNo && !wanted.has(k) && (!be || e.lastUsed < be.lastUsed)) { be = e; bk = k; }
+  if (!be) return -1;
+  res.map.delete(bk); pstats.evictions++; return be.page;
+}
+// publication : un résultat qui n'est plus voulu (zoom ou vue changés) est jeté, jamais installé ; budget avant tout
+function publishPages(wanted) {
+  let up = 0;
+  while (pres.length && up < UPLOAD_PAGES_PER_FRAME) {
+    const m = pres.shift();
+    if (!wanted.has(m.key)) { pstats.stale++; continue; }
+    if (res.map.has(m.key)) { pstats.superseded++; continue; }
+    let page = -1;
+    if ((res.map.size + 1) * PAGE_BYTES <= res.budget && res.free.length) page = res.free.pop();
+    else page = evictOne(wanted);
+    if (page < 0) { pstats.denied++; denied.set(m.key, frameNo + 60); continue; }
+    device.queue.writeBuffer(G.pool, page * PAGE_BYTES, m.data);
+    res.map.set(m.key, { page, lastUsed: frameNo, L: m.level }); up++; pstats.installed++; pstats.uploads += PAGE_BYTES;
+    if (pstats.installLog) { const [x0, y0, x1, y1] = worldRect(); pstats.installLog.push({ key: m.key, f: frameNo, cam: { x0, y0, x1, y1, S: cam.S, Sy: cam.Sy, la: lookahead() } }); }
+    wakeTiles(m.key);
+  }
+  res.maxBytes = Math.max(res.maxBytes, res.map.size * PAGE_BYTES);
+}
+function requestPages(wanted) {
+  for (const k of pq.keys()) if (!wanted.has(k)) { pq.delete(k); pstats.cancelled++; }
+  for (const [k, p] of wanted) if (!res.map.has(k) && !pin.has(k) && !(denied.get(k) > frameNo)) pq.set(k, p);
+  dispatchPages();
+}
+// une page arrivée réveille les tuiles provisoires qui l'attendaient : elles sont invalidées (re-raster urgent si affichées)
+function wakeTiles(key) {
+  const set = provWait.get(key); if (!set) return; provWait.delete(key);
+  for (const tk of set) { const t = cache.get(tk); if (t && t.prov) { cache.delete(tk); freeSlots.push(t.slot); stats.provRedo++; if (lastDisplayed.has(tk)) urgent.add(tk); } }
+}
+
+// segments de forme d'onde des clips audio de list[from..to) pour la fenêtre [t0, t1] (s) au niveau L ; les nœuds soulevés
+// (bit LIFT) sont pris à leur position décalée de offT. Page manquante : repli sur un niveau plus grossier résident, clé notée dans miss.
+const SEGS = new Float32Array(MAX_SEGS * 16);
+let segN = 0;
+function pushSegs(list, from, to, t0, t1, L, offT, mdl, miss) {
+  const first = segN, span = LV_STEP[L] * PAGE_COLS, nc = scene.nodeClip;
+  for (let q = from; q < to; q++) {
+    const raw = list[q], id = raw & 0x7fffffff, lifted = raw >= LIFT_BIT, c = nc[id]; if (c < 0) continue;
+    const cl = mdl.clips[c]; if (cl.video) continue;
+    const off = lifted ? offT : 0;
+    const la = Math.max(0, Math.floor((t0 - off) * SR - cl.start)), lb = Math.min(cl.len, Math.ceil((t1 - off) * SR - cl.start));
+    if (la >= lb) continue;
+    for (let ch = Math.floor(la / span), chB = Math.floor((lb - 1) / span); ch <= chB; ch++) {
+      let useL = L, useCh = ch, r = res.map.get(pkey(c, L, ch));
+      if (!r) {
+        if (miss) miss.add(pkey(c, L, ch));
+        for (let l = L - 1; l >= 0 && !r; l--) { const cc = Math.floor(ch * span / (LV_STEP[l] * PAGE_COLS)), rr = res.map.get(pkey(c, l, cc)); if (rr) { r = rr; useL = l; useCh = cc; } }
+        if (!r) continue;
+      }
+      if (segN >= MAX_SEGS) return { first, count: segN - first };
+      r.lastUsed = frameNo;
+      const ust = LV_STEP[useL], s0 = ch * span, s1 = Math.min((ch + 1) * span, cl.len);
+      let nx = NO_PAGE;
+      if (useL === RAW) { const rn = res.map.get(pkey(c, RAW, useCh + 1)); if (rn) { nx = rn.page; rn.lastUsed = frameNo; } else if ((useCh + 1) * PAGE_COLS < cl.len && miss) miss.add(pkey(c, RAW, useCh + 1)); }
+      const xa = (cl.start + s0) / SR, xb = (cl.start + s1) / SR, o = segN * 16;
+      SEGS[o] = xa; SEGS[o + 1] = xa - SEGS[o]; SEGS[o + 2] = xb; SEGS[o + 3] = xb - SEGS[o + 2];
+      SEGS[o + 4] = cl.track + BAND0; SEGS[o + 5] = cl.track + BAND1; SEGS[o + 6] = (s0 - useCh * ust * PAGE_COLS) / ust; SEGS[o + 7] = SR / ust;
+      SEGS[o + 8] = r.page; SEGS[o + 9] = nx; SEGS[o + 10] = useL === RAW ? 1 : 0; SEGS[o + 11] = lifted ? 1 : 0;
+      SEGS[o + 12] = cl.wave[0]; SEGS[o + 13] = cl.wave[1]; SEGS[o + 14] = cl.wave[2]; SEGS[o + 15] = 1;
+      segN++;
+    }
+  }
+  return { first, count: segN - first };
+}
+function uploadSegs(seg) { if (seg.count) device.queue.writeBuffer(G.segBuf, seg.first * 64, SEGS, seg.first * 16, seg.count * 16); }
+// pages manquantes d'une tuile (sans écrire de segments) : sert à différer son raster
+function tileMissing(ox, oy, tx, ty) {
+  const Tx = tileW(ox), Ty = tileW(oy), dx = tileDens(ox), dy = tileDens(oy), x0 = tileOrg(ox) + tx * Tx - 1 / dx, y0 = tileOrg(oy) + ty * Ty - 1 / dy, mx = 1.5 / dx, my = 1.5 / dy;
+  const buf = G.tmpIdx, n = bvh.query(x0 - mx, y0 - my, x0 + SLOT / dx + mx, y0 + SLOT / dy + my, buf, 0), miss = new Set(), keep = segN;
+  let w = 0; for (let i = 0; i < n; i++) { const id = buf[i], c = scene.nodeClip[id]; if (c >= 0 && !model.clips[c].video && !(drag.active && drag.flag[id])) buf[w++] = id; }
+  pushSegs(buf, 0, w, x0 - mx, x0 + SLOT / dx + mx, requiredLevel(lodDens(ox)), 0, model, miss);
+  segN = keep;   // aucun segment conservé
+  return miss;
+}
+
+// ============================================================ transport (lecture simulée à vitesse réelle)
+const transport = { playing: false, t: 0, follow: true, started: false };
+function play() { transport.playing = true; transport.started = false; }
+function pause() { transport.playing = false; }
+function transportStep(dt) {
+  if (!transport.playing) return;
+  if (!transport.started) transport.started = true; else transport.t += dt / 1000;   // la première frame fixe l'origine
+  if (transport.t > viewDur()) { transport.t = viewDur(); pause(); }
+  if (transport.follow && !drag.active && tool.kind !== "pan") cam.cx = transport.t + (0.5 - FOLLOW_AT) * cam.W / cam.S;
+}
+
+// ============================================================ sélection et déplacement (lift, passe directe, commit) — repris de design/
+// Le drag ne modifie ni le modèle ni le BVH : au lift, les nœuds sélectionnés sont marqués « soulevés » (drag.flag) et les tuiles
+// qui les touchent sont re-rastérisées sans eux ; chaque frame dessine ensuite, après le composite, la sélection décalée et la
+// fermeture des nœuds de z supérieur qui touchent son emprise (règle transitive, voir NOTES_drag.md). Au drop, une transaction.
+let sel = new Set(), selPrimary = 0;
+const history = [];
+const drag = { active: false, phase: "", ids: null, flag: null, minZ: 0, boxes: null, kind: "c", primary: 0, rowMin: 0, rowMax: 0,
+  p0: [0, 0], ptr: [0, 0], ptrUsed: [0, 0], off: { raw: 0, snapped: 0, dr: 0 }, offW: [0, 0], mark: null, stamp: 0,
+  lift_tiles: 0, lift_inv: 0, tile_rasters_during_drag: 0, frames: 0, lastN: 0, lastUpper: null, keepUpper: false, drops: 0, cancels: 0, last: null };
+const capture = { req: null };
+let testLog = null, testBusy = false;
+const tool = { kind: "none", id: 0, p0: [0, 0], p1: [0, 0], moved: false };
+function setSel(list, primary) { sel = new Set(list); selPrimary = primary !== undefined ? primary : (sel.size ? list[0] : 0); }
+function rectObjs(arr) { const r = []; for (let q = 0; q < arr.length; q += 4) r.push({ x0: arr[q], y0: arr[q + 1], x1: arr[q + 2], y1: arr[q + 3] }); return r; }
+// offset depuis le pointeur : temps brut en échantillons, temps magnétisé (le début de l'élément pressé tombe sur la grille), rangées
+function dragOffset(p) {
+  const pr = itemPos(drag.primary), grid = drag.kind === "c" ? GRID_MONT : GRID_PR;
+  const raw = Math.round((p[0] - drag.p0[0]) * cam.dpr / cam.S * SR);
+  const dr = Math.max(drag.rowMin, Math.min(drag.rowMax, Math.round((p[1] - drag.p0[1]) * cam.dpr / cam.Sy)));
+  let snapped = Math.round((pr.start + raw) / grid) * grid - pr.start;
+  while (drag.minStart + snapped < 0) snapped += grid;
+  return { raw, snapped, dr };
+}
+function beginDrag(p0, primary) {
+  const ids = Uint32Array.from([...sel]).sort(), d = scene.data, rects = new Float64Array(ids.length * 4);
+  drag.flag.fill(0);
+  let minZ = Infinity, rmin = Infinity, rmax = -Infinity, smin = Infinity;
+  ids.forEach((id, q) => { const o = id * 12; drag.flag[id] = 1; minZ = Math.min(minZ, id); for (let k = 0; k < 4; k++) rects[q * 4 + k] = d[o + k]; const p = itemPos(id); rmin = Math.min(rmin, p.row); rmax = Math.max(rmax, p.row); smin = Math.min(smin, p.start); });
+  const kind = itemKind(primary), rows = kind === "c" ? TRACKS : PR_ROWS;
+  Object.assign(drag, { active: true, phase: "lift", ids, boxes: rects, minZ, kind, primary, rowMin: -rmin, rowMax: rows - 1 - rmax, minStart: smin,
+    p0: p0.slice(), ptr: p0.slice(), ptrUsed: p0.slice(), off: { raw: 0, snapped: 0, dr: 0 }, offW: [0, 0], lift_tiles: 0, tile_rasters_during_drag: 0, frames: 0 });
+  drag.lift_inv = invalidateClosure(rectObjs(rects));
+}
+function dragUpdate() { drag.ptrUsed = drag.ptr.slice(); drag.off = dragOffset(drag.ptrUsed); drag.offW = [drag.off.snapped / SR, drag.off.dr]; }
+function footRect(B, q, dx, dy, mx, my, x0, y0, x1, y1) {
+  const a = Math.max(B[q] + dx - mx, x0 - mx), b = Math.max(B[q + 1] + dy - my, y0 - my), c = Math.min(B[q + 2] + dx + mx, x1 + mx), e = Math.min(B[q + 3] + dy + my, y1 + my);
+  return a <= c && b <= e ? [a, b, c, e] : null;
+}
+// liste de la passe directe : soulevés visibles une fois décalés, puis nœuds non soulevés de z > z min qui touchent l'emprise
+// décalée, puis fermeture (tout nœud non soulevé de z supérieur qui touche un nœud redessiné). Ordre z global, bit LIFT sur les soulevés.
+function buildDragList() {
+  const [x0, y0, x1, y1] = worldRect(), mx = DRAG_MG / cam.S, my = DRAG_MG / cam.Sy, [dx, dy] = drag.offW, d = scene.data, f = drag.flag, out = G.dragIdxCPU, tmp = G.dragTmp;
+  let n = 0;
+  for (const id of drag.ids) { const o = id * 12; if (d[o + 2] + dx < x0 - mx || d[o] + dx > x1 + mx || d[o + 3] + dy < y0 - my || d[o + 1] + dy > y1 + my) continue; out[n++] = id; }
+  const nLift = n, st = ++drag.stamp, mark = drag.mark, B = drag.boxes;
+  for (let q = 0; q < B.length; q += 4) {
+    const r = footRect(B, q, dx, dy, mx, my, x0, y0, x1, y1); if (!r) continue;
+    const m = bvh.query(r[0], r[1], r[2], r[3], tmp, 0);
+    for (let i = 0; i < m; i++) { const it = tmp[i]; if (f[it] || it <= drag.minZ || mark[it] === st) continue; mark[it] = st; out[n++] = it; }
+  }
+  for (let w = nLift; w < n; w++) {
+    const u = out[w], o = u * 12, m = bvh.query(d[o] - mx, d[o + 1] - my, d[o + 2] + mx, d[o + 3] + my, tmp, 0);
+    for (let i = 0; i < m; i++) { const it = tmp[i]; if (f[it] || it <= u || mark[it] === st) continue; mark[it] = st; out[n++] = it; }
+  }
+  drag.lastUpper = drag.keepUpper ? Uint32Array.from(out.subarray(nLift, n)) : null;
+  out.subarray(0, n).sort();
+  for (let i = 0; i < n; i++) if (f[out[i]]) out[i] = (out[i] | LIFT_BIT) >>> 0;
+  drag.lastN = n;
+  return n;
+}
+// passe directe après le composite des tuiles (loadOp load) : nœuds puis formes d'onde, origine décalée pour les soulevés
+function encodeDragPass(enc, view, fmt) {
+  const n = buildDragList(); if (!n) return 0;
+  const [x0, y0, x1] = worldRect(), slot = MAX_JOBS_ENCODED + 1, u = slot * G.uAlign / 4, mx = 1.5 / cam.S;
+  device.queue.writeBuffer(G.dragIdxBuf, 0, G.dragIdxCPU, 0, n);
+  writeJob(u, x0, y0, x0 - drag.offW[0], y0 - drag.offW[1], cam.S, cam.Sy, cam.W, cam.H, tileDens(octX()), 1);
+  device.queue.writeBuffer(G.jobBuf, slot * G.uAlign, G.jobCPU, u, 16);
+  const seg = pushSegs(G.dragIdxCPU, 0, n, x0 - mx, x1 + mx, dispLevel(), drag.offW[0], model, depWant); uploadSegs(seg);
+  const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "load", storeOp: "store" }] });
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, G.dragBG, [slot * G.uAlign]); p.draw(6, n);
+  if (seg.count) { p.setPipeline(G.wavePipe[fmt]); p.setBindGroup(0, G.waveBG, [slot * G.uAlign]); p.draw(6, seg.count, 0, seg.first); }
+  p.end();
+  return n;
+}
+function directDragList(end, x0, y0, x1, y1, mx, my) {   // piste directe pendant un drag : non soulevés + soulevés décalés, ordre z
+  const I = G.idxCPU, f = drag.flag, d = scene.data, [dx, dy] = drag.offW;
+  let w = 1; for (let q = 1; q < end; q++) if (!f[I[q]]) I[w++] = I[q];
+  for (const id of drag.ids) { const o = id * 12; if (d[o + 2] + dx < x0 - mx || d[o] + dx > x1 + mx || d[o + 3] + dy < y0 - my || d[o + 1] + dy > y1 + my) continue; if (w < IDX_CAP) I[w++] = id; }
+  I.subarray(1, w).sort();
+  for (let q = 1; q < w; q++) if (f[I[q]]) I[q] = (I[q] | LIFT_BIT) >>> 0;
+  return w;
+}
+function endLift() {
+  drag.last = { lift_tiles: drag.lift_tiles, during: drag.tile_rasters_during_drag, frames: drag.frames, nodes: drag.ids.length, off: { ...drag.off } };
+  drag.active = false; drag.phase = ""; drag.flag.fill(0);
+}
+// écrit des positions dans le modèle puis dans la scène : une transaction
+function applyPositions(items, which) {
+  for (const it of items) setItemPos(it.id, which ? it.s1 : it.s0, which ? it.r1 : it.r0);
+  // défaut injecté UC-L3 (scène) : au drop, un clip sur deux garde son ancien nœud de scène (modèle à jour, nœud périmé) ;
+  // BVH, tampon GPU et invalidation restent cohérents avec la scène, donc tuilé = direct : seul un oracle hors moteur le voit
+  const stale = which && bugs.L3s ? items.filter((it) => scene.nodeClip[it.id] >= 0).filter((_, q) => q % 2 === 0)
+    .map((it) => ({ id: it.id, d: scene.data.slice(it.id * 12, it.id * 12 + 12), a: scene.aux.slice(it.id * 2, it.id * 2 + 2) })) : [];
+  const r = commitSceneChanges(items.map((it) => it.id), true);
+  for (const s of stale) {
+    scene.data.set(s.d, s.id * 12); scene.aux.set(s.a, s.id * 2); bvh.refit(s.id);
+    device.queue.writeBuffer(G.nodeBuf, s.id * 48, scene.data, s.id * 12, 12); device.queue.writeBuffer(G.auxBuf, s.id * 8, scene.aux, s.id * 2, 2);
+  }
+  return r;
+}
+function dropDrag() {
+  const o = dragOffset(drag.ptr), ids = drag.ids, lift = drag.boxes;
+  endLift(); drag.drops++;
+  const dt = bugs.L3 ? o.raw : o.snapped;   // défaut injecté UC-L3 : le rendu montrait la position magnétisée, le modèle reçoit l'offset brut
+  if (!dt && !o.dr) { invalidateClosure(rectObjs(lift)); return null; }
+  const items = [...ids].map((id) => { const p = itemPos(id); return { id, s0: p.start, r0: p.row, s1: p.start + dt, r1: p.row + o.dr }; });
+  history.push({ items });
+  return applyPositions(items, 1);
+}
+function cancelDrag() { const lift = drag.boxes; endLift(); drag.cancels++; invalidateClosure(rectObjs(lift)); }
+function undo() { if (drag.active) return false; const t = history.pop(); if (!t) return false; applyPositions(t.items, 0); return true; }
+
+// ============================================================ boucle de frame
+const tele = { last: null };
+let lastNow = 0, gpuMsLast = NaN, hzEst = 60, stopped = false;
+function frame(now) {
+  if (stopped) return;
+  const dt = lastNow ? now - lastNow : 16.7; lastNow = now; frameNo++;
+  segN = 0;
+  transportStep(dt);
+  if (cam.S !== prevS || cam.Sy !== prevSy) { prevS = cam.S; prevSy = cam.Sy; zoomFrame = frameNo; zoomT = performance.now(); }
+  // pan pur (geste ou lecture qui défile) : caméra d'affichage calée au pixel du niveau exact (caméra vraie restaurée en fin de frame)
+  const pan = purePan(), trueC = [cam.cx, cam.cy], dc = pan ? panDisplayCam(true) : null;
+  if (pan) stats.panFrames++;
+  if (dc) { cam.cx = dc[0]; cam.cy = dc[1]; lastPan = { S: cam.S, Sy: cam.Sy }; stats.panSnapped++; }
+  else if (!pan && lastPan && !viewMoving()) {   // fin du pan ou de la lecture : caméra vraie calée (< 0,5 px), niveau gardé
+    if (cam.S === lastPan.S && cam.Sy === lastPan.Sy) { const d2 = panDisplayCam(false); if (d2) { cam.cx = d2[0]; cam.cy = d2[1]; trueC[0] = cam.cx; trueC[1] = cam.cy; stats.panEndSnaps++; } }
+    lastPan = null;
+  }
+  try { frameBody(now, dt, pan, dc, trueC); } finally { cam.cx = trueC[0]; cam.cy = trueC[1]; }
+  requestAnimationFrame(frame);
+}
+function frameBody(now, dt, pan, dc, trueC) {
+  const t0 = performance.now();
+  if (drag.active) dragUpdate();
+  if (bugs.L1 && transport.playing) { const [x0, y0, x1, y1] = worldRect(); invalidateClosure([{ x0, y0, x1, y1 }]); }   // défaut injecté UC-L1
+  // résidence : pages voulues pour la vue courante, publication (budget, éviction), demandes aux workers
+  const wanted = computeWanted(); pagesWanted = wanted;
+  publishPages(wanted); requestPages(wanted);
+  publishCompleted();
+  depWant = new Set();
+  const enc = device.createCommandEncoder();
+  const tex = ctx.getCurrentTexture(), view = tex.createView();
+  let info;
+  if (mode === "direct") info = encodeDirect(enc, view, canvasFormat, true);
+  else { info = encodeTiled(enc, view, canvasFormat, now, true, { pan }); if (drag.active) encodeDragPass(enc, view, canvasFormat); }
+  info.areas.pan = pan ? 1 : 0; info.areas.panSnap = dc ? 1 : 0;
+  let cap = null;
+  if (capture.req) {   // test : copie de l'image réellement présentée par cette frame
+    cap = capture.req; capture.req = null;
+    cap.bpr = Math.ceil(cam.W * 4 / 256) * 256; cap.W = cam.W; cap.H = cam.H;
+    cap.buf = device.createBuffer({ size: cap.bpr * cam.H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyTextureToBuffer({ texture: tex }, { buffer: cap.buf, bytesPerRow: cap.bpr }, [cam.W, cam.H]);
+    const [x0, y0] = worldRect();
+    cap.meta = { f: frameNo, drag: drag.active, off: { ...drag.off }, offW: drag.offW.slice(), hole: info.areas.aHole, fallback: info.areas.aFallback,
+      view: { x0, y0, S: cam.S, Sy: cam.Sy, W: cam.W, H: cam.H }, L: dispLevel(), lod: tileDens(octX()), upper: drag.lastUpper, ids: drag.active ? [...drag.ids] : [], fmt: canvasFormat, t: transport.t,
+      exact: info.areas.aExact || 0 };
+  }
+  if (hasTS && info.tsUsed) {
+    enc.resolveQuerySet(G.qs, 0, 2, G.qResolve, 0);
+    const slot = G.qRead.find((q) => !q.busy);
+    if (slot) { enc.copyBufferToBuffer(G.qResolve, 0, slot.buf, 0, 16); info.tsSlot = slot; }
+  }
+  device.queue.submit([enc.finish()]);
+  if (info.asyncBatch.length) { const b = info.asyncBatch; device.queue.onSubmittedWorkDone().then(() => { for (const j of b) j.done = true; }); }
+  if (info.tsSlot) readTimestamp(info.tsSlot);
+  depWantPrev = depWant;
+  const cpuMs = performance.now() - t0;
+  if (drag.active) {   // comptage : rasters du lift (jusqu'à épuisement des urgences) puis rasters pendant le drag (attendu 0)
+    if (drag.phase === "lift") { drag.lift_tiles += info.tilesRaster; if (!urgent.size || mode === "direct") drag.phase = "move"; }
+    else drag.tile_rasters_during_drag += info.tilesRaster;
+    drag.frames++;
+  }
+  if (testLog) {
+    const [x0, y0, x1, y1] = worldRect();
+    const rec = { f: frameNo, now, t: transport.t, playing: transport.playing, la: info.la || 0, x0, y0, x1, y1, S: cam.S, Sy: cam.Sy, tiles: info.tilesRaster, hole: info.areas.aHole,
+      fallback: info.areas.aFallback, lproto: info.areas.aLproto, exact: info.areas.aExact || 0, pan: pan ? 1 : 0, panSnap: dc ? 1 : 0, bytes: res.map.size * PAGE_BYTES, drag: drag.active, cpu: cpuMs };
+    if (testLog.cover) rec.uncovered = coverageGaps(info);
+    testLog.push(rec);
+  }
+  if (cap) { const c = cap; c.buf.mapAsync(GPUMapMode.READ).then(() => { const px = new Uint8Array(c.buf.getMappedRange()).slice(); c.buf.unmap(); c.buf.destroy(); c.resolve({ px, bpr: c.bpr, W: c.W, H: c.H, ...c.meta }); }); }
+  tele.last = { dt, cpuMs, gpuMs: gpuMsLast, ...info.areas, tilesRaster: info.tilesRaster, instRaster: info.instRaster, segs: info.segs || 0, queue: queue.size, inflight: inflight.size, mode };
+  stats.queueMax = Math.max(stats.queueMax, queue.size); stats.inflightMax = Math.max(stats.inflightMax, inflight.size);
+  drawChrome(info);
+  if (frameNo % 8 === 0) updatePanels();
+}
+function readTimestamp(slot) {
+  slot.busy = true;
+  slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+    const t = new BigUint64Array(slot.buf.getMappedRange()); const ns = Number(t[1] - t[0]);
+    slot.buf.unmap(); slot.busy = false; if (ns > 0 && ns < 1e9) gpuMsLast = ns / 1e6;
+  }).catch(() => { slot.busy = false; });
+}
+
+// publication des résultats asynchrones : validation par révision des dépendances (INV-3) ; une tuile provisoire dont une page
+// manquante est arrivée entre-temps est jetée (elle serait obsolète à la publication)
+function publishCompleted() {
+  for (const [k, j] of inflight) {
+    if (!j.done) continue;
+    inflight.delete(k);
+    if (levelDead(j.ox)) { freeSlots.push(j.slot); continue; }   // tuile d'un niveau exact abandonné
+    let stale = false;
+    for (const m of mutations) if (m.rev > j.rev && tileIntersects(j.ox, j.oy, j.tx, j.ty, m)) { stale = true; break; }
+    if (!stale && j.missing) for (const pk of j.missing) if (res.map.has(pk)) { stale = true; break; }
+    const cur = cache.get(k);
+    if (stale) { stats.stale++; freeSlots.push(j.slot); continue; }
+    if (cur && cur.rev >= j.rev) { stats.superseded++; freeSlots.push(j.slot); continue; }
+    if (cur) freeSlots.push(cur.slot);
+    installTile(j);
+  }
+  let minRev = revision; for (const j of inflight.values()) minRev = Math.min(minRev, j.rev);
+  if (mutations.length && mutations[0].rev <= minRev) mutations = mutations.filter((m) => m.rev > minRev);
+}
+function installTile(j) {
+  const miss = j.missing ? j.missing.size : 0;
+  cache.set(j.key, { ox: j.ox, oy: j.oy, tx: j.tx, ty: j.ty, slot: j.slot, rev: j.rev, lastUsed: frameNo, L: j.L, prov: miss > 0, missing: miss });
+  if (miss) { stats.provTiles++; for (const pk of j.missing) { let s = provWait.get(pk); if (!s) provWait.set(pk, (s = new Set())); s.add(j.key); } }
+}
+
+// ------------------------------------------------------------ raster d'un lot de tuiles : nœuds puis formes d'onde, par tuile
+function rasterJobs(enc, jobs, ts) {
+  let idxOff = 0, inst = 0; const byLayer = new Map();
+  jobs.forEach((j, n) => {
+    const Tx = tileW(j.ox), Ty = tileW(j.oy), dx = tileDens(j.ox), dy = tileDens(j.oy);
+    const ox = tileOrg(j.ox) + j.tx * Tx - 1 / dx, oy = tileOrg(j.oy) + j.ty * Ty - 1 / dy, ex = SLOT / dx, ey = SLOT / dy, mx = 1.5 / dx, my = 1.5 / dy;
+    G.idxCPU[idxOff] = 0;   // fond
+    let end = bvh.query(ox - mx, oy - my, ox + ex + mx, oy + ey + my, G.idxCPU, idxOff + 1);
+    if (end > IDX_CAP) end = IDX_CAP;
+    if (drag.active) {   // lift : les nœuds soulevés sont exclus du raster de tuile (dessinés par la passe directe)
+      const fl = drag.flag; let w = idxOff + 1;
+      for (let q = idxOff + 1; q < end; q++) { const it = G.idxCPU[q]; if (!fl[it]) G.idxCPU[w++] = it; }
+      end = w;
+    }
+    G.idxCPU.subarray(idxOff + 1, end).sort();
+    j.first = idxOff; j.count = end - idxOff;
+    j.L = requiredLevel(lodDens(j.ox)); j.missing = new Set();
+    j.seg = pushSegs(G.idxCPU, idxOff + 1, end, ox - mx, ox + ex + mx, j.L, 0, model, j.missing);
+    for (const pk of j.missing) depWant.add(pk);
+    idxOff = end; inst += j.count;
+    const u = n * G.uAlign / 4; j.u = n;
+    if (isExact(j.ox)) {   // tuile exacte : origine = ancre du niveau (mêmes opérations que le direct), calage, décalage entier
+      const L = exOf(j.ox); writeJob(u, L.ax, L.ay, L.ax, L.ay, L.S, L.Sy, SLOT, SLOT, lodDens(j.ox), 2, j.tx * INNER - 1, j.ty * INNER - 1); stats.exactRastered++;
+    } else { writeJob(u, ox, oy, ox, oy, dx, dy, SLOT, SLOT, dx); stats.octRastered++; }
+    const sr = slotRect(j.slot); j.sr = sr;
+    if (!byLayer.has(sr.l)) byLayer.set(sr.l, []); byLayer.get(sr.l).push(j);
+  });
+  if (!jobs.length) return { inst: 0, idxOff: 0 };
+  if (trace.on) for (const j of jobs) trace.tiles.push(j.key);
+  if (rasterLog) for (const j of jobs) rasterLog.push(j.key);
+  stats.rasterTotal += jobs.length;
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, idxOff);
+  device.queue.writeBuffer(G.jobBuf, 0, G.jobCPU, 0, jobs.length * G.uAlign / 4);
+  const s0 = jobs[0].seg.first, s1 = jobs[jobs.length - 1].seg.first + jobs[jobs.length - 1].seg.count; uploadSegs({ first: s0, count: s1 - s0 });
+  let first = true;
+  for (const [l, list] of byLayer) {
+    const desc = { colorAttachments: [{ view: G.layerViews[l], loadOp: "load", storeOp: "store" }] };
+    if (ts && first) { desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0 }; ts.begun = true; }
+    first = false;
+    const p = enc.beginRenderPass(desc);
+    for (const j of list) {
+      p.setViewport(j.sr.x, j.sr.y, SLOT, SLOT, 0, 1); p.setScissorRect(j.sr.x, j.sr.y, SLOT, SLOT);
+      p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, G.rasterBG, [j.u * G.uAlign]); p.draw(6, j.count, 0, j.first);
+      if (j.seg.count) { p.setPipeline(G.wavePipe["rgba8unorm"]); p.setBindGroup(0, G.waveBG, [j.u * G.uAlign]); p.draw(6, j.seg.count, 0, j.seg.first); }
+    }
+    p.end();
+  }
+  return { inst, idxOff, segs: s1 - s0 };
+}
+
+// ------------------------------------------------------------ chemin tuilé (L0 ou L_proto, octaves indépendantes en x et en y ; tuiles exactes à l'arrêt)
+// opt.pan : frame de pan pur (geste ou lecture qui défile), caméra d'affichage calée au pixel du niveau exact ; les tuiles exactes
+// entrantes absentes sont rastérisées dans la frame (au plus MAX_SYNC_EXACT) ; pendant la lecture suivie, la colonne exacte d'avance
+// est demandée avant d'entrer dans la vue.
+function encodeTiled(enc, view, fmt, now, live, opt = {}) {
+  const S = cam.S, Sy = cam.Sy, [wx0, wy0, wx1, wy1] = worldRect(), panMode = !!opt.pan;
+  const ox0 = octX(), oy0 = octY(), Tx = tileW(ox0), Ty = tileW(oy0);
+  const moving = (live && gestureActive(performance.now())) || panMode, gest = moving && mode === "lproto" && !panMode;
+  const tx0 = Math.floor(wx0 / Tx), tx1 = Math.floor((wx1 - 1e-12) / Tx), ty0 = Math.floor(wy0 / Ty), ty1 = Math.floor((wy1 - 1e-12) / Ty);
+  const la = live && lookahead() ? 1 : 0;   // colonne d'avance pendant la lecture suivie (rastérisée avant d'entrer dans la vue)
+  const ccx = (tx0 + tx1) / 2, ccy = (ty0 + ty1) / 2;
+  const wanted = new Map(), displayed = new Set(), cells = [], holes = [];
+  const areas = { aL0: 0, aLproto: 0, aFallback: 0, aHole: 0, aExact: 0 };
+  const inter = (x0, y0, x1, y1) => Math.max(0, Math.min(x1, wx1) - Math.max(x0, wx0)) * Math.max(0, Math.min(y1, wy1) - Math.max(y0, wy0));
+  let nInst = 0; const I = G.instCPU;
+  const toScr = (x, y) => [(x - wx0) * S, (y - wy0) * Sy];
+  function pushInst(t, cx0, cy0, cx1, cy1, state) {   // portion [c*] (monde) de la tuile t
+    if (nInst >= MAX_COMPOSITE) return;
+    const Ttx = tileW(t.ox), Tty = tileW(t.oy), bx = tileOrg(t.ox) + t.tx * Ttx, by = tileOrg(t.oy) + t.ty * Tty, sr = slotRect(t.slot);
+    const u0 = (sr.x + 1 + (cx0 - bx) / Ttx * INNER) / G.A, v0 = (sr.y + 1 + (cy0 - by) / Tty * INNER) / G.A;
+    const u1 = (sr.x + 1 + (cx1 - bx) / Ttx * INNER) / G.A, v1 = (sr.y + 1 + (cy1 - by) / Tty * INNER) / G.A;
+    const [a, b] = toScr(cx0, cy0), [c, d] = toScr(cx1, cy1);
+    I.set([a, b, c, d, u0, v0, u1, v1, sr.l, state, isExact(t.ox) ? 1 : 0, 0], nInst * 12); nInst++;
+    t.lastUsed = frameNo; displayed.add(keyOf(t.ox, t.oy, t.tx, t.ty));
+  }
+  // urgences : tuiles invalidées et affichées à la frame précédente, re-rastérisées dans cette frame avant le composite
+  const syncJobs = [], syncKeys = new Set();
+  if (live && urgent.size) {
+    for (const k of lastDisplayed) { const t = cache.get(k); if (t) t.lastUsed = frameNo; }
+    const left = new Set();
+    for (const k of urgent) {
+      const [ox, oy, tx, ty] = k.split(":").map(Number);
+      if (inflight.has(k) || levelDead(ox)) continue;
+      if (syncJobs.length >= MAX_JOBS_ENCODED - MAX_TILES_PER_FRAME) { left.add(k); continue; }
+      const slot = allocSlot(); if (slot < 0) { left.add(k); continue; }
+      syncJobs.push({ key: k, ox, oy, tx, ty, slot, rev: revision, sync: true }); syncKeys.add(k);
+      cache.set(k, { ox, oy, tx, ty, slot, rev: revision, lastUsed: frameNo, L: -1, prov: false, missing: 0 });   // complété après le raster
+    }
+    urgent = left;
+  }
+  const want = (ox, oy, tx, ty, prio) => { const k = keyOf(ox, oy, tx, ty); const w = wanted.get(k); if (!w || w.prio > prio) wanted.set(k, { ox, oy, tx, ty, prio }); };
+  // couverture d'une zone K (monde, incluse dans la vue) par les tuiles d'octave, chaque portion découpée à K
+  function coverOct(K, request) {
+    const a0 = Math.floor(K[0] / Tx), a1 = Math.floor((K[2] - 1e-12) / Tx), b0 = Math.floor(K[1] / Ty), b1 = Math.floor((K[3] - 1e-12) / Ty);
+    for (let ty = b0; ty <= b1; ty++) for (let tx = a0; tx <= a1; tx++) {
+      const prio = Math.hypot(tx - ccx, ty - ccy);
+      const x0 = Math.max(tx * Tx, K[0]), y0 = Math.max(ty * Ty, K[1]), x1 = Math.min((tx + 1) * Tx, K[2]), y1 = Math.min((ty + 1) * Ty, K[3]);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const ax = inter(x0, y0, x1, y1);
+      const t0 = cache.get(keyOf(ox0, oy0, tx, ty));
+      const cell = { tx, ty, x0, y0, x1, y1, state: 0 };
+      if (t0) { pushInst(t0, x0, y0, x1, y1, 0); areas.aL0 += ax; cells.push(cell); continue; }
+      if (request) { if (gest) want(ox0 - 1, oy0, Math.floor(tx / 2), ty, prio); else want(ox0, oy0, tx, ty, prio); }
+      let done = false;
+      for (let up = 1; up <= 3 && !done; up++) {
+        const p = cache.get(keyOf(ox0 - up, oy0, Math.floor(tx / 2 ** up), ty));
+        if (p) { const st = (up === 1 && mode === "lproto") ? 1 : 2; pushInst(p, x0, y0, x1, y1, st); if (st === 1) areas.aLproto += ax; else areas.aFallback += ax; cell.state = st; done = true; }
+      }
+      if (!done) {   // repli sur les 2 enfants en x, découpés à la zone ; trou déclaré sinon
+        let got = 0; const Tc = Tx / 2;
+        for (let q = 0; q < 2; q++) {
+          const cx = tx * 2 + q, qa = Math.max(cx * Tc, x0), qc = Math.min((cx + 1) * Tc, x1); if (qc <= qa) continue;
+          const aq = inter(qa, y0, qc, y1), c = cache.get(keyOf(ox0 + 1, oy0, cx, ty));
+          if (c) { pushInst(c, qa, y0, qc, y1, 2); areas.aFallback += aq; got++; } else { holes.push([qa, y0, qc, y1]); areas.aHole += aq; }
+        }
+        cell.state = got ? 2 : 3;
+      }
+      cells.push(cell);
+    }
+  }
+  // À l'arrêt : niveau exact (créé si besoin), tuiles exactes texel à texel ; une tuile exacte absente est demandée et sa zone couverte
+  // par l'octave. Pendant un geste ou la lecture, le niveau exact de mêmes échelles et même phase (pan calé) reste utilisé.
+  const L = exactUsable() ? exactLevel(live && !moving) : null;
+  let syncExact = 0;
+  if (L) {
+    const TEx = INNER / L.S, TEy = INNER / L.Sy, LY = L.id + EXY;
+    const e0 = Math.floor((wx0 - L.ax) * L.S / INNER + 1e-6), e1 = Math.floor((wx1 - L.ax) * L.S / INNER - 1e-6);
+    const f0 = Math.floor((wy0 - L.ay) * L.Sy / INNER + 1e-6), f1 = Math.floor((wy1 - L.ay) * L.Sy / INNER - 1e-6), ecx = (e0 + e1) / 2, ecy = (f0 + f1) / 2;
+    for (let ey = f0; ey <= f1; ey++) for (let ex = e0; ex <= e1; ex++) {
+      const x0 = L.ax + ex * TEx, y0 = L.ay + ey * TEy, x1 = L.ax + (ex + 1) * TEx, y1 = L.ay + (ey + 1) * TEy;
+      const K = [Math.max(x0, wx0), Math.max(y0, wy0), Math.min(x1, wx1), Math.min(y1, wy1)];
+      if (K[2] <= K[0] || K[3] <= K[1]) continue;
+      const k = keyOf(L.id, LY, ex, ey); let t = cache.get(k);
+      if (!t && panMode && live && syncExact < MAX_SYNC_EXACT && syncJobs.length < MAX_JOBS_ENCODED - 1 && !inflight.has(k) && !syncKeys.has(k)) {
+        const slot = allocSlot();   // bande entrante d'un pan pur : tuile exacte rastérisée dans la frame, avant le composite
+        if (slot >= 0) {
+          syncExact++; queue.delete(k); tileWait.delete(k);
+          syncJobs.push({ key: k, ox: L.id, oy: LY, tx: ex, ty: ey, slot, rev: revision, sync: true }); syncKeys.add(k);
+          t = { ox: L.id, oy: LY, tx: ex, ty: ey, slot, rev: revision, lastUsed: frameNo, L: -1, prov: false, missing: 0 }; cache.set(k, t);
+        }
+      }
+      if (t) { pushInst(t, K[0], K[1], K[2], K[3], 4); const a = inter(...K); areas.aExact += a; areas.aL0 += a; cells.push({ x0: K[0], y0: K[1], x1: K[2], y1: K[3], state: 4 }); continue; }
+      if (!moving) want(L.id, LY, ex, ey, Math.hypot(ex - ecx, ey - ecy));
+      coverOct(K, moving);
+    }
+    // colonne exacte d'avance pendant la lecture suivie (rastérisée avant d'entrer dans la vue)
+    for (let ex = e1 + 1; ex <= e1 + la; ex++) for (let ey = f0; ey <= f1; ey++) if (!cache.has(keyOf(L.id, LY, ex, ey))) want(L.id, LY, ex, ey, 1e3 + Math.abs(ey - ecy));
+    // tuiles d'octave gardées pour le prochain geste : demandées après les exactes (priorité basse) ; pas pendant un drag (0 raster)
+    if (!moving && !drag.active) for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!cache.has(keyOf(ox0, oy0, tx, ty))) want(ox0, oy0, tx, ty, 2e3 + Math.hypot(tx - ccx, ty - ccy));
+  } else {
+    coverOct([wx0, wy0, wx1, wy1], true);
+    for (let tx = tx1 + 1; tx <= tx1 + la; tx++) for (let ty = ty0; ty <= ty1; ty++) if (!cache.has(keyOf(ox0, oy0, tx, ty))) want(ox0, oy0, tx, ty, 1e3 + Math.abs(ty - ccy));
+  }
+  // file : annule les demandes plus voulues, ajoute les nouvelles, puis dispatch borné ; une tuile dont les pages ne sont pas
+  // résidentes attend (au plus TILE_WAIT_MAX frames, puis raster provisoire, ré-invalidé à l'arrivée des pages)
+  if (live) {
+    for (const k of queue.keys()) if (!wanted.has(k)) { queue.delete(k); tileWait.delete(k); stats.cancelled++; }
+    for (const [k, w] of wanted) if (!queue.has(k)) queue.set(k, w); else queue.get(k).prio = w.prio;
+  }
+  const asyncJobs = [];
+  let waiting = 0;
+  if (live) {
+    const pend = [...queue.entries()].filter(([k]) => !inflight.has(k) && !syncKeys.has(k) && !levelDead(+k.split(":")[0])).sort((a, b) => a[1].prio - b[1].prio);
+    for (const [k, w] of pend) {
+      if (asyncJobs.length + syncJobs.length >= MAX_TILES_PER_FRAME || inflight.size >= MAX_INFLIGHT) break;
+      const miss = tileMissing(w.ox, w.oy, w.tx, w.ty);
+      if (miss.size) {
+        for (const pk of miss) depWant.add(pk);
+        const w0 = tileWait.has(k) ? tileWait.get(k) : frameNo; tileWait.set(k, w0);
+        if (frameNo - w0 < TILE_WAIT_MAX) { waiting++; continue; }
+      }
+      tileWait.delete(k);
+      const slot = allocSlot(); if (slot < 0) break;
+      const j = { key: k, ox: w.ox, oy: w.oy, tx: w.tx, ty: w.ty, slot, rev: revision, done: false };
+      if (inflight.has(k)) stats.dupKeys++;
+      inflight.set(k, j); queue.delete(k); asyncJobs.push(j);
+    }
+  }
+  stats.tilesWaiting = waiting;
+  const ts = live && hasTS ? {} : null;
+  const r = rasterJobs(enc, [...syncJobs, ...asyncJobs], ts);
+  for (const j of syncJobs) { const e = cache.get(j.key); if (e && e.slot === j.slot) { cache.delete(j.key); installTile(j); } }   // niveau et pages réellement utilisés
+  return finishTiled(enc, view, fmt, live, nInst, displayed, cells, holes, areas, asyncJobs, syncJobs, r, ts, la, wx0, wy0, wx1, wy1, ox0, oy0);
+}
+function finishTiled(enc, view, fmt, live, nInst, displayed, cells, holes, areas, asyncJobs, syncJobs, r, ts, la, wx0, wy0, wx1, wy1, ox0, oy0) {
+  if (nInst) device.queue.writeBuffer(G.instBuf, 0, G.instCPU, 0, nInst * 12);
+  device.queue.writeBuffer(G.scrBuf, 0, new Float32Array([cam.W, cam.H, 0, 0]));
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: SCENE_BG[0], g: SCENE_BG[1], b: SCENE_BG[2], a: 1 }, storeOp: "store" }] };
+  if (ts) { desc.timestampWrites = ts.begun ? { querySet: G.qs, endOfPassWriteIndex: 1 } : { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }; }
+  const p = enc.beginRenderPass(desc);
+  if (nInst) { p.setPipeline(G.compPipe[fmt]); p.setBindGroup(0, G.compBG[fmt]); p.draw(6, nInst); }
+  p.end();
+  if (live) lastDisplayed = displayed;
+  const tot = Math.max(1e-30, (wx1 - wx0) * (wy1 - wy0));
+  for (const a in areas) areas[a] /= tot;
+  return { asyncBatch: asyncJobs, tilesRaster: syncJobs.length + asyncJobs.length, instRaster: r.inst, segs: r.segs || 0, areas, cells, holes, nInst, ox0, oy0, la, tsUsed: !!ts,
+    settled: areas.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 };
+}
+
+// ------------------------------------------------------------ chemin direct (référence), au LOD de l'octave courante
+function encodeDirect(enc, view, fmt, live) {
+  const [x0, y0, x1, y1] = worldRect(), mx = 1.5 / cam.S, my = 1.5 / cam.Sy;
+  G.idxCPU[0] = 0;
+  let end = bvh.query(x0 - mx, y0 - my, x1 + mx, y1 + my, G.idxCPU, 1); if (end > IDX_CAP) end = IDX_CAP;
+  const dragOn = live && drag.active;
+  if (dragOn) end = directDragList(end, x0, y0, x1, y1, mx, my);
+  else G.idxCPU.subarray(1, end).sort();
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  const u = MAX_JOBS_ENCODED * G.uAlign / 4, ofx = dragOn ? drag.offW[0] : 0, ofy = dragOn ? drag.offW[1] : 0;
+  writeJob(u, x0, y0, x0 - ofx, y0 - ofy, cam.S, cam.Sy, cam.W, cam.H, tileDens(octX()), 1);   // calé au pixel, comme les tuiles exactes
+  device.queue.writeBuffer(G.jobBuf, MAX_JOBS_ENCODED * G.uAlign, G.jobCPU, u, 16);
+  const seg = pushSegs(G.idxCPU, 1, end, x0 - mx, x1 + mx, dispLevel(), ofx, model, live ? depWant : null); uploadSegs(seg);
+  const ts = live && hasTS;
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] };
+  if (ts) desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+  const p = enc.beginRenderPass(desc);
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, G.rasterBG, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0);
+  if (seg.count) { p.setPipeline(G.wavePipe[fmt]); p.setBindGroup(0, G.waveBG, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, seg.count, 0, seg.first); }
+  p.end();
+  return { asyncBatch: [], tilesRaster: 0, instRaster: end, segs: seg.count, areas: { aL0: 1, aLproto: 0, aFallback: 0, aHole: 0 }, cells: null, holes: [], nInst: 0, tsUsed: ts, settled: true };
+}
+
+// ============================================================ couche outils (chrome) : canvas 2D séparé — règle, grille, sélection, tête de lecture
+const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad"];
+function fmtTime(t, step) {
+  const s = Math.max(0, t), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s - Math.floor(s / 60) * 60;
+  const dec = step >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(step) - 1e-9));
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + (sec < 10 ? "0" : "") + sec.toFixed(dec);
+}
+function drawChrome(info) {
+  const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
+  const [wx0, wy0, wx1] = worldRect(), S = cam.S, Sy = cam.Sy;
+  if (overlay && info.cells) {
+    const cs = getComputedStyle(document.documentElement);
+    c2.lineWidth = Math.max(1, dpr);
+    for (const c of info.cells) {
+      const col = cs.getPropertyValue(STATE_VAR[c.state]).trim();
+      const x = (c.x0 - wx0) * S, y = (c.y0 - wy0) * Sy, w = (c.x1 - c.x0) * S, h = (c.y1 - c.y0) * Sy;
+      c2.strokeStyle = col; c2.globalAlpha = 0.9; c2.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (c.state) { c2.fillStyle = col; c2.globalAlpha = 0.16; c2.fillRect(x, y, w, h); }
+    }
+    c2.globalAlpha = 1;
+  }
+  // grille de magnétisme (si au moins 8 px entre deux lignes)
+  const grid = (view === "mont" ? GRID_MONT : GRID_PR) / SR;
+  if (grid * S >= 8 * dpr) {
+    c2.fillStyle = "rgba(255,255,255,0.07)";
+    for (let k = Math.ceil(wx0 / grid), e = Math.floor(wx1 / grid); k <= e; k++) c2.fillRect(Math.round((k * grid - wx0) * S), 0, dpr, toolsCv.height);
+  }
+  // règle : pas de graduation adaptatif (≥ 90 px)
+  const steps = [1 / SR, 1e-4, 5e-4, 1e-3, 5e-3, 0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 600, 1800, 3600];
+  const step = steps.find((s) => s * S >= 90 * dpr) || 3600;
+  c2.fillStyle = "rgba(10,12,14,0.86)"; c2.fillRect(0, 0, toolsCv.width, RULER_PX * dpr);
+  c2.fillStyle = "#c9d1d8"; c2.font = `${11 * dpr}px "IBM Plex Mono", monospace`;
+  for (let k = Math.ceil(wx0 / step), e = Math.floor(wx1 / step); k <= e && k - Math.ceil(wx0 / step) < 64; k++) {
+    const x = Math.round((k * step - wx0) * S); c2.fillRect(x, (RULER_PX - 7) * dpr, dpr, 7 * dpr); c2.fillText(fmtTime(k * step, step), x + 3 * dpr, 13 * dpr);
+  }
+  // sélection (décalée pendant le drag)
+  if (sel.size && sel.size <= 2000) {
+    c2.strokeStyle = "#ffd24a"; c2.lineWidth = 1.5 * dpr;
+    const [dx, dy] = drag.active ? drag.offW : [0, 0];
+    for (const id of sel) { const g = itemGeom(id, model); c2.strokeRect((g.x0 + dx - wx0) * S, (g.y0 + dy - wy0) * Sy, (g.x1 - g.x0) * S, (g.y1 - g.y0) * Sy); }
+  }
+  // tête de lecture : couche outils uniquement (aucune tuile ne la contient)
+  const xp = (transport.t - wx0) * S;
+  c2.fillStyle = PH_COLOR; c2.fillRect(xp - dpr, 0, 2 * dpr, toolsCv.height);
+}
+
+// ============================================================ oracle : tuilé L0 contre direct à la même caméra
+async function runOracle() {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const mk = () => device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const tA = mk(), tB = mk();
+  const bA = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const bB = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const saved = mode; mode = "l0";
+  await nextFrame(); await nextFrame();
+  for (let i = 0; i < 240 && !settledNow(); i++) await nextFrame();
+  segN = 0;
+  const enc = device.createCommandEncoder();
+  const info = encodeTiled(enc, tA.createView(), "rgba8unorm", performance.now(), false);
+  device.queue.submit([enc.finish()]);
+  const enc2 = device.createCommandEncoder();
+  encodeDirect(enc2, tB.createView(), "rgba8unorm", false);
+  enc2.copyTextureToBuffer({ texture: tA }, { buffer: bA, bytesPerRow: bpr }, [W, H]);
+  enc2.copyTextureToBuffer({ texture: tB }, { buffer: bB, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc2.finish()]);
+  await Promise.all([bA.mapAsync(GPUMapMode.READ), bB.mapAsync(GPUMapMode.READ)]);
+  const a = { px: new Uint8Array(bA.getMappedRange()).slice(), bpr, W, H, fmt: "rgba8unorm" }, b = { px: new Uint8Array(bB.getMappedRange()).slice(), bpr, W, H, fmt: "rgba8unorm" };
+  bA.unmap(); bB.unmap(); [tA, tB].forEach((t) => t.destroy()); [bA, bB].forEach((x) => x.destroy());
+  mode = saved;
+  const c = cmpImg(a, b), holes = info.areas.aHole;
+  return { ratio: c.ratio, mean: c.mean, holes, l0: info.areas.aL0, pass: c.ratio < 0.005 && holes === 0 };
+}
+function showOracle(o, el) {
+  const txt = `${(o.ratio * 100).toFixed(3)} % des pixels au-delà de 48/255, écart moyen ${o.mean.toFixed(2)}/255, aire en L0 ${(o.l0 * 100).toFixed(1)} %, trous ${(o.holes * 100).toFixed(1)} %.`;
+  el.className = "verdict " + (o.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${o.pass ? "Conforme" : "Non conforme"}</b> à la tolérance provisoire. ${txt}`;
+}
+// comparaison d'images : écart > 48/255 sur un canal, sauf si un pixel du voisinage 3×3 de la référence est dans la tolérance
+function cmpImg(a, b) {
+  const sa = a.fmt.startsWith("bgra") ? 2 : 0, sb = b.fmt.startsWith("bgra") ? 2 : 0, W = a.W, H = a.H; let bad = 0, sum = 0;
+  const diff = (x, y, u, v) => { const oa = y * a.bpr + x * 4, ob = v * b.bpr + u * 4; return Math.max(Math.abs(a.px[oa + sa] - b.px[ob + sb]), Math.abs(a.px[oa + 1] - b.px[ob + 1]), Math.abs(a.px[oa + 2 - sa] - b.px[ob + 2 - sb])); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = diff(x, y, x, y); sum += d;
+    if (d <= 48) continue;
+    let ok = false;
+    for (let v = Math.max(0, y - 1); v <= Math.min(H - 1, y + 1) && !ok; v++) for (let u = Math.max(0, x - 1); u <= Math.min(W - 1, x + 1) && !ok; u++) if (diff(x, y, u, v) <= 48) ok = true;
+    if (!ok) bad++;
+  }
+  return { ratio: bad / (W * H), mean: sum / (W * H) };
+}
+
+// ============================================================ outils de test : stabilisation, capture, rendu de référence, couverture
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+const pagesIdle = () => pq.size === 0 && pin.size === 0 && pres.length === 0;
+const settledNow = () => tele.last && tele.last.mode !== "direct" && tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 && urgent.size === 0 && pagesIdle() && tileWait.size === 0;
+async function settleAll(max = 1500) {   // vue entièrement en L0, files de tuiles et de pages vides ; renvoie le nombre de frames
+  for (let i = 0; i < max; i++) { await nextFrame(); if (i >= 1 && settledNow()) return i + 1; }
+  return -1;
+}
+const captureNext = () => new Promise((resolve) => { capture.req = { resolve }; });
+// rendu direct de référence de tous les nœuds d'un modèle (sans BVH ni tuiles), puis de ses formes d'onde au niveau L, caméra v.
+// Ne lit ni scene.data, ni scene.aux, ni le BVH : tampon de nœuds réencodé depuis mdl, liste d'index exhaustive (pas de culling).
+async function renderRef(mdl, v, L, lod) {
+  const N = scene.N, W = v.W, H = v.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const d = new Float32Array((N + 1) * 12), a = new Float32Array((N + 1) * 2);
+  d.set([-1e7, -1e7, 1e7, 1e7, ...SCENE_BG, 0, 0, 0, 0], 0);
+  for (let id = 1; id <= N; id++) nodeInto(d, a, id, mdl);
+  const idx = new Uint32Array(N + 1); for (let i = 0; i <= N; i++) idx[i] = i;
+  const x1 = v.x0 + W / v.S, y1 = v.y0 + H / v.Sy, ids = [];
+  for (let c = 0; c < mdl.clips.length; c++) { const k = mdl.clips[c]; if (!k.video && k.track + 0.95 >= v.y0 && k.track + 0.05 <= y1) ids.push(scene.clip0 + c); }
+  segN = 0; const seg = pushSegs(ids, 0, ids.length, v.x0 - 1.5 / v.S, x1 + 1.5 / v.S, L, 0, mdl, null);
+  const mkb = (arr, usage) => { const b = device.createBuffer({ size: Math.max(64, arr.byteLength), usage: usage | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(b, 0, arr); return b; };
+  const nb = mkb(d, GPUBufferUsage.STORAGE), ab = mkb(a, GPUBufferUsage.STORAGE), ib = mkb(idx, GPUBufferUsage.STORAGE), sb = mkb(SEGS.subarray(0, Math.max(16, seg.count * 16)), GPUBufferUsage.STORAGE);
+  const J = new Float32Array(16), sv = G.jobCPU.slice(0, 16); writeJob(0, v.x0, v.y0, v.x0, v.y0, v.S, v.Sy, W, H, lod, 1); J.set(G.jobCPU.subarray(0, 16)); G.jobCPU.set(sv, 0);
+  const ub = mkb(J, GPUBufferUsage.UNIFORM);
+  const bg = device.createBindGroup({ layout: G.rasterBGL, entries: [{ binding: 0, resource: { buffer: nb } }, { binding: 1, resource: { buffer: ib } }, { binding: 2, resource: { buffer: ub, size: 64 } }, { binding: 3, resource: { buffer: ab } }] });
+  const wbg = device.createBindGroup({ layout: G.waveBGL, entries: [{ binding: 0, resource: { buffer: sb } }, { binding: 1, resource: { buffer: G.pool } }, { binding: 2, resource: { buffer: ub, size: 64 } }] });
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const out = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder();
+  const p = enc.beginRenderPass({ colorAttachments: [{ view: tex.createView(), loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+  p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, bg, [0]); p.draw(6, N + 1);
+  if (seg.count) { p.setPipeline(G.wavePipe["rgba8unorm"]); p.setBindGroup(0, wbg, [0]); p.draw(6, seg.count); }
+  p.end();
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: out, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await out.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(out.getMappedRange()).slice(); out.unmap();
+  [nb, ab, ib, sb, ub, out].forEach((b) => b.destroy()); tex.destroy();
+  return { px, bpr, W, H, fmt: "rgba8unorm" };
+}
+// scène attendue : réencodage complet de mdl, comparé bit à bit à scene.data et scene.aux ; renvoie les nœuds qui diffèrent
+function sceneDiff(mdl) {
+  const N = scene.N, d = new Float32Array((N + 1) * 12), a = new Float32Array((N + 1) * 2);
+  for (let id = 1; id <= N; id++) nodeInto(d, a, id, mdl);
+  const ud = new Uint32Array(d.buffer), ua = new Uint32Array(a.buffer), sd = new Uint32Array(scene.data.buffer), sa = new Uint32Array(scene.aux.buffer), bad = [];
+  for (let id = 1; id <= N; id++) {
+    let ok = ua[id * 2] === sa[id * 2] && ua[id * 2 + 1] === sa[id * 2 + 1];
+    for (let q = 0; q < 12 && ok; q++) if (ud[id * 12 + q] !== sd[id * 12 + q]) ok = false;
+    if (!ok) bad.push(id);
+  }
+  return bad;
+}
+// couverture : chaque point d'une grille de 8 px doit être couvert par une instance du composite ou par un trou déclaré
+function coverageGaps(info) {
+  if (!info.cells) return 0;
+  const g = 8, gw = Math.ceil(cam.W / g), gh = Math.ceil(cam.H / g), m = new Uint8Array(gw * gh), [wx0, wy0] = worldRect();
+  const mark = (a, b, c, d) => { for (let y = Math.max(0, Math.ceil((b - 4) / g)); y < gh && y * g + 4 < d; y++) for (let x = Math.max(0, Math.ceil((a - 4) / g)); x < gw && x * g + 4 < c; x++) m[y * gw + x] = 1; };
+  for (let i = 0; i < info.nInst; i++) { const o = i * 12, I = G.instCPU; mark(I[o], I[o + 1], I[o + 2], I[o + 3]); }
+  for (const h of info.holes) mark((h[0] - wx0) * cam.S, (h[1] - wy0) * cam.Sy, (h[2] - wx0) * cam.S, (h[3] - wy0) * cam.Sy);
+  let n = 0; for (let i = 0; i < m.length; i++) if (!m[i]) n++;
+  return n;
+}
+// enregistreur de la couche outils : relève le centre des fillRect faits avec la couleur de la tête de lecture
+function recordPlayhead() {
+  const log = [], orig = c2.fillRect;
+  c2.fillRect = function (x, y, w, h) { if (String(c2.fillStyle).toLowerCase() === PH_COLOR) log.push({ f: frameNo, x: x + w / 2 }); return orig.call(c2, x, y, w, h); };
+  return { log, stop() { delete c2.fillRect; if (c2.fillRect !== orig) c2.fillRect = orig; } };
+}
+function sceneHash() { let h = 0x811c9dc5; for (const arr of [scene.data, scene.aux]) for (const v of new Uint32Array(arr.buffer)) { h ^= v; h = Math.imul(h, 16777619); } return h >>> 0; }
+function bvhHash() { let h = 0x811c9dc5; for (const a of [bvh.bmin, bvh.bmax]) for (const v of new Uint32Array(a.buffer, 0, bvh.n * 2)) { h ^= v; h = Math.imul(h, 16777619); } return h >>> 0; }
+const chk = (id, label, pass, detail) => ({ id, label, pass: !!pass, detail });
+const pct = (v) => (v * 100).toFixed(3) + " %";
+const PID = 41;
+const HANDLERS = {};
+function inject(type, cx, cy, extra) { HANDLERS[type]({ type, pointerId: PID, clientX: cx, clientY: cy, button: 0, pointerType: "mouse", shiftKey: false, synthetic: true, preventDefault() {}, ...extra }); }
+function pressKey(k, extra) { HANDLERS.keydown({ key: k, ctrlKey: false, metaKey: false, shiftKey: false, synthetic: true, preventDefault() {}, ...extra }); }
+function toClient(wx, wy) { const rc = $("gpu").getBoundingClientRect(), [x0, y0] = worldRect(); return [rc.left + (wx - x0) * cam.S / cam.dpr, rc.top + (wy - y0) * cam.Sy / cam.dpr]; }
+function clientToWorld(cx, cy) { const rc = $("gpu").getBoundingClientRect(), [x0, y0] = worldRect(); return [x0 + (cx - rc.left) * cam.dpr / cam.S, y0 + (cy - rc.top) * cam.dpr / cam.Sy]; }
+async function prepare(v, setup) {   // document reconstruit, caches vidés, vue posée, stabilisation L0
+  pause(); transport.follow = true; drag.active = false; drag.phase = ""; tool.kind = "none"; capture.req = null; history.length = 0; setSel([], 0);
+  buildModel(model.tier); buildScene(); uploadScene(); resetCache(); resetPages(); revision++;
+  setView(v); setMode("l0"); setup();
+  const fr = await settleAll(); if (fr < 0) throw new Error("la vue initiale n'a pas convergé en L0");
+}
+
+// ------------------------------------------------------------ oracles hors moteur (réimplémentés, pas d'appel aux fonctions du moteur)
+const oLevel = (dens) => { const sec = 1 / dens; for (const [L, s] of [[0, 1], [1, 0.1], [2, 0.01], [3, 0.001]]) if (s <= sec) return L; return 4; };
+const oOct = (s) => Math.ceil(Math.log2(s / 254) - 1e-9);
+// pages voulues pour une caméra : clips audio (force brute) qui touchent la région de tuiles élargie, chunks au niveau de l'octave
+function oracleWanted(c, mdl) {
+  const ox = oOct(c.S), oy = oOct(c.Sy), Tx = 2 ** -ox, Ty = 2 ** -oy, L = oLevel(254 * 2 ** ox), st = [48000, 4800, 480, 48, 1][L], span = st * 1024;
+  const t0 = (Math.floor(c.x0 / Tx) - 1) * Tx, t1 = (Math.floor(c.x1 / Tx) + 2 + (c.la ? 2 : 0)) * Tx, y0 = (Math.floor(c.y0 / Ty) - 1) * Ty, y1 = (Math.floor(c.y1 / Ty) + 2) * Ty, out = new Set();
+  mdl.clips.forEach((k, i) => {
+    if (k.video || k.track + 0.95 < y0 || k.track + 0.05 > y1) return;
+    const a = Math.max(0, Math.floor(t0 * 48000 - k.start)), b = Math.min(k.len, Math.ceil(t1 * 48000 - k.start));
+    for (let ch = Math.floor(a / span); a < b && ch * span < b; ch++) out.add((i * 5 + L) * 2097152 + ch);
+  });
+  return out;
+}
+// cellules de tuiles d'une frame journalisée (colonne d'avance incluse pendant la lecture suivie)
+function oracleCells(r) {
+  const ox = oOct(r.S), oy = oOct(r.Sy), Tx = 2 ** -ox, Ty = 2 ** -oy, out = [];
+  const a = Math.floor(r.x0 / Tx), b = Math.floor((r.x1 - 1e-12) / Tx) + (r.playing && r.la ? 1 : 0), c = Math.floor(r.y0 / Ty), d = Math.floor((r.y1 - 1e-12) / Ty);
+  for (let ty = c; ty <= d; ty++) for (let tx = a; tx <= b; tx++) out.push(ox + ":" + oy + ":" + tx + ":" + ty);
+  return out;
+}
+// cellules exactes d'une frame journalisée (niveau L, caméra d'affichage calée), colonne exacte d'avance incluse pendant la lecture suivie
+function oracleCellsEx(r, L) {
+  const out = [], a = Math.floor((r.x0 - L.ax) * L.S / 254 + 1e-6), b = Math.floor((r.x1 - L.ax) * L.S / 254 - 1e-6) + (r.playing && r.la ? 1 : 0);
+  const c = Math.floor((r.y0 - L.ay) * L.Sy / 254 + 1e-6), d = Math.floor((r.y1 - L.ay) * L.Sy / 254 - 1e-6);
+  for (let ty = c; ty <= d; ty++) for (let tx = a; tx <= b; tx++) out.push(L.id + ":" + (L.id + EXY) + ":" + tx + ":" + ty);
+  return out;
+}
+// ------------------------------------------------------------ netteté des bords (repris du check UC-S3 (e) de canvas-gpu-grid.html)
+// Clips visibles d'au moins 14 px de côté (géométrie exacte du modèle, hors moteur) : traversées horizontales à mi-hauteur (bords gauche
+// et droit) et verticales à mi-largeur (haut et bas), fenêtre de ±3 px autour du bord attendu ; couleurs extérieure et intérieure lues
+// dans la référence à 3–5 px du bord, uniformes sinon traversée ignorée (forme d'onde, vignette, voisin). Pixels « partiels » = à plus
+// de EDGE_PURE/255 de l'extérieur et de l'intérieur : 0 pour des bords calés. Écart max contre la référence (rendu direct calé du
+// modèle, formes d'onde comprises) sur toute l'image : ≤ EDGE_TOL/255.
+const EDGE_TOL = 8, EDGE_PURE = 4;
+async function readTiledTL() {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const buf = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder(), info = encodeTiled(enc, tex.createView(), "rgba8unorm", performance.now(), false);
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(buf.getMappedRange()).slice(); buf.unmap(); buf.destroy(); tex.destroy();
+  return { px, bpr, W, H, fmt: "rgba8unorm", hole: info.areas.aHole, exact: info.areas.aExact };
+}
+function edgeStatsTL(img, ref) {
+  const A = img.px, B = ref.px, bpr = img.bpr, W = img.W, H = img.H, [wx0, wy0] = worldRect(), S = cam.S, Sy = cam.Sy;
+  const dist = (P, o, c) => Math.max(Math.abs(P[o] - c[0]), Math.abs(P[o + 1] - c[1]), Math.abs(P[o + 2] - c[2]));
+  const t = { n: 0, part: 0, partMax: 0, refPart: 0, refPartMax: 0, skipped: 0, devMax: 0 };
+  const cross = (at, e, dir) => {
+    const o3 = at(e - 3 * dir), o4 = at(e - 4 * dir), i3 = at(e + 4 * dir), i4 = at(e + 5 * dir);
+    if (o4 < 0 || i4 < 0 || dist(B, o3, [B[o4], B[o4 + 1], B[o4 + 2]]) > EDGE_PURE || dist(B, i3, [B[i4], B[i4 + 1], B[i4 + 2]]) > EDGE_PURE) { t.skipped++; return; }
+    const cO = [B[o3], B[o3 + 1], B[o3 + 2]], cI = [B[i3], B[i3 + 1], B[i3 + 2]];
+    if (dist(B, o3, cI) <= EDGE_PURE) { t.skipped++; return; }
+    // couleurs pures de la fenêtre : extérieur, intérieur, et toute couleur de la référence présente sur au moins 2 pixels consécutifs
+    // (bande de couloir de 1 à 2 px entre la limite de piste et le clip) ; un pixel partiel n'est proche d'aucune
+    const pal = [cO, cI];
+    for (let q = -4; q <= 4; q++) { const a1 = at(e + q * dir), a2 = at(e + (q + 1) * dir); if (a1 >= 0 && a2 >= 0 && dist(B, a1, [B[a2], B[a2 + 1], B[a2 + 2]]) <= EDGE_PURE) pal.push([B[a1], B[a1 + 1], B[a1 + 2]]); }
+    const pure = (P, o) => pal.some((c) => dist(P, o, c) <= EDGE_PURE);
+    let pa = 0, pb = 0;
+    for (let q = -3; q <= 3; q++) { const o = at(e + q * dir); if (!pure(A, o)) pa++; if (!pure(B, o)) pb++; }
+    t.n++; t.part += pa; t.refPart += pb; t.partMax = Math.max(t.partMax, pa); t.refPartMax = Math.max(t.refPartMax, pb);
+  };
+  // clips (bords gauche et droit s'ils sont dans la vue ; haut et bas au milieu de la partie visible) et limites entre couloirs
+  for (let c = 0; c < model.clips.length; c++) {
+    const g = itemGeom(scene.clip0 + c, model), l = (g.x0 - wx0) * S, r = (g.x1 - wx0) * S, tp = (g.y0 - wy0) * Sy, b = (g.y1 - wy0) * Sy;
+    const vl = Math.max(l, 8), vr = Math.min(r, W - 8);
+    if (vr - vl < 14 || b - tp < 14 || tp < 8 || b > H - 8) continue;
+    const y = Math.floor((tp + b) / 2), x = Math.floor((vl + vr) / 2);
+    const row = (q) => (q < 0 || q >= W ? -1 : y * bpr + q * 4), col = (q) => (q < 0 || q >= H ? -1 : q * bpr + x * 4);
+    if (l >= 8) cross(row, Math.round(l), 1); if (r <= W - 8) cross(row, Math.round(r) - 1, -1);
+    cross(col, Math.round(tp), 1); cross(col, Math.round(b) - 1, -1);
+  }
+  for (let tr = 1; tr < TRACKS; tr++) {   // limite entre deux couloirs (couleurs différentes) : traversée verticale au quart de la vue
+    const yb = Math.round((tr - wy0) * Sy); if (yb < 8 || yb > H - 8) continue;
+    const col = (q) => (q < 0 || q >= H ? -1 : q * bpr + (W >> 2) * 4); cross(col, yb, 1);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = y * bpr + x * 4, e = Math.max(Math.abs(A[o] - B[o]), Math.abs(A[o + 1] - B[o + 1]), Math.abs(A[o + 2] - B[o + 2]));
+    if (e > t.devMax) { t.devMax = e; t.devAt = [x, y, [A[o], A[o + 1], A[o + 2]], [B[o], B[o + 1], B[o + 2]]]; }
+    if (e > EDGE_TOL) t.devN = (t.devN || 0) + 1;
+  }
+  return { n: t.n, skipped: t.skipped, partMean: t.part / Math.max(1, t.n), partMax: t.partMax, refPartMean: t.refPart / Math.max(1, t.n), refPartMax: t.refPartMax, devMax: t.devMax,
+    devAt: t.devAt, devN: t.devN || 0, width: cam.W / S, f: S / tileDens(octX()) };
+}
+async function edgeCheckTL() {
+  const out = [], S0 = cam.S, cx0 = cam.cx;
+  for (const z of [1, 2.3]) {
+    cam.S = S0 * z; cam.cx = cx0 + 0.37 / cam.S; cam.cy += 0.23 / cam.Sy;
+    const ex0 = stats.exactRastered, oc0 = stats.octRastered, st = await settleAll();
+    const [x0, y0] = worldRect(), v = { x0, y0, S: cam.S, Sy: cam.Sy, W: cam.W, H: cam.H };
+    const img = await readTiledTL(), ref = await renderRef(model, v, dispLevel(), tileDens(octX())), e = edgeStatsTL(img, ref);
+    e.settle = st; e.exact = img.exact; e.cost = { exact: stats.exactRastered - ex0, oct: stats.octRastered - oc0 };
+    // vignettes vidéo : séparateurs à seuil dur sur un temps interpolé en float32 ; une quasi-égalité peut déplacer un séparateur
+    // d'un pixel entre tuile et référence : au plus 0,01 % des pixels au-delà de EDGE_TOL (publiés)
+    e.ok = st > 0 && e.n >= 8 && e.devN <= 1e-4 * cam.W * cam.H && e.partMax <= e.refPartMax && e.partMean <= e.refPartMean + 0.05 && e.refPartMean <= 1 && e.exact > 0.999;   // réf. : une bande de couloir d'1 px compte comme partielle
+    out.push(e);
+  }
+  return { views: out, ok: out.every((e) => e.ok) };
+}
+const edgeTxtTL = (q) => q.views.map((e) => `vue de ${e.width.toFixed(2)} s (facteur écran/tuile ${e.f.toFixed(2)}) : ${e.n} traversées de bords de clips (${e.skipped} ignorées), pixels partiels moy. ${e.partMean.toFixed(2)} / max ${e.partMax} (réf. ${e.refPartMean.toFixed(2)} / ${e.refPartMax}), écart max image ${e.devMax}/255, ${e.devN} px au-delà de ${EDGE_TOL}/255 (tolérance 0,01 %, formes d'onde et vignettes comprises), aire exacte ${(e.exact * 100).toFixed(1)} %, arrêt : ${e.cost.exact} tuiles exactes, ${e.cost.oct} d'octave`).join(" ; ");
+const interp = (P, k) => { const i = Math.floor(k), f = k - i; return sig(P, i) + f * (sig(P, i + 1) - sig(P, i)); };
+
+const TESTS = {
+  // UC-L1 : la vue suit la lecture pendant 4 s
+  async L1() {
+    const t0 = 3600 + 17.3;
+    await prepare("mont", () => { transport.t = t0; const [r0, r1] = viewRows(); setCamY(r0 - 0.6, r1); cam.S = cam.W / 8; cam.cx = t0 + (0.5 - FOLLOW_AT) * cam.W / cam.S; });
+    const rec = recordPlayhead();
+    testLog = []; testLog.cover = true; trace.tiles = []; trace.on = true;
+    await nextFrame();                                   // frame de référence, avant la lecture
+    let L0 = null; for (const x of EX.values()) if (!x.dead) L0 = x;   // niveau exact de la vue stabilisée
+    const endSnap0 = stats.panEndSnaps;
+    play();
+    const samples = [], marks = [1, 2, 3, 3.9];
+    for (let g = 0; g < 3000 && (!transport.started || transport.t - t0 < 4); g++) {
+      if (marks.length && transport.t - t0 >= marks[0]) { marks.shift(); const cap = await captureNext(); const ref = await renderRef(model, cap.view, cap.L, cap.lod); samples.push({ t: cap.t, hole: cap.hole, ...cmpImg(cap, ref) }); }
+      else await nextFrame();
+    }
+    pause(); trace.on = false; rec.stop();
+    const log = testLog; testLog = null;
+    await nextFrame(); await nextFrame();
+    const lvlEnd = exactLevel(false), kept = !!(L0 && lvlEnd && lvlEnd.id === L0.id), endSnaps = stats.panEndSnaps - endSnap0;
+    // (a) couverture et images
+    const uncovered = log.reduce((s, r) => s + (r.uncovered || 0), 0), holeFrames = log.filter((r) => r.hole > 0).length, maxR = Math.max(...samples.map((s) => s.ratio));
+    // (b) oracle : cellules entrées dans la vue (ou colonne d'avance) après la frame de référence, chacune rastérisée une fois
+    // avec un niveau exact (vue stabilisée), cellules exactes à la caméra d'affichage calée ; sinon cellules d'octave
+    // obligatoires : cellules entrées dans la vue ; permises en plus : la colonne d'avance (demandée, rastérisée dès que ses pages sont là)
+    const cellsOf = (r, la = true) => L0 ? oracleCellsEx(la ? r : { ...r, la: 0 }, L0) : oracleCells(la ? r : { ...r, la: 0 });
+    const initial = new Set(cellsOf(log[0])), expSet = new Set(), mustSet = new Set();
+    for (const r of log.slice(1)) { for (const k of cellsOf(r)) if (!initial.has(k)) expSet.add(k); for (const k of cellsOf(r, false)) if (!initial.has(k)) mustSet.add(k); }
+    const counts = new Map(); for (const k of trace.tiles) counts.set(k, (counts.get(k) || 0) + 1);
+    const extra = [...counts.keys()].filter((k) => !expSet.has(k)).length, missing = [...mustSet].filter((k) => !counts.has(k)).length, dup = [...counts.values()].filter((n) => n > 1).length;
+    // (c) tête de lecture : x relevé dans la couche outils = (t0 + temps écoulé depuis la première frame de lecture) × échelle
+    const play0 = log.find((r) => r.playing), byF = new Map(log.map((r) => [r.f, r]));
+    let phN = 0, phBad = 0, phMax = 0;
+    for (const p of rec.log) { const r = byF.get(p.f); if (!r || !r.playing) continue; const tO = t0 + (r.now - play0.now) / 1000, xO = (tO - r.x0) * r.S, e = Math.abs(p.x - xO); phN++; phMax = Math.max(phMax, e); if (e > 0.5) phBad++; }
+    const played = log[log.length - 1].t - t0, follow = log.filter((r) => r.playing).every((r) => Math.abs((r.t - r.x0) * r.S - FOLLOW_AT * cam.W) < 1);
+    // (d) lecture qui défile = pan pur calé au pixel : 0 frame en octave, L_proto, repli ou trou ; niveau gardé, caméra calée à l'arrêt
+    const pl = log.filter((r) => r.playing).slice(1), panBad = pl.filter((r) => !(r.exact > 0.999) || r.lproto > 0 || r.fallback > 0 || r.hole > 0).length, snapped = pl.filter((r) => r.panSnap).length;
+    let fracMax = 0; if (L0) for (const r of pl) { const fx = (L0.ax - r.x0) * r.S; fracMax = Math.max(fracMax, Math.abs(fx - Math.round(fx))); }
+    const dOk = !!L0 && pl.length >= 100 && panBad === 0 && snapped === pl.length && fracMax < 1e-6 && kept && endSnaps > 0;
+    // (e) netteté des bords à l'arrêt (vue de L1 puis zoom ×2,3) contre la référence calée hors moteur
+    const ed = await edgeCheckTL();
+    return { test: "L1", checks: [
+      chk("a", "0 trou non déclaré, frames = rendu direct", uncovered === 0 && samples.length >= 4 && samples.every((s) => s.ratio < 0.005),
+        `${uncovered} points de grille non couverts et non déclarés sur ${log.length} frames, ${holeFrames} frame(s) avec trou déclaré ; ${samples.filter((s) => s.ratio < 0.005).length}/${samples.length} frames échantillonnées = référence, écart max ${pct(maxR)}`),
+      chk("b", "tuiles rastérisées = nouvelles colonnes (oracle)", extra === 0 && missing === 0 && dup === 0 && mustSet.size > 0,
+        `${trace.tiles.length} rasters pour ${mustSet.size} tuiles entrées dans la vue + ${expSet.size - mustSet.size} d'avance permises (${extra} hors oracle, ${missing} manquantes, ${dup} rastérisées plusieurs fois)`),
+      chk("c", "tête de lecture dans la couche outils, x = temps × échelle ± 0,5 px", phN >= log.length - 2 && phBad === 0 && follow && played >= 4,
+        `${phN} relevés, écart max ${phMax.toFixed(3)} px, ${phBad} au-delà de 0,5 px ; ${played.toFixed(2)} s jouées, vue qui suit : ${follow ? "oui" : "non"}`),
+      chk("d", "lecture qui défile = pan pur calé au pixel : 0 frame en octave, niveau gardé", dOk,
+        `${pl.length} frames de lecture : ${pl.length - panBad} entièrement en tuiles exactes, ${panBad} avec octave, L_proto, repli ou trou ; ${snapped}/${pl.length} calées (phase max ${fracMax.toExponential(1)} px) ; à l'arrêt : caméra ${endSnaps ? "calée" : "NON calée"}, niveau ${kept ? "gardé" : "NON gardé"}`),
+      chk("e", "bords des clips nets à l'arrêt, image = référence calée", ed.ok, edgeTxtTL(ed)),
+    ], rastered: trace.tiles.length, pages: pstats.installed, oracle: maxR, extra: { expected: expSet.size, rasters: trace.tiles.length, extraTiles: extra, missing, dup, uncovered, holeFrames, samples, phMax, frames: log.length, pan: { frames: pl.length, bad: panBad, snapped, fracMax, kept, endSnaps }, edges: ed } };
+  },
+
+  // UC-L2 : zoom de 6 h à ~100 échantillons sur un clip, en paliers
+  async L2() {
+    // clip cible : le plus long clip audio des pistes 6 à 17
+    let tc = 0; model.clips.forEach((k, i) => { if (!k.video && k.track >= 6 && k.track <= 17 && k.len > model.clips[tc].len) tc = i; });
+    const clip = model.clips[tc], tcs = (clip.start + Math.floor(clip.len * 0.37) + 0.5) / SR, rows = [clip.track - 1, clip.track + 2];
+    const widths = [MONT_DUR * 1.02, 1200, 120, 10, 1, 100 / SR], centers = [MONT_DUR / 2, tcs, tcs, tcs, tcs, tcs];
+    const camAt = (p) => { const S = cam.W / widths[p], Sy = cam.H / (rows[1] - rows[0]), cy = (rows[0] + rows[1]) / 2; return { x0: centers[p] - cam.W / S / 2, x1: centers[p] + cam.W / S / 2, y0: cy - cam.H / Sy / 2, y1: cy + cam.H / Sy / 2, S, Sy, la: false }; };
+    let wsMax = 0, wsSum = 0;
+    for (let p = 0; p < widths.length; p++) { const n = oracleWanted(camAt(p), model).size; wsMax = Math.max(wsMax, n); wsSum += n; }
+    const budgetPages = Math.ceil(wsMax * 1.3), saved = res.budget;
+    await prepare("mont", () => { res.budget = budgetPages * PAGE_BYTES; setCamY(rows[0], rows[1]); setCamX(centers[0], widths[0]); });
+    const ev0 = pstats.evictions, stale0 = pstats.stale, den0 = pstats.denied;
+    pstats.installLog = []; testLog = [];
+    const paliers = [];
+    const check = (p) => {
+      const ox = oOct(cam.S), oy = oOct(cam.Sy), Lexp = oLevel(254 * 2 ** ox), [x0, y0, x1, y1] = worldRect(), Tx = 2 ** -ox, Ty = 2 ** -oy;
+      let n = 0, bad = 0, absent = 0, prov = 0; const shown = new Set();
+      for (let ty = Math.floor(y0 / Ty); ty <= Math.floor((y1 - 1e-12) / Ty); ty++) for (let tx = Math.floor(x0 / Tx); tx <= Math.floor((x1 - 1e-12) / Tx); tx++) {
+        const t = cache.get(ox + ":" + oy + ":" + tx + ":" + ty); n++;
+        if (!t) { absent++; continue; } shown.add(t.L); if (t.L !== Lexp) bad++; if (t.prov || t.missing) prov++;
+      }
+      paliers.push({ p, width: widths[p], Lexp: LV_NAME[Lexp], shown: [...shown].map((L) => LV_NAME[L]).join("+"), tiles: n, bad, absent, prov, resident: res.map.size });
+    };
+    check(0);
+    for (let p = 1; p < widths.length; p++) {
+      const S0 = cam.S, S1 = cam.W / widths[p], c0 = cam.cx, F = 24;
+      for (let i = 1; i <= F; i++) { const k = i / F; cam.S = S0 * (S1 / S0) ** k; cam.cx = c0 + (centers[p] - c0) * Math.min(1, k * 1.5); await nextFrame(); }
+      cam.S = S1; cam.cx = centers[p];
+      const fr = await settleAll(); if (fr < 0) throw new Error(`palier ${p} non stabilisé`);
+      check(p);
+    }
+    // (c) au palier échantillons : tracé relu = signal procédural interpolé (oracle), colonne par colonne
+    const cap = await captureNext(), v = cap.view, P = sigParams(clip.seed), sw = cap.fmt.startsWith("bgra") ? 2 : 0;
+    // tuile exacte : 1 texel = 1 px (épaisseur du tracé : 0,75 texel de chaque côté)
+    const dy = cap.exact > 0.999 ? v.Sy : 254 * 2 ** oOct(v.Sy), expand = 0.75 * v.Sy / dy, yc = (clip.track + (BAND0 + BAND1) / 2 - v.y0) * v.Sy, amp = BAND_AMP * (BAND1 - BAND0) / 2 * v.Sy;
+    const wc = clip.wave.map((x) => x * 255), bc = clip.body.map((x) => x * 255);
+    let cols = 0, colBad = 0, errMax = 0;
+    for (let x = 4; x < v.W - 4; x++) {
+      const ka = (v.x0 + x / v.S) * SR - clip.start, kb = (v.x0 + (x + 1) / v.S) * SR - clip.start;
+      if (ka < 2 || kb > clip.len - 2) continue;
+      let lo = Math.min(interp(P, ka), interp(P, kb)), hi = Math.max(interp(P, ka), interp(P, kb));
+      for (let k = Math.ceil(ka); k <= Math.floor(kb); k++) { const s = sig(P, k); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+      const yt = yc - hi * amp - expand, yb = yc - lo * amp + expand;
+      // couverture par pixel : projection de la couleur sur le segment corps → onde ; centroïde et masse de la colonne
+      const dw = [wc[0] - bc[0], wc[1] - bc[1], wc[2] - bc[2]], dn = dw[0] * dw[0] + dw[1] * dw[1] + dw[2] * dw[2];
+      let mass = 0, mom = 0;
+      for (let y = Math.max(0, Math.floor(yc - amp - 6)); y < Math.min(v.H, Math.ceil(yc + amp + 6)); y++) {
+        const o = y * cap.bpr + x * 4, px = [cap.px[o + sw], cap.px[o + 1], cap.px[o + 2 - sw]];
+        const al = Math.max(0, Math.min(1, ((px[0] - bc[0]) * dw[0] + (px[1] - bc[1]) * dw[1] + (px[2] - bc[2]) * dw[2]) / dn));
+        if (al < 0.03) continue;
+        mass += al; mom += al * (y + 0.5);
+      }
+      cols++;
+      const e = mass > 0 ? Math.max(Math.abs(mom / mass - (yt + yb) / 2), Math.abs(mass - (yb - yt)) / 1.5) : Infinity;
+      errMax = Math.max(errMax, e); if (e > 1) colBad++;
+    }
+    const log = testLog; testLog = null;
+    const inst = pstats.installLog; pstats.installLog = null;
+    // (b) installations : chaque page publiée était voulue (oracle) pour la caméra de sa frame
+    const cacheW = new Map(); let staleInst = 0;
+    for (const e of inst) { const ck = e.f; if (!cacheW.has(ck)) cacheW.set(ck, oracleWanted(e.cam, model)); if (!cacheW.get(ck).has(e.key)) staleInst++; }
+    const maxBytes = Math.max(...log.map((r) => r.bytes)), budget = res.budget, ev = pstats.evictions - ev0;
+    res.budget = saved;
+    const aOk = paliers.every((q) => q.bad === 0 && q.absent === 0 && q.prov === 0);
+    return { test: "L2", checks: [
+      chk("a", "LOD affiché = LOD requis à chaque palier", aOk,
+        paliers.map((q) => `${q.width >= 60 ? (q.width / 60).toFixed(0) + " min" : q.width >= 1 ? q.width + " s" : Math.round(q.width * SR) + " éch."} : ${q.shown || "—"} (requis ${q.Lexp}, ${q.bad}/${q.tiles} tuiles ≠, ${q.absent} absentes, ${q.prov} provisoires)`).join(" ; ")),
+      chk("b", "budget respecté, évictions, 0 LOD obsolète publié", maxBytes <= budget && ev > 0 && staleInst === 0 && inst.length > 0,
+        `max ${(maxBytes / 1048576).toFixed(2)} Mio pour un budget de ${(budget / 1048576).toFixed(2)} Mio (${budgetPages} pages = 1,3 × le plus grand palier, ${wsSum} pages sur l'ensemble), ${ev} évictions, ${inst.length} pages publiées dont ${staleInst} hors oracle, ${pstats.stale - stale0} résultats obsolètes jetés, ${pstats.denied - den0} refusés`),
+      chk("c", "au palier échantillons, tracé = signal procédural", cols >= v.W * 0.9 && colBad === 0,
+        `${cols} colonnes vérifiées (${(v.W / v.S * SR).toFixed(0)} échantillons à l'écran) : centre du tracé à ± 1 px et épaisseur à ± 1,5 px du signal interpolé ; ${colBad} hors tolérance, écart max ${Number.isFinite(errMax) ? errMax.toFixed(2) : "∞"} (1 = limite)`),
+    ], rastered: stats.rasterTotal, pages: inst.length, oracle: NaN, extra: { paliers, budgetPages, wsMax, wsSum, maxBytes, evictions: ev, staleInst, installs: inst.length, cols, colBad, errMax, clip: tc } };
+  },
+
+  // UC-L3 : drag de 3 clips (montage) puis de 4 notes (piano roll) avec magnétisme, lecture en cours
+  async L3() {
+    const parts = [];
+    for (const part of ["mont", "pr"]) {
+      let picks = [];
+      await prepare(part, () => {
+        if (part === "mont") { setCamY(-1.2, TRACKS + 0.1); setCamX(3600 + 41.7, 120); }
+        else { setCamY(PR_Y + 30, PR_Y + 64); setCamX(1800 + 3.3, 16); }
+      });
+      transport.follow = false; transport.t = cam.cx - 0.2 * cam.W / cam.S; play();   // la tête de lecture traverse la vue, sans suivi
+      // éléments visibles près du centre : 3 clips audio de pistes différentes, ou 4 notes
+      const [x0, y0, x1, y1] = worldRect(), cx = (x0 + x1) / 2;
+      if (part === "mont") {
+        // 3 clips audio de pistes différentes (à partir de la piste 6) qui couvrent le centre de la vue ± 5 s
+        for (let tr = 6; tr < TRACKS - 3 && picks.length < 3; tr++) { const i = model.clips.findIndex((k) => k.track === tr && k.start / SR < cx + 5 && (k.start + k.len) / SR > cx - 5); if (i >= 0) picks.push(scene.clip0 + i); }
+      } else {
+        // notes entièrement visibles, au-dessus de toute autre note en leur centre (le clic les touche), 4 distinctes réparties
+        const cand = []; model.notes.forEach((n, i) => { const id = scene.note0 + i, g = itemGeom(id, model); if (g.x0 > x0 + 0.15 * (x1 - x0) && g.x1 < x0 + 0.85 * (x1 - x0) && g.y0 > y0 + 4 && g.y1 < y1 - 6 && itemAt((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2) === id) cand.push(id); });
+        for (let q = 0; q < 4 && cand.length >= 4; q++) picks.push(cand[Math.floor((q + 0.5) * cand.length / 4)]);
+      }
+      if (picks.length < 3) throw new Error("pas assez d'éléments visibles pour le test");
+      const pointOn = (id) => { const g = itemGeom(id, model), [a, , b] = worldRect(); return toClient(Math.max(g.x0, a) + Math.min(g.x1 - g.x0, b - Math.max(g.x0, a)) * 0.5, (g.y0 + g.y1) / 2); };
+      // sélection : clic puis Maj+clics
+      picks.forEach((id, q) => { const p = pointOn(id); inject("pointerdown", p[0], p[1], { shiftKey: q > 0 }); inject("pointerup", p[0], p[1], { shiftKey: q > 0 }); });
+      await nextFrame();
+      const selOk = sel.size === picks.length && picks.every((id) => sel.has(id));
+      const before = cloneModel(model), h0 = modelHash(model), s0 = sceneHash(), b0 = bvhHash(), hist0 = history.length, com0 = stats.commits;
+      const primary = picks[0], hp = pointOn(primary);
+      // trajectoire : +7,3 s et +2,4 pistes (montage), +1,37 s et −3,4 rangées (piano roll), en 40 frames
+      const DX = (part === "mont" ? 7.3 : 1.37) * cam.S / cam.dpr, DY = (part === "mont" ? 2.4 : -3.4) * cam.Sy / cam.dpr;
+      inject("pointerdown", hp[0], hp[1]); inject("pointermove", hp[0] + 4, hp[1] + 1);
+      for (let i = 0; i < 30 && drag.active && drag.phase !== "move"; i++) await nextFrame();
+      if (!drag.active || drag.phase !== "move") throw new Error("lift non terminé");
+      // oracle d'offset hors moteur, depuis le pointeur injecté et l'état cloné avant le drag : temps brut en échantillons, début de
+      // l'élément pressé magnétisé (jamais avant 0), rangées entières bornées aux pistes existantes
+      const grid = part === "mont" ? GRID_MONT : GRID_PR, posB = picks.map((id) => itemPos(id, before)), pStart = posB[0].start;
+      const rMin = -Math.min(...posB.map((p) => p.row)), rMax = (part === "mont" ? TRACKS : PR_ROWS) - 1 - Math.max(...posB.map((p) => p.row)), sMin = Math.min(...posB.map((p) => p.start));
+      const oOff = (p) => {
+        const raw = Math.round((p[0] - hp[0]) * cam.dpr / cam.S * SR), dr = Math.max(rMin, Math.min(rMax, Math.round((p[1] - hp[1]) * cam.dpr / cam.Sy)));
+        let dt = Math.round((pStart + raw) / grid) * grid - pStart; while (sMin + dt < 0) dt += grid;
+        return { raw, dt, dr };
+      };
+      // modèle attendu : clone d'avant le drag + offset de l'oracle sur les éléments choisis (jamais lu dans le moteur)
+      const shiftModel = (o) => { const m = cloneModel(before); picks.forEach((id, q) => setItemPos(id, posB[q].start + o.dt, posB[q].row + o.dr, m)); return m; };
+      const tPlay0 = transport.t, samples = [], SAMP = new Set([10, 20, 30, 40]);
+      let last = hp;
+      for (let i = 1; i <= 40; i++) {
+        const k = i / 40, e = k * k * (3 - 2 * k); last = [hp[0] + DX * e, hp[1] + DY * e + 6 * Math.sin(Math.PI * k)]; inject("pointermove", last[0], last[1]);
+        if (!SAMP.has(i)) { await nextFrame(); continue; }
+        // frame échantillonnée : offset utilisé par le moteur = oracle du pointeur injecté, image = référence du modèle attendu
+        const cap = await captureNext(), o = oOff(last);
+        const offOk = cap.off.raw === o.raw && cap.off.snapped === o.dt && cap.off.dr === o.dr && cap.ids.length === picks.length && picks.every((id) => cap.ids.includes(id));
+        const ref = await renderRef(shiftModel(o), cap.view, cap.L, cap.lod);
+        samples.push({ i, hole: cap.hole, offOk, oracle: o, engine: { ...cap.off }, ...cmpImg(cap, ref) });
+      }
+      const during = drag.tile_rasters_during_drag, liftTiles = drag.lift_tiles, intact = modelHash(model) === h0 && sceneHash() === s0 && bvhHash() === b0;
+      // oracle des positions au drop
+      const oD = oOff(last), dtO = oD.dt, drO = oD.dr, exp = shiftModel(oD);
+      inject("pointerup", last[0], last[1]);
+      const tPlay1 = transport.t;
+      await settleAll();
+      let posBad = 0, offGrid = 0, others = 0; const badList = [];
+      for (const id of picks) { const p0 = itemPos(id, before), p1 = itemPos(id, model); if (p1.start !== p0.start + dtO || p1.row !== p0.row + drO) { posBad++; badList.push({ id, p0, p1 }); } }
+      if (itemPos(primary, model).start % grid !== 0) offGrid++;
+      const pickSet = new Set(picks);
+      for (let id = scene.clip0; id <= scene.N; id++) if (!pickSet.has(id)) { const a = itemPos(id, before), b = itemPos(id, model); if (a.start !== b.start || a.row !== b.row) others++; }
+      const oneTx = stats.commits - com0 === 1 && history.length === hist0 + 1;
+      // après drop : scène = réencodage du modèle attendu (bit à bit), frame présentée = rendu direct du modèle attendu (hors moteur)
+      const sceneBad = sceneDiff(exp), capD = await captureNext(), imgD = { hole: capD.hole, ...cmpImg(capD, await renderRef(exp, capD.view, capD.L, capD.lod)) };
+      const img1 = await runOracle();   // cohérence du cache (tuilé = direct), pas un oracle de justesse
+      // (c) undo : modèle et scène identiques bit à bit à l'état d'avant le drag, frame = rendu de l'état d'avant
+      pressKey("z", { ctrlKey: true }); await settleAll();
+      const h1 = modelHash(model), s1 = sceneHash(), capU = await captureNext(), imgU = { hole: capU.hole, ...cmpImg(capU, await renderRef(before, capU.view, capU.L, capU.lod)) }, img2 = await runOracle();
+      pause();
+      parts.push({ part, selOk, n: picks.length, during, liftTiles, intact, samples, dtO, drO, posBad, offGrid, others, oneTx, sceneBad: sceneBad.length, sceneBadIds: sceneBad.slice(0, 8), imgD, img1, imgU, img2,
+        undoOk: h1 === h0 && s1 === s0, playheadMoved: tPlay1 - tPlay0, badList, off: drag.last && drag.last.off, picks });
+    }
+    const P = (k) => parts.map(k);
+    const lbl = (q) => q.part === "mont" ? "montage" : "piano roll";
+    return { test: "L3", checks: [
+      chk("a", "positions après drop = grille (oracle), scène et frame = modèle attendu", parts.every((q) => q.selOk && q.posBad === 0 && q.offGrid === 0 && q.others === 0 && q.oneTx && q.sceneBad === 0 && q.imgD.ratio < 0.005 && q.imgD.hole === 0 && q.img1.pass),
+        P((q) => `${lbl(q)} : ${q.n} éléments, offset oracle ${q.dtO} éch. (${(q.dtO / SR).toFixed(3)} s) et ${q.drO} rangée(s), modèle : ${q.posBad} mal placés, début pressé ${q.offGrid ? "HORS" : "sur la"} grille, ${q.others} autres modifiés, ${q.oneTx ? "1 transaction" : "transactions ≠ 1"} ; scène : ${q.sceneBad} nœud(s) ≠ réencodage du modèle attendu ; frame après drop contre rendu du modèle attendu ${pct(q.imgD.ratio)} ; cohérence tuilé/direct ${pct(q.img1.ratio)}`).join(" ; ")),
+      chk("b", "drag par lift : 0 raster, offset = pointeur, frames = référence", parts.every((q) => q.during === 0 && q.liftTiles > 0 && q.intact && q.samples.length === 4 && q.samples.every((s) => s.offOk && s.ratio < 0.005 && s.hole === 0)),
+        P((q) => `${lbl(q)} : ${q.during} raster(s) pendant le drag (lift ${q.liftTiles}), modèle/scène/BVH ${q.intact ? "intacts" : "MODIFIÉS"}, offset moteur = oracle du pointeur sur ${q.samples.filter((s) => s.offOk).length}/4 frames, ${q.samples.filter((s) => s.ratio < 0.005).length}/4 frames = rendu du modèle attendu (max ${pct(Math.max(...q.samples.map((s) => s.ratio)))}), tête de lecture +${q.playheadMoved.toFixed(2)} s`).join(" ; ")),
+      chk("c", "undo bit à bit", parts.every((q) => q.undoOk && q.imgU.ratio < 0.005 && q.imgU.hole === 0 && q.img2.pass), P((q) => `${lbl(q)} : hash modèle et scène ${q.undoOk ? "identiques" : "DIFFÉRENTS"}, frame contre rendu de l'état d'avant ${pct(q.imgU.ratio)}, cohérence tuilé/direct ${pct(q.img2.ratio)}`).join(" ; ")),
+    ], rastered: parts.reduce((s, q) => s + q.during, 0), pages: pstats.installed, oracle: Math.max(...parts.flatMap((q) => [q.imgD.ratio, ...q.samples.map((s) => s.ratio)])), extra: { parts } };
+  },
+};
+const ALL_TESTS = ["L1", "L2", "L3"];
+const BUG_LABEL = { L1: "vue invalidée", L2: "LOD 1 s", L3: "magnétisme au rendu", L3s: "scène périmée" };
+// défauts actifs d'un test (L3 en a deux : L3 et L3s) ; false si aucun
+function activeBugs(name) { const a = Object.keys(bugs).filter((k) => k.startsWith(name) && bugs[k]); return a.length ? a.join("+") : false; }
+async function runTest(name) {
+  setTestButtons(true); testBusy = true;
+  const t0 = performance.now();
+  try {
+    const res0 = await TESTS[name]();
+    res0.bug = activeBugs(name); res0.tier = model.tier; res0.pass = res0.checks.every((c) => c.pass); res0.totalMs = performance.now() - t0;
+    showTest(res0); return res0;
+  } catch (e) {
+    const r = { test: name, bug: activeBugs(name), pass: false, error: String(e && e.message || e), checks: [], totalMs: performance.now() - t0 };
+    showTest(r); return r;
+  } finally { setTestButtons(false); testBusy = false; testLog = null; trace.on = false; pstats.installLog = null; drag.keepUpper = false; }
+}
+function showTest(r) {
+  const el = $("v" + r.test);
+  el.className = "verdict " + (r.pass ? "ok" : "bad");
+  el.innerHTML = `<b>UC-${r.test} ${r.pass ? "conforme" : "non conforme"}</b>${r.bug ? ` (défaut injecté : ${r.bug.split("+").map((k) => BUG_LABEL[k]).join(", ")})` : ""}. ` +
+    (r.error ? `Erreur : ${r.error}` : r.checks.map((c) => `(${c.id}) ${c.pass ? "✓" : "✗"} ${c.label} : ${c.detail}.`).join(" ")) + ` Durée ${fmtMs(r.totalMs)} ms (indicative, à calibrer).`;
+  const tr = document.createElement("tr");
+  tr.innerHTML = [`UC-${r.test}`, r.bug ? "oui" : "non", r.pass ? "conforme" : "non conforme", r.checks.map((c) => c.id + (c.pass ? "✓" : "✗")).join(" "),
+    r.rastered ?? "—", r.pages ?? "—", Number.isFinite(r.oracle) ? (r.oracle * 100).toFixed(3) + " %" : "—", (r.totalMs / 1000).toFixed(1) + " s"].map((x) => `<td>${x}</td>`).join("");
+  $("testTable").tBodies[0].appendChild(tr);
+}
+function setTestButtons(busy) { for (const id of ["btnL1", "btnL2", "btnL3", "btnAll", "btnOracle"]) $(id).disabled = busy; }
+
+// ============================================================ panneaux
+const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+const fmtPct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + " %" : "—";
+const MiB = (b) => (b / 1048576).toFixed(1) + " Mio";
+const MODE_LABEL = { l0: "L0 tuilé", lproto: "L_proto", direct: "Direct" };
+function fmtSpan(s) { return s >= 3600 ? (s / 3600).toFixed(2) + " h" : s >= 60 ? (s / 60).toFixed(1) + " min" : s >= 1 ? s.toFixed(2) + " s" : s * SR >= 1000 ? (s * 1000).toFixed(1) + " ms" : (s * SR).toFixed(0) + " éch."; }
+function updatePanels() {
+  const r = tele.last; if (!r) return;
+  const L = dispLevel();
+  $("hudChips").innerHTML = [`<b>${MODE_LABEL[mode]}</b>`, `vue ${fmtSpan(cam.W / cam.S)}`, `LOD ${LV_NAME[L]}`, `${Math.round(1000 / Math.max(1, avgDt()))} ips`, `▶ ${fmtTime(transport.t, 0.01)}`].map((c) => `<span class="chip">${c}</span>`).join("");
+  const bars = [["--ok", r.aL0], ["--warn", r.aLproto], ["--fallback", r.aFallback], ["--bad", r.aHole]];
+  $("areaBar").innerHTML = bars.map(([v, a]) => `<span style="width:${(a * 100).toFixed(2)}%;background:var(${v})"></span>`).join("");
+  const T = 1000 / hzEst;
+  $("tele").innerHTML = [
+    ["CPU critique", `${fmtMs(r.cpuMs)} ms · cible ${(0.75 * T).toFixed(2)} (à calibrer)`],
+    ["GPU (timestamps)", hasTS ? `${fmtMs(r.gpuMs)} ms` : "not_measured"],
+    ["Octaves x · y", `${octX()} · ${octY()}`],
+    ["Aire L0 / L_proto / repli / trou", `${fmtPct(r.aL0)} / ${fmtPct(r.aLproto)} / ${fmtPct(r.aFallback)} / ${fmtPct(r.aHole)}`],
+    ["Aire en tuiles exactes · niveaux", `${fmtPct(r.aExact)} · ${stats.exactLevels} créés · ${stats.exactRastered.toLocaleString("fr-FR")} tuiles exactes, ${stats.octRastered.toLocaleString("fr-FR")} d'octave`],
+    ["Pan pur et lecture : frames · calées · fins calées", `${stats.panFrames.toLocaleString("fr-FR")} · ${stats.panSnapped.toLocaleString("fr-FR")} · ${stats.panEndSnaps}${r.pan ? " (en cours)" : ""}`],
+    ["Tuiles rastérisées (frame) · segments", `${r.tilesRaster} · ${r.segs}`],
+    ["File · en vol · en attente de pages", `${r.queue} · ${r.inflight} · ${stats.tilesWaiting}`],
+    ["Slots atlas", `${cache.size} / ${G.slots}`],
+    ["Tuiles provisoires · refaites", `${stats.provTiles} · ${stats.provRedo}`],
+    ["Révision · transactions", `${revision} · ${stats.commits}`],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const per = [0, 0, 0, 0, 0]; for (const e of res.map.values()) per[e.L]++;
+  const tot = Math.max(1, res.budget / PAGE_BYTES);
+  $("lodBar").innerHTML = per.map((n, L) => `<span style="width:${(n / tot * 100).toFixed(2)}%;background:${LV_COLOR[L]}"></span>`).join("");
+  $("resTitle").textContent = `${MiB(res.map.size * PAGE_BYTES)} / ${MiB(res.budget)}`;
+  $("resInfo").innerHTML = [
+    ["Pages résidentes", `${res.map.size} (${per.join(" · ")})`],
+    ["Voulues · en file · en vol", `${pagesWanted.size} · ${pq.size} · ${pin.size}`],
+    ["Max observé", MiB(res.maxBytes)],
+    ["Publiées · évictions", `${pstats.installed} · ${pstats.evictions}`],
+    ["Obsolètes jetées · refusées (budget)", `${pstats.stale} · ${pstats.denied}`],
+    ["Annulées · uploads", `${pstats.cancelled} · ${MiB(pstats.uploads)}`],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("transportInfo").textContent = `${transport.playing ? "lecture" : "arrêt"} · ${fmtTime(transport.t, 0.01)}`;
+  $("btnPlay").textContent = transport.playing ? "Pause" : "Lecture";
+}
+function updateDocInfo() {
+  $("sceneInfo").textContent = `${scene.N.toLocaleString("fr-FR")} nœuds · ${scene.buildMs.toFixed(0)} ms`;
+  const audio = model.clips.filter((c) => !c.video).length;
+  $("docInfo").innerHTML = [["Clips", `${model.clips.length.toLocaleString("fr-FR")} (${audio.toLocaleString("fr-FR")} audio)`], ["Notes", model.notes.length.toLocaleString("fr-FR")],
+    ["Sélection", sel.size ? `${sel.size} élément(s)` : "aucune"]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+const dtHist = []; function avgDt() { return dtHist.length ? dtHist.reduce((a, b) => a + b, 0) / dtHist.length : 16.7; }
+setInterval(() => { if (tele.last) { dtHist.push(tele.last.dt); if (dtHist.length > 30) dtHist.shift(); } }, 100);
+const MODE_NOTES = {
+  l0: "Chaque cellule visible est servie par une tuile de l'octave courante (une octave par axe : le temps et les pistes zooment séparément). Une tuile absente est remplacée par une tuile valide d'une autre octave en x, sinon comptée comme trou.",
+  lproto: "Pendant le geste, les nouvelles tuiles sont demandées à l'octave x inférieure. Les tuiles L0 présentes ne sont jamais dégradées. 50 ms après le dernier événement, retour en L0.",
+  direct: "Pas de cache de tuiles : tous les nœuds visibles et leurs formes d'onde (au LOD de l'octave courante) sont redessinés à chaque frame. Sert de référence pour l'oracle.",
+};
+function setMode(m) {
+  mode = m; for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("modeNote").textContent = MODE_NOTES[m];
+}
+function setView(v, keepCam) {
+  view = v; for (const b of $("viewSeg").children) b.setAttribute("aria-pressed", String(b.dataset.view === v));
+  if (!keepCam) homeView();
+  setSel([], 0);
+}
+
+// ============================================================ redimensionnement et entrée
+function resize() {
+  const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  const kx = cam.W > 1 ? cam.S / cam.W : 0, ky = cam.H > 1 ? cam.Sy / cam.H : 0;
+  cam.dpr = dpr; cam.W = W; cam.H = H;
+  for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
+  if (kx) { cam.S = kx * W; cam.Sy = ky * H; } else homeView();
+}
+// Gestes : "pan" (vue), "press" (élément, devient "drag" au-delà de 3 px). Les mêmes fonctions servent aux tests (événements synthétiques).
+function bindInput() {
+  const el = $("gpu");
+  const onDown = (e) => {
+    if (testBusy && !e.synthetic) return;
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointeur synthétique */ }
+    if (tool.kind === "drag") return;
+    if (tool.kind === "press") tool.kind = "pan";
+    input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); input.dragging = true; tool.kind = "pan"; return; }
+    input.px = e.clientX; input.py = e.clientY; input.moved = false;
+    const [wx, wy] = clientToWorld(e.clientX, e.clientY), id = itemAt(wx, wy);
+    Object.assign(tool, { id, p0: [e.clientX, e.clientY], p1: [e.clientX, e.clientY], moved: false });
+    if (e.button === 1 || !id) { tool.kind = "pan"; input.dragging = true; input.lastEvent = performance.now(); return; }
+    const sameKind = !sel.size || itemKind([...sel][0]) === itemKind(id);
+    if (e.shiftKey && sameKind) { const n = new Set(sel); if (n.has(id)) n.delete(id); else n.add(id); setSel([...n], n.has(id) ? id : 0); tool.kind = sel.has(id) ? "press" : "none"; }
+    else { if (!sel.has(id)) setSel([id], id); else selPrimary = id; tool.kind = "press"; }
+    updateDocInfo();
+  };
+  const onMove = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    const evs = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+    const lastE = evs && evs.length ? evs[evs.length - 1] : e, cx = lastE.clientX, cy = lastE.clientY;
+    const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [cx, cy]);
+    if (tool.kind === "pan" || input.pointers.size > 1) {
+      input.lastEvent = performance.now();
+      if (input.pointers.size === 2) {
+        const [a, b] = [...input.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const rc = el.getBoundingClientRect(), mx = ((a[0] + b[0]) / 2 - rc.left) * cam.dpr, my = ((a[1] + b[1]) / 2 - rc.top) * cam.dpr;
+        if (input.pinchDist > 0) zoomAt(d / input.pinchDist, 1, mx, my); input.pinchDist = d; input.moved = true; return;
+      }
+      if (Math.abs(cx - input.px) + Math.abs(cy - input.py) > 3) input.moved = true;
+      cam.cx -= (cx - prev[0]) * cam.dpr / cam.S; cam.cy -= (cy - prev[1]) * cam.dpr / cam.Sy;
+      return;
+    }
+    tool.p1 = [cx, cy];
+    if (Math.abs(cx - tool.p0[0]) + Math.abs(cy - tool.p0[1]) > 3) tool.moved = true;
+    if (tool.kind === "press" && tool.moved && sel.size) { beginDrag(tool.p0, tool.id); tool.kind = "drag"; }
+    if (tool.kind === "drag") drag.ptr = [cx, cy];
+  };
+  const onUp = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.delete(e.pointerId);
+    if (tool.kind === "pan") { input.lastEvent = performance.now(); if (!input.pointers.size) { input.dragging = false; if (!input.moved && !e.shiftKey && !tool.id) setSel([], 0); tool.kind = "none"; updateDocInfo(); } return; }
+    if (input.pointers.size) return;
+    const cx = Number.isFinite(e.clientX) ? e.clientX : tool.p1[0], cy = Number.isFinite(e.clientY) ? e.clientY : tool.p1[1];
+    if (tool.kind === "drag" && drag.active) { drag.ptr = [cx, cy]; if (e.type === "pointercancel") cancelDrag(); else dropDrag(); }
+    tool.kind = "none"; input.dragging = false;
+  };
+  const onKey = (e) => {
+    if (testBusy && !e.synthetic) return;
+    if (e.key === " ") { if (e.preventDefault) e.preventDefault(); if (transport.playing) pause(); else play(); return; }
+    if (e.key === "Escape") { if (drag.active) { cancelDrag(); tool.kind = "none"; } else if (sel.size) setSel([], 0); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")) { if (e.preventDefault) e.preventDefault(); undo(); }
+  };
+  Object.assign(HANDLERS, { pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp, keydown: onKey });
+  for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) el.addEventListener(t, HANDLERS[t]);
+  if (typeof window.addEventListener === "function") window.addEventListener("keydown", onKey);
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (drag.active || testBusy) return;   // pas de zoom pendant un drag (0 raster de tuile)
+    const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+    const f = Math.exp(-(e.deltaY || e.deltaX) * (e.ctrlKey ? 0.012 : 0.0022));
+    if (e.shiftKey) zoomAt(1, f, sx, sy); else zoomAt(f, 1, sx, sy);
+    input.lastEvent = performance.now();
+  }, { passive: false });
+  new ResizeObserver(resize).observe($("stage"));
+}
+function bindUI() {
+  for (const b of $("modeSeg").children) b.addEventListener("click", () => setMode(b.dataset.mode));
+  for (const b of $("viewSeg").children) b.addEventListener("click", () => { if (!testBusy && !drag.active) setView(b.dataset.view); });
+  for (const b of $("tierSeg").children) b.addEventListener("click", () => {
+    if (testBusy || b.dataset.tier === model.tier) return;
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x === b));
+    $("sceneInfo").textContent = "génération…";
+    setTimeout(() => { buildModel(b.dataset.tier); buildScene(); uploadScene(); resetCache(); resetPages(); revision++; history.length = 0; setSel([], 0); updateDocInfo(); }, 20);
+  });
+  const ws = $("workersSel"), nw = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+  for (let i = 1; i <= 8; i++) { const o = document.createElement("option"); o.value = i; o.textContent = i; if (i === nw) o.selected = true; ws.appendChild(o); }
+  ws.addEventListener("change", () => { if (!testBusy) spawnWorkers(+ws.value); });
+  $("budgetSel").addEventListener("change", (e) => { res.budget = (+e.target.value) << 20; });
+  $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
+  $("optFollow").addEventListener("change", (e) => { transport.follow = e.target.checked; });
+  $("btnPlay").addEventListener("click", () => { if (transport.playing) pause(); else play(); });
+  $("btnHome").addEventListener("click", () => homeView());
+  $("btnClear").addEventListener("click", () => { resetCache(); resetPages(); });
+  for (const t of ALL_TESTS) {
+    $("bug" + t).addEventListener("change", (e) => { bugs[t] = e.target.checked; });
+    $("btn" + t).addEventListener("click", () => runTest(t).then(updateDocInfo));
+  }
+  for (const b of ["L1bilinOct", "L1panfrac"]) $("bug" + b).addEventListener("change", (e) => { bugs[b] = e.target.checked; resetCache(); });
+  $("bugL3s").addEventListener("change", (e) => { bugs.L3s = e.target.checked; });
+  $("btnAll").addEventListener("click", async () => { for (const t of ALL_TESTS) await runTest(t); updateDocInfo(); });
+  $("btnOracle").addEventListener("click", async () => { setTestButtons(true); try { showOracle(await runOracle(), $("oracleVerdict")); } finally { setTestButtons(false); } });
+}
+
+// ============================================================ perte de device : le modèle survit, les ressources sont recréées
+function onDeviceLost(info) {
+  stopped = true;
+  $("fatalTitle").textContent = "Device GPU perdu";
+  $("fatalMsg").innerHTML = `Raison : ${info.reason || "inconnue"} ${info.message ? "— " + info.message : ""}. Le modèle est intact (${model.clips.length} clips, ${model.notes.length} notes, révision ${revision}) ; tuiles et pages de formes d'onde sont à recréer. <br><br><button class="btn primary" id="btnRestore" type="button">Recréer les ressources GPU</button>`;
+  $("fatal").hidden = false;
+  $("btnRestore").addEventListener("click", async () => {
+    try { await initGPU(); } catch (e) { $("fatalMsg").textContent = e.message; return; }
+    $("fatal").hidden = true; stopped = false; lastNow = 0; requestAnimationFrame(frame);
+  });
+}
+
+// ============================================================ démarrage
+async function estimateHz() {
+  const ts = []; let prev = 0;
+  await new Promise((res0) => { const f = (t) => { if (prev) ts.push(t - prev); prev = t; ts.length < 40 ? requestAnimationFrame(f) : res0(); }; requestAnimationFrame(f); });
+  ts.sort((a, b) => a - b); const med = ts[Math.floor(ts.length / 2)] || 16.7;
+  hzEst = [60, 75, 90, 100, 120, 144, 165, 240].reduce((b, c) => Math.abs(1000 / c - med) < Math.abs(1000 / b - med) ? c : b, 60);
+  $("hzInfo").textContent = `écran ≈ ${hzEst} Hz (rAF) · T = ${(1000 / hzEst).toFixed(2)} ms`;
+}
+(async function main() {
+  setMode("l0"); bindUI();
+  try {
+    const tier = typeof location !== "undefined" && location.hash === "#nominal" ? "nominal" : "reduit";
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === tier));
+    buildModel(tier); buildScene(); updateDocInfo();
+    await initGPU();
+  } catch (e) {
+    $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
+  }
+  spawnWorkers(+$("workersSel").value || 3);
+  resize(); bindInput(); homeView();
+  await estimateHz();
+  requestAnimationFrame(frame);
+})();
+</script>
+<nav id="hubBar" aria-label="Menu des démos"><a id="hubBack" href="../">← Menu</a><span id="hubName">Timeline GPU</span></nav><style>#hubBar{position:fixed;z-index:2147483000;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 34px);padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));box-sizing:border-box;display:flex;align-items:center;gap:12px;background:#1b1e25;color:#c9ccd3;font:500 12.5px/1 "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.02em}#hubBack{color:#f6f7f4;text-decoration:none;padding:6px 10px;margin-left:-10px;border-radius:6px}#hubBack:hover{background:#2a43e0}#hubBack:focus-visible{outline:2px solid #8b9bff;outline-offset:1px}#hubName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><script>document.getElementById("hubBack").addEventListener("click",function(e){try{if(history.length>1&&document.referrer){e.preventDefault();history.back();}}catch(_){}});</script></body></html>

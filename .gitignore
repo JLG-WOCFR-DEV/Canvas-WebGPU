@@ -1,0 +1,5 @@
+node_modules/
+*.log
+.DS_Store
+calendar/vendor-build/uisdk.dev.js
+calendar/vendor-build/meta.json

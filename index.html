@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Canvas GPU fluide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Mise en page : un index éditorial, une ligne par démo, groupée par famille d'application ; même système que les démos (porcelaine, encre, outremer). */
+:root {
+  --bg: #f6f7f4;
+  --fg: #1b1e25;
+  --muted: #5d636f;
+  --rule: #dcdfd8;
+  --row-hover: #eceee8;
+  --accent: #2a43e0;
+  --accent-ink: #ffffff;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans Condensed", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d; --fg: #e8e9e4; --muted: #9aa0ab; --rule: #2b2f37; --row-hover: #1e2128; --accent: #7d8cff; --accent-ink: #11131a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181d; --fg: #e8e9e4; --muted: #9aa0ab; --rule: #2b2f37; --row-hover: #1e2128; --accent: #7d8cff; --accent-ink: #11131a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font: 400 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 40px; }
+header { display: grid; gap: 14px; padding-top: 44px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font: 600 clamp(36px, 6vw, 64px)/1.02 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; max-width: 62ch; color: var(--muted); font-size: 16px; }
+.req { margin: 0; font: 400 12.5px/1.5 var(--mono); color: var(--muted); }
+section { display: grid; gap: 4px; }
+h2 { margin: 0 0 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--fg);
+  font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+h2 span { font-weight: 400; color: var(--muted); letter-spacing: .04em; text-transform: none; }
+ol { list-style: none; margin: 0; padding: 0; }
+li + li { border-top: 1px solid var(--rule); }
+a.demo {
+  display: grid; grid-template-columns: 150px minmax(0, 1fr) 270px 52px 20px; align-items: baseline; gap: 20px;
+  padding: 16px 10px; margin: 0 -10px; color: inherit; text-decoration: none; border-radius: 6px;
+  transition: background-color .12s ease;
+}
+a.demo:hover { background: var(--row-hover); }
+a.demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.genre { font: 500 12px/1.3 var(--mono); letter-spacing: .04em; color: var(--muted); }
+.what { min-width: 0; display: grid; gap: 3px; }
+.name { font: 600 21px/1.15 var(--display); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tag { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); padding: 4px 6px 3px; border-radius: 3px; }
+.desc { color: var(--muted); }
+.proof { font: 400 12.5px/1.45 var(--mono); color: var(--fg); }
+.size { font: 400 12px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.go { color: var(--muted); font: 500 16px/1 var(--body); transition: transform .12s ease, color .12s ease; }
+a.demo:hover .go { color: var(--accent); transform: translateX(3px); }
+footer { color: var(--muted); font-size: 13px; max-width: 70ch; }
+@media (max-width: 860px) {
+  a.demo { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }
+  .genre { grid-column: 1 / -1; }
+  .what { grid-column: 1; }
+  .go { grid-column: 2; grid-row: 2; align-self: center; }
+  .proof { grid-column: 1; }
+  .size { grid-column: 1; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { a.demo, .go { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Canvas GPU fluide · 10 démos</div>
+    <h1>Un moteur, dix applications.</h1>
+    <p class="lede">Le même moteur WebGPU, essayé sur dix genres d'applications. Tuiles exactes à l'arrêt, texte net hors tuiles, invalidation limitée à ce qui change, et chaque résultat comparé à une référence calculée hors du moteur. Choisissez une démo ; la barre du haut ramène ici.</p>
+    <p class="req">Navigateur avec WebGPU requis (Chrome ou Edge récents).</p>
+  </header>
+
+  <section aria-labelledby="g1">
+    <h2 id="g1">Données et planification <span>4 démos</span></h2>
+    <ol>
+      <li><a class="demo" href="demos/calendar.html">
+        <span class="genre">Calendrier</span>
+        <span class="what"><span class="name">Calendrier continu <span class="tag">Dernière version</span></span>
+          <span class="desc">Année, mois, semaine et jour comme niveaux de zoom d'un seul espace. Palette ⌘K, agendas des autres, fuseaux Paris / New York, recherche visible sur toute l'année, assistant de créneau à 12 personnes, navigation au clavier et lecteur d'écran.</span></span>
+        <span class="proof">UC-C1…C19 · 51 défauts détectés</span>
+        <span class="size">1014 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/incidents.html">
+        <span class="genre">Supervision sécurité</span>
+        <span class="what"><span class="name">Main courante GPU</span>
+          <span class="desc">Un PC sécurité sur 7 jours : sites, agents, rondes et incidents en direct, heatmap au dézoom, relecture.</span></span>
+        <span class="proof">UC-I1…I3 · 730 incidents, 13 808 nœuds</span>
+        <span class="size">195 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/plan.html">
+        <span class="genre">Planning</span>
+        <span class="what"><span class="name">Planning d'équipes GPU</span>
+          <span class="desc">Agents en lignes, jours en colonnes. Déplacement des créneaux par lift, violations signalées en direct.</span></span>
+        <span class="proof">UC-T1…T3 · annulation au bit près</span>
+        <span class="size">207 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/grid.html">
+        <span class="genre">Tableur</span>
+        <span class="what"><span class="name">Canvas GPU Grille</span>
+          <span class="desc">Une feuille de calcul sur canvas : propagation des formules, heatmap quand les cellules passent sous le pixel.</span></span>
+        <span class="proof">UC-S1…S3 · filets calés au pixel</span>
+        <span class="size">139 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="g2">
+    <h2 id="g2">Création <span>3 démos</span></h2>
+    <ol>
+      <li><a class="demo" href="demos/design.html">
+        <span class="genre">Outil de design</span>
+        <span class="what"><span class="name">Canvas GPU Design</span>
+          <span class="desc">Un fichier de design système : artboards, composants et instances, sélection au lasso.</span></span>
+        <span class="proof">UC-D1…D3, M1…M3 · lasso de 1 000 instances</span>
+        <span class="size">178 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/timeline.html">
+        <span class="genre">Montage</span>
+        <span class="what"><span class="name">Timeline GPU</span>
+          <span class="desc">Une timeline de montage et un piano roll dans le même espace zoomable.</span></span>
+        <span class="proof">UC-L1…L3 · lecture qui défile sans re-raster</span>
+        <span class="size">165 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/graph.html">
+        <span class="genre">Éditeur nodal</span>
+        <span class="what"><span class="name">Graphe de nœuds GPU</span>
+          <span class="desc">Des nœuds à ports reliés par des courbes de Bézier, à la manière des éditeurs de shaders.</span></span>
+        <span class="proof">UC-G1…G3 · nœuds calés au pixel</span>
+        <span class="size">178 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="g3">
+    <h2 id="g3">Ingénierie <span>3 démos</span></h2>
+    <ol>
+      <li><a class="demo" href="demos/oxy.html">
+        <span class="genre">Découpe laser</span>
+        <span class="what"><span class="name">OXYPANEL Geometry Inspector</span>
+          <span class="desc">Un panneau acier découpé : import SVG, analyse des ponts, cotes nettes, calcul hors du fil principal.</span></span>
+        <span class="proof">UC-O1…O11 · 15 défauts détectés</span>
+        <span class="size">587 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/cad.html">
+        <span class="genre">CAO et PCB</span>
+        <span class="what"><span class="name">Canvas GPU CAO</span>
+          <span class="desc">Un plan d'étage et une carte de circuit imprimé, avec contrôle des règles d'isolement.</span></span>
+        <span class="proof">UC-C1…C3 · DRC en direct</span>
+        <span class="size">156 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+      <li><a class="demo" href="demos/perfo.html">
+        <span class="genre">Façade</span>
+        <span class="what"><span class="name">Studio de perforation</span>
+          <span class="desc">Une façade de panneaux Corten dont les perforations sont générées à partir d'une image en niveaux de gris.</span></span>
+        <span class="proof">UC-P1…P3 · géométrie vérifiée panneau par panneau</span>
+        <span class="size">109 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+    </ol>
+  </section>
+
+  <footer>Les tests intégrés à chaque démo tournent dans votre navigateur. Les mesures de fluidité n'ont de sens que sur votre machine : les bancs de développement utilisent un rendu WebGPU logiciel.</footer>
+</div>

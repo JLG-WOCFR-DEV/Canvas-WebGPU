@@ -1,0 +1,1926 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Canvas GPU Grille</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout : instrument de laboratoire — viewport GPU à gauche, colonne de panneaux à droite (empilés sous le viewport sur téléphone). */
+:root{
+  --bg:#e9ecef; --panel:#f6f7f8; --panel-2:#eef0f2; --line:#d3d8dd; --fg:#1b2026; --muted:#5d6670; --accent:#2a55c8; --accent-ink:#ffffff;
+  --ok:#2f8a57; --warn:#a87a12; --fallback:#8a4fa0; --bad:#c43d3d;
+  --font-ui:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.stage{position:relative;min-width:0;min-height:0;background:#e6e2db}
+#gpu,#chrome{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#chrome{pointer-events:none}
+.stage-hud{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{font-family:var(--font-data);font-size:11.5px;padding:3px 7px;border-radius:3px;background:rgba(18,21,24,.78);color:#e8ecef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:500;color:#9fc0ff}
+.stage-hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#3d4148;background:rgba(246,244,240,.85);padding:4px 8px;border-radius:3px;pointer-events:none}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
+.title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--fg);background:var(--panel-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12.5px;font-weight:500;background:var(--panel-2);color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.bar span{display:block;height:100%}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
+.verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th:first-child,td:first-child{text-align:left}
+select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
+.fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.fatal div{max-width:46ch;line-height:1.5}
+.fatal h2{margin:0 0 8px;font-size:18px}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto;height:auto;min-height:100%}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+  .sec,.title{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+/* Ajouts propres à la grille (les tokens et classes ci-dessus sont repris tels quels de P_VEC) */
+.tcase{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px dashed var(--line)}
+.tcase.first{border-top:0;padding-top:0}
+.tcase h3{margin:0;font-size:12.5px;font-weight:600}
+.tcase select{max-width:100%;min-width:0;flex:1 1 140px}
+.verdict small{color:var(--muted);font-size:11.5px}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="gpu" aria-label="Viewport WebGPU : feuille de calcul rendue sur canvas"></canvas>
+    <canvas id="chrome" aria-hidden="true"></canvas>
+    <div class="stage-hud" id="hudChips"></div>
+    <div class="stage-hint" id="hint">Glisser : déplacer · molette ou pincement : zoom · clic sur une cellule source : ×2 + 1 et propagation</div>
+    <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
+  </div>
+
+  <aside class="side" aria-label="Contrôles, télémétrie et tests">
+    <div class="title">
+      <h1>Feuille de calcul-canvas</h1>
+      <p>Grille de cellules sur le moteur P_VEC : formules en DAG, mise en forme conditionnelle, texte par atlas de glyphes à la taille exacte. Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    </div>
+
+    <section class="sec">
+      <h2>Grille <span id="sceneInfo">—</span></h2>
+      <div class="seg" role="group" aria-label="Palier de charge" id="tierSeg">
+        <button type="button" data-tier="s">200 × 50</button>
+        <button type="button" data-tier="m" aria-pressed="true">2 000 × 500</button>
+      </div>
+      <p class="note">Chaque cellule est un nœud rect et un texte court (nombre formaté, aligné à droite, tronqué avec « … »). Environ 88 % des cellules hors ligne 0 et colonne 0 valent f(gauche, haut) (MOD(gauche + haut + k ; 999 983), MOD(gauche + 2·haut + k ; 999 983) ou moyenne + k : les sommes modulo propagent tout changement dans le cône) ; profondeur du DAG bornée. Une cellule source est choisie pour avoir environ 5 % de la grille en dépendants transitifs.</p>
+      <div class="legend" id="rules"></div>
+    </section>
+
+    <section class="sec">
+      <h2>Piste de rendu</h2>
+      <div class="seg" role="group" aria-label="Piste de rendu" id="modeSeg">
+        <button type="button" data-mode="l0" aria-pressed="true">L0 tuilé</button>
+        <button type="button" data-mode="lproto">L_proto</button>
+        <button type="button" data-mode="direct">Direct</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optOverlay"> Afficher les tuiles</label>
+        <button type="button" class="btn" id="btnClear">Vider le cache</button>
+        <button type="button" class="btn" id="btnHome">Recadrer</button>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--ok)"></i>L0 courante</span>
+        <span><i style="background:var(--warn)"></i>L_proto (octave −1)</span>
+        <span><i style="background:var(--fallback)"></i>Repli autre octave</span>
+        <span><i style="background:var(--bad)"></i>Trou déclaré</span>
+        <span><i style="background:var(--accent)"></i>Tuile exacte (1:1)</span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Télémétrie <span id="hzInfo">—</span></h2>
+      <div class="bar" id="areaBar" aria-label="Répartition de l'aire visible"></div>
+      <dl class="kv" id="tele"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Tests <span>UC-S1 · UC-S2 · UC-S3</span></h2>
+      <div class="tcase first">
+        <h3>UC-S1 Propagation de formules</h3>
+        <p class="note">Modifie la cellule source, puis compare toutes les valeurs à un recalcul complet hors moteur, l'ensemble recalculé aux dépendants transitifs, les tuiles re-rastérisées aux cellules dont la couleur a changé (le texte n'est plus dans les tuiles), les glyphes affichés à l'oracle de texte, et l'image finale au rendu du modèle de référence.</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnS1">Lancer UC-S1</button>
+          <select id="defS1" aria-label="Défaut injecté pour UC-S1"><option value="">Sans défaut</option><option value="direct">Défaut : dépendants directs seulement</option></select>
+        </div>
+        <div class="verdict" id="vS1">Pas encore lancé.</div>
+      </div>
+      <div class="tcase">
+        <h3>UC-S2 Largeur de colonne = layout</h3>
+        <p class="note">Élargit la colonne 10 de 80 à 140 px. Positions contre un layout recalculé hors moteur, compteur de cellules déplacées, re-façonnage limité aux textes dont la troncature change, tuiles invalidées limitées aux colonnes ≥ 10.</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnS2">Lancer UC-S2</button>
+          <select id="defS2" aria-label="Défaut injecté pour UC-S2"><option value="">Sans défaut</option><option value="relayoutAll">Défaut : relayout de toute la grille</option><option value="noRetrunc">Défaut : texte non re-tronqué</option></select>
+        </div>
+        <div class="verdict" id="vS2">Pas encore lancé.</div>
+      </div>
+      <div class="tcase">
+        <h3>UC-S3 Heatmap au dézoom, texte au zoom</h3>
+        <p class="note">Dézoom continu jusqu'à la grille entière, arrêt en heatmap (cellules de 5 px), puis zoom continu jusqu'au texte lisible (cellules de 30 px) et jusqu'à des glyphes d'environ 100 px, en L_proto. Glyphes émis, couleurs et texte contre oracle, couverture de chaque frame, retour en L0, (d) netteté : chaque glyphe affiché contre l'atlas rastérisé à la taille exacte, calé au pixel, et (e) netteté des filets : transitions et écart par pixel contre le rendu direct à la même caméra.</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnS3">Lancer UC-S3</button>
+          <select id="defS3" aria-label="Défaut injecté pour UC-S3"><option value="">Sans défaut</option><option value="text6">Défaut : texte émis sous 6 px</option><option value="shift1">Défaut : glyphes décalés de 1 px</option><option value="inTile">Défaut : texte rastérisé dans les tuiles (ancien chemin)</option><option value="bigAtlas">Défaut : atlas unique agrandi</option><option value="bilinOct">Défaut : composition bilinéaire de l'octave</option></select>
+        </div>
+        <div class="verdict" id="vS3">Pas encore lancé.</div>
+      </div>
+      <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Palier</th><th>(a)</th><th>(b)</th><th>(c)</th><th>(d)</th><th>(e)</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Les cibles de temps sont affichées « à calibrer » et ne font jamais échouer un test : seuls les invariants et les oracles comptent.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Invalidation et travail</h2>
+      <dl class="kv" id="inval"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Oracle <span>tuilé contre direct</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnOracle">Comparer la vue actuelle</button></div>
+      <div class="verdict" id="oracleVerdict">Rend la vue actuelle en tuilé L0 et en direct à la même caméra, relit les deux images et compte les pixels qui divergent.</div>
+      <p class="note">Tolérance provisoire : moins de 0,5 % des pixels avec un écart de plus de 48/255 sur un canal. À l'arrêt, les tuiles affichées sont exactes (1 texel = 1 pixel, filets calés comme dans le direct) : l'image tuilée doit égaler le rendu direct. Pendant un geste, les tuiles d'octave (densité 1× à 2×) sont réduites en bilinéaire. Le texte est dessiné par la même passe directe sur les deux chemins.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Filets <span>octave · exacte · calage</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnFilets">Mesurer les filets</button></div>
+      <div class="tbl" id="filetOut"></div>
+      <p class="note">Fonds et bordures vivent dans des tuiles. Une tuile d'octave est rastérisée à une densité 1 à 2 fois celle de l'écran, puis réduite : un filet de 1 px s'y élargit et prend un halo, différent d'une colonne à l'autre selon la phase sous-pixel. Choix, d'après la mesure (bouton ci-dessus, trois facteurs écran/tuile ≈ 0,51, 0,7 et 0,99, comparés au rendu direct à la caméra exacte) : pendant un geste, tuiles d'octave composées en bilinéaire ; un filtre Catmull-Rom a été mesuré puis écarté, car il ne réduit pas la transition et ajoute des dépassements. À l'arrêt, les tuiles visibles sont re-rastérisées à l'échelle exacte de la caméra, sur une grille de 254 pixels ancrée au viewport, et lues texel à texel. Les bords de cellule y sont calés au pixel, comme dans le chemin direct : chaque filet a une largeur entière constante, au moins 1 px, quand le filet dépasse 0,5 px. Un déplacement d'un nombre entier de pixels garde le niveau exact. Chaque arrêt de zoom rastérise environ 20 tuiles de plus (256 Kio chacune, prises dans l'atlas commun) ; les tuiles d'octave restent en cache pour le geste suivant. Au début d'un geste, les filets perdent leur calage (saut ≤ 0,5 px).</p>
+    </section>
+
+    <section class="sec">
+      <h2>Ce que la démo ne prouve pas</h2>
+      <p class="note" id="limitsNote">La cadence est celle de requestAnimationFrame, pas celle de l'écran ; aucun p99 n'est certifié (quelques centaines de frames par test). Sur un rendu logiciel (SwiftShader), les temps ne mesurent pas la performance. Le rendu direct sert de référence, pas d'oracle indépendant. Filets : à l'arrêt seulement, ils sont nets et calés au pixel (tuiles exactes). Pendant un geste, ils restent réduits en bilinéaire depuis l'octave : un peu flous, d'épaisseur variable selon la phase. Le calage arrondit la largeur de tous les filets au même nombre entier de pixels (1,42 px donne 1 px, 1,5 px donne 2 px). Les bords de cellule bougent de 0,5 px au plus. Un filet de moins de 0,5 px n'est pas calé (heatmap). Texte : pas de MSDF (hors périmètre). Les glyphes ne sont pas dans les tuiles : une passe directe les dessine après le composite, à la caméra exacte, depuis un atlas Canvas 2D rastérisé à la hauteur de glyphe affichée arrondie au pixel physique (cache LRU de 6 tailles, 17 glyphes, sans mipmap, lu à 1:1), avec origine, ligne de base et avances calées au pixel (erreur ≤ 0,5 px, sans dérive). Pendant un geste, la taille en cache la plus proche est agrandie ou réduite en bilinéaire (flou transitoire) ; la taille exacte est rastérisée à la stabilisation. Au-delà de 256 px de glyphe, l'atlas est plafonné et agrandi en bilinéaire : le texte n'y est plus net. Police à chasse fixe, sans crénage ni hinting propre ; le rendu Canvas 2D dépend du navigateur. Le banc (sans Canvas 2D) utilise des glyphes procéduraux 5×7 générés à la taille exacte. Le texte n'apparaît qu'à partir de 12 px de hauteur de cellule à l'octave exacte, pour qu'aucun glyphe ne soit jamais affiché sous 6 px.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+// ============================================================ constantes
+const TIERS = {
+  s: { R: 200, C: 50, p: 0.88, dmax: 128, label: "200 × 50" },
+  m: { R: 2000, C: 500, p: 0.88, dmax: 512, label: "2 000 × 500" },
+};
+// layout en pixels de mise en page (px) ; le monde est normalisé par grid.wscale (plus grande dimension de la grille initiale)
+const COL_W = 80, ROW_H = 20, GAP = 1, PAD = 4, ADV = 8, GH = 14, MAXG = 16;
+const TEXT_TILE_PX = 24;   // texte émis si hauteur de cellule × densité de l'octave ≥ 24 texels (≥ 12 px à l'octave exacte, ≥ 6 px en repli)
+const HEAT_PX = 6, T_TOKEN = 1000, DEP_TARGET = 0.05;
+const RULES = [
+  { label: "v < T", hex: "#7FA6D6" },
+  { label: "T ≤ v < 100·T", hex: "#EFEBE2" },
+  { label: "v ≥ 100·T", hex: "#E39A6C" },
+];
+// jeu de glyphes : chiffres et séparateurs (le texte des cellules n'en utilise pas d'autres) ; 17 glyphes rastérisés par taille
+const GLYPHS = "0123456789,.-+ …%";
+const GIDX = {}; for (let q = 0; q < GLYPHS.length; q++) GIDX[GLYPHS[q]] = q;
+const G_SPACE = GIDX[" "];
+// Atlas de glyphes à la taille exacte : une texture r8 par hauteur de glyphe affichée (pixels physiques), cache LRU de quelques tailles,
+// sans mipmap, lue à 1:1. Au-delà de GLYPH_MAX_PX, la taille est plafonnée et le glyphe est agrandi en bilinéaire (déclaré).
+const GLYPH_MAX_PX = 256, ATLAS_LRU = 6;
+// Ancien chemin, gardé seulement pour les défauts injectables : atlas unique de 56 px de haut (police 48 px), 4 mipmaps
+const BIG_H = 56, BIG_MIPS = 4;
+const SHARP_TOL = 4, EDGE_MAX = 1.5;   // netteté : écart max par pixel (/255) contre la référence, largeur de transition de bord (px)
+const INK = [0.106, 0.125, 0.149];     // encre du texte (constante du shader de glyphes)
+const SLOT = 256, INNER = 254;
+const MAX_TILES_PER_FRAME = 24, MAX_INFLIGHT = 64, MAX_JOBS_ENCODED = 96;
+const IDX_CAP = 1 << 21, GLYPH_CAP = 1 << 18, MAX_COMPOSITE = 6000, GESTURE_END_MS = 50, TILE_MG = 3;
+const SCENE_BG = [0.78, 0.79, 0.8, 1];   // couleur du fond = couleur des lignes de grille
+// Filets nets. Pendant un geste : tuiles d'octave (densité 1× à 2× l'écran) composées avec le filtre compFilter (0 bilinéaire,
+// 1 Catmull-Rom). À l'arrêt : tuiles « exactes » rastérisées à l'échelle de la caméra, grille de texels alignée sur les pixels
+// (1 texel = 1 pixel, lecture texel à texel), et bords de cellule calés au pixel (filets de largeur entière constante) si le filet
+// fait au moins SNAP_MIN px. Les niveaux exacts ont des identifiants ≥ EXB dans les clés de tuile (« id:tx:ty »).
+const EXB = 1000, SNAP_MIN = 0.5, FILET_TOL = 8, FILET_PURE = 4;
+// compFilter = 0 retenu : le Catmull-Rom mesuré n'améliore pas la transition (max 3 à 5 px contre 2 à 4) et ajoute des dépassements.
+let exactOn = true, snapOn = true, compFilter = 0, hideText = false;
+const $ = (id) => document.getElementById(id);
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const RULE_RGB = RULES.map((r) => hex(r.hex));
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ============================================================ modèle de la feuille (autoritatif, indépendant du GPU)
+const scene = { N: 0, data: null, tier: "m", buildMs: 0 };
+// data : par nœud 12 floats = rect(x0,y0,x1,y1) color(r,g,b,a) params(kind, radius, stroke, 0) ; index 0 = fond ; nœud i+1 = cellule i (ordre ligne par ligne)
+const grid = { R: 0, C: 0, N: 0, wscale: 1, colW: null, colX: null, vals: null, op: null, kc: null, rule: null,
+  shapedG: null, shapedN: null, source: -1, srcDeps: 0, dirty: false, lastEdit: null };
+const work = { recalc_cells: 0, layout_cells: 0, shaped_cells: 0, glyphs_emitted: 0, tiles_rastered: 0, tiles_invalidated: 0 };
+const resetWork = () => { for (const k in work) work[k] = 0; };
+const round2 = (x) => Math.round(x * 100) / 100;
+const ruleOf = (v) => (v < T_TOKEN ? 0 : v < 100 * T_TOKEN ? 1 : 2);
+const capOf = (w) => Math.max(1, Math.floor((w - GAP - 2 * PAD) / ADV));
+const cellName = (i) => `L${Math.floor(i / grid.C) + 1}C${i % grid.C + 1}`;
+function fmtValue(v) {   // « 1 234 567,89 »
+  const s = Math.abs(v).toFixed(2), dot = s.indexOf("."), ip = s.slice(0, dot);
+  let g = ""; for (let q = 0; q < ip.length; q++) { if (q && (ip.length - q) % 3 === 0) g += " "; g += ip[q]; }
+  return (v < 0 ? "-" : "") + g + "," + s.slice(dot + 1);
+}
+// Formules : deux sommes modulo un premier (MOD de tableur) et une moyenne. Les sommes modulo ne contractent pas l'écart :
+// un changement de la source traverse tout le cône de dépendants. Les anciennes formules (moyenne, min, 0,9·max) amortissaient
+// le saut en quelques pas : 12 valeurs changeaient sur 50 616 dépendants, et un défaut de propagation passait presque inaperçu.
+const MOD_P = 999983;
+const modP = (x) => ((x % MOD_P) + MOD_P) % MOD_P;
+function formula(op, L, U, k) { return op === 1 ? modP(L + U + k) : op === 2 ? modP(L + 2 * U + k) : (L + U) / 2 + k; }
+function evalCell(i) {   // f(gauche, haut)
+  const L = grid.vals[i - 1], U = grid.vals[i - grid.C], k = grid.kc[i];
+  let v;
+  v = formula(grid.op[i], L, U, k);
+  grid.vals[i] = round2(v);
+}
+function layoutColumns() { const x = grid.colX; x[0] = 0; for (let c = 0; c < grid.C; c++) x[c + 1] = x[c] + grid.colW[c]; }
+function cellRectWorld(i) {
+  const C = grid.C, r = (i / C) | 0, c = i - r * C, ws = grid.wscale;
+  return [grid.colX[c] / ws, r * ROW_H / ws, (grid.colX[c + 1] - GAP) / ws, ((r + 1) * ROW_H - GAP) / ws];
+}
+function writeCellNode(i) {
+  const d = scene.data, o = (i + 1) * 12, C = grid.C, r = (i / C) | 0, c = i - r * C, ws = grid.wscale, col = RULE_RGB[grid.rule[i]];
+  d[o] = grid.colX[c] / ws; d[o + 1] = r * ROW_H / ws; d[o + 2] = (grid.colX[c + 1] - GAP) / ws; d[o + 3] = ((r + 1) * ROW_H - GAP) / ws;
+  d[o + 4] = col[0]; d[o + 5] = col[1]; d[o + 6] = col[2]; d[o + 7] = 1;
+  d[o + 8] = 0; d[o + 9] = 0; d[o + 10] = 0; d[o + 11] = 0;
+}
+// façonnage : texte affiché (tronqué à la capacité de la colonne) → indices de glyphes ; renvoie vrai si le texte affiché change
+function shapeCell(i) {
+  const s = fmtValue(grid.vals[i]), cap = capOf(grid.colW[i % grid.C]);
+  const t = s.length > cap ? s.slice(0, cap - 1) + "…" : s;
+  const o = i * MAXG; let changed = t.length !== grid.shapedN[i];
+  for (let q = 0; q < t.length; q++) { const g = GIDX[t[q]]; if (grid.shapedG[o + q] !== g) changed = true; grid.shapedG[o + q] = g; }
+  grid.shapedN[i] = t.length;
+  return changed;
+}
+function shapedText(i) { let s = ""; const o = i * MAXG; for (let q = 0; q < grid.shapedN[i]; q++) s += GLYPHS[grid.shapedG[o + q]]; return s; }
+
+function buildGrid(tierKey) {
+  const t0 = performance.now(), P = TIERS[tierKey], R = P.R, C = P.C, N = R * C, rnd = mulberry32(11);
+  Object.assign(grid, { R, C, N, colW: new Float64Array(C).fill(COL_W), colX: new Float64Array(C + 1), vals: new Float64Array(N), op: new Uint8Array(N),
+    kc: new Uint8Array(N), rule: new Uint8Array(N), shapedG: new Uint8Array(N * MAXG), shapedN: new Uint8Array(N), dirty: false, lastEdit: null });
+  layoutColumns();
+  grid.wscale = Math.max(grid.colX[C], R * ROW_H);
+  // DAG acyclique : une formule ne lit que gauche et haut ; profondeur (plus long chemin depuis une constante) ≤ dmax
+  const depth = new Uint16Array(N), lnMax = Math.log(5e6);
+  for (let i = 0; i < N; i++) {
+    const r = (i / C) | 0, c = i - r * C, u = rnd(), a = rnd(), b = rnd();
+    if (r > 0 && c > 0 && u < P.p) {
+      const dd = 1 + Math.max(depth[i - 1], depth[i - C]);
+      if (dd <= P.dmax) { grid.op[i] = 1 + Math.floor(a * 3); grid.kc[i] = 1 + Math.floor(b * 9); depth[i] = dd; evalCell(i); continue; }
+    }
+    grid.vals[i] = round2(Math.exp(a * lnMax));   // constante, log-uniforme sur [1, 5·10⁶]
+  }
+  // cellule source : parmi 40 constantes tirées au hasard, celle dont le nombre de dépendants transitifs est le plus proche de 5 % de N
+  const rs = mulberry32(5), mark = new Uint8Array(N), target = DEP_TARGET * N; let best = -1, bestN = -1;
+  for (let t = 0; t < 40; t++) {
+    let s; do { s = Math.floor(rs() * N); } while (grid.op[s]);
+    mark.fill(0); mark[s] = 1; let n = 0;
+    for (let i = s + 1; i < N; i++) if (grid.op[i] && (mark[i - 1] || mark[i - C])) { mark[i] = 1; n++; }
+    if (best < 0 || Math.abs(n - target) < Math.abs(bestN - target)) { best = s; bestN = n; }
+  }
+  grid.source = best; grid.srcDeps = bestN;
+  for (let i = 0; i < N; i++) { grid.rule[i] = ruleOf(grid.vals[i]); shapeCell(i); }
+  const d = new Float32Array((N + 1) * 12);
+  d.set([-1e3, -1e3, 1e3, 1e3, ...SCENE_BG, 0, 0, 0, 0], 0);
+  scene.N = N; scene.data = d; scene.tier = tierKey;
+  for (let i = 0; i < N; i++) writeCellNode(i);
+  bvh.build(d, N);
+  textRev++;
+  scene.buildMs = performance.now() - t0;
+}
+
+// ============================================================ BVH statique avec refit (index spatial)
+const bvh = {
+  build(d, N) {
+    const cap = 2 * N + 16;
+    this.bmin = new Float32Array(cap * 2); this.bmax = new Float32Array(cap * 2);
+    this.left = new Int32Array(cap); this.start = new Int32Array(cap); this.count = new Int32Array(cap); this.parent = new Int32Array(cap);
+    this.items = new Uint32Array(N); for (let i = 0; i < N; i++) this.items[i] = i + 1;
+    this.leafOf = new Int32Array(N + 1); this.d = d; this.n = 0;
+    const cx = new Float32Array(N + 1), cy = new Float32Array(N + 1);
+    for (let i = 1; i <= N; i++) { cx[i] = (d[i * 12] + d[i * 12 + 2]) * 0.5; cy[i] = (d[i * 12 + 1] + d[i * 12 + 3]) * 0.5; }
+    const stack = [[0, N, -1]];
+    while (stack.length) {
+      const [s, e, par] = stack.pop(); const id = this.n++;
+      this.parent[id] = par; if (par >= 0 && this.left[par] === -2) this.left[par] = id;
+      this.fitRange(id, s, e);
+      if (e - s <= 8) { this.left[id] = -1; this.start[id] = s; this.count[id] = e - s; for (let q = s; q < e; q++) this.leafOf[this.items[q]] = id; continue; }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      for (let q = s; q < e; q++) { const it = this.items[q]; mnx = Math.min(mnx, cx[it]); mxx = Math.max(mxx, cx[it]); mny = Math.min(mny, cy[it]); mxy = Math.max(mxy, cy[it]); }
+      const ax = (mxx - mnx) >= (mxy - mny), c = ax ? cx : cy, mid = ax ? (mnx + mxx) / 2 : (mny + mxy) / 2;
+      let i = s, j = e - 1;
+      while (i <= j) { if (c[this.items[i]] < mid) i++; else { const t = this.items[i]; this.items[i] = this.items[j]; this.items[j] = t; j--; } }
+      if (i === s || i === e) i = (s + e) >> 1;
+      this.left[id] = -2; this.count[id] = 0;
+      stack.push([i, e, id]); stack.push([s, i, id]);  // gauche dépilée en premier : left = premier enfant créé
+    }
+    this.right = new Int32Array(this.n);
+    this.size = new Int32Array(this.n);
+    for (let id = this.n - 1; id >= 0; id--) { this.size[id] += 1; if (this.parent[id] >= 0) this.size[this.parent[id]] += this.size[id]; }
+    for (let id = 0; id < this.n; id++) if (this.left[id] >= 0) this.right[id] = this.left[id] + this.size[this.left[id]];
+  },
+  fitRange(id, s, e) {
+    let a = 1e9, b = 1e9, c = -1e9, dd = -1e9; const d = this.d;
+    for (let q = s; q < e; q++) { const o = this.items[q] * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > dd) dd = d[o + 3]; }
+    this.bmin[id * 2] = a; this.bmin[id * 2 + 1] = b; this.bmax[id * 2] = c; this.bmax[id * 2 + 1] = dd;
+  },
+  unionChildren(id) {
+    const l = this.left[id], r = this.right[id];
+    this.bmin[id * 2] = Math.min(this.bmin[l * 2], this.bmin[r * 2]); this.bmin[id * 2 + 1] = Math.min(this.bmin[l * 2 + 1], this.bmin[r * 2 + 1]);
+    this.bmax[id * 2] = Math.max(this.bmax[l * 2], this.bmax[r * 2]); this.bmax[id * 2 + 1] = Math.max(this.bmax[l * 2 + 1], this.bmax[r * 2 + 1]);
+  },
+  refit(item) {   // après mutation d'un nœud : feuille puis remontée
+    let id = this.leafOf[item]; this.fitRange(id, this.start[id], this.start[id] + this.count[id]); let steps = 1;
+    id = this.parent[id];
+    while (id >= 0) { this.unionChildren(id); id = this.parent[id]; steps++; }
+    return steps;
+  },
+  refitAll() {   // après un relayout massif : les enfants ont des ids supérieurs au parent, un balayage descendant suffit
+    for (let id = this.n - 1; id >= 0; id--) { if (this.left[id] === -1) this.fitRange(id, this.start[id], this.start[id] + this.count[id]); else this.unionChildren(id); }
+    return this.n;
+  },
+  // rect query : écrit les items dans out à partir de off, renvoie le nouveau off
+  query(x0, y0, x1, y1, out, off, minSize = 0) {
+    const st = this.stack || (this.stack = new Int32Array(2048)); let sp = 0; st[sp++] = 0; const d = this.d;
+    while (sp) {
+      const id = st[--sp];
+      if (this.bmax[id * 2] < x0 || this.bmin[id * 2] > x1 || this.bmax[id * 2 + 1] < y0 || this.bmin[id * 2 + 1] > y1) continue;
+      if (this.left[id] === -1) {
+        for (let q = this.start[id], e = q + this.count[id]; q < e; q++) {
+          const it = this.items[q], o = it * 12;
+          if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue;
+          if (minSize > 0 && Math.max(d[o + 2] - d[o], d[o + 3] - d[o + 1]) < minSize) continue;
+          if (out) out[off] = it; off++;
+        }
+      } else { st[sp++] = this.left[id]; st[sp++] = this.right[id]; }
+    }
+    return off;
+  },
+};
+
+// ============================================================ état caméra et entrée
+const cam = { cx: 0.5, cy: 0.5, S: 1000, W: 1, H: 1, dpr: 1 };
+const input = { lastEvent: -1e9, dragging: false, moved: false, px: 0, py: 0, pointers: new Map(), pinchDist: 0 };
+let mode = "l0", overlay = false;
+let bug = "", testGesture = false, testBusy = false, frameLog = null, rasterLog = null, capture = null, highlight = null;
+const gridW = () => grid.colX[grid.C] / grid.wscale, gridH = () => grid.R * ROW_H / grid.wscale;
+const homeScale = () => Math.min(cam.W / gridW(), cam.H / gridH()) * 0.95;
+function goHome() { cam.cx = gridW() / 2; cam.cy = gridH() / 2; cam.S = homeScale(); }
+function worldRect() { const hw = cam.W / cam.S / 2, hh = cam.H / cam.S / 2; return [cam.cx - hw, cam.cy - hh, cam.cx + hw, cam.cy + hh]; }
+function clampZoom() { const h = homeScale(); cam.S = Math.min(Math.max(cam.S, h * 0.25), h * 256); }
+function zoomAt(factor, sx, sy) {   // sx, sy en pixels physiques
+  const wx = cam.cx + (sx - cam.W / 2) / cam.S, wy = cam.cy + (sy - cam.H / 2) / cam.S;
+  cam.S *= factor; clampZoom();
+  cam.cx = wx - (sx - cam.W / 2) / cam.S; cam.cy = wy - (sy - cam.H / 2) / cam.S;
+}
+const gestureActive = (now) => testGesture || input.dragging || input.pointers.size > 1 || (now - input.lastEvent) < GESTURE_END_MS;
+const cellPx = (S) => ROW_H / grid.wscale * S;   // hauteur d'une cellule en pixels pour une échelle S
+
+// ============================================================ GPU
+let adapter, device, ctx, canvasFormat, hasTS = false, limits;
+const G = {};   // ressources GPU, recréables depuis le modèle (INV-1)
+const WGSL_RASTER = /* wgsl */`
+struct Node { rect: vec4f, color: vec4f, params: vec4f };
+// snap : largeur du filet en pixels (0 = pas de calage) ; shift : décalage entier en pixels (tuiles exactes : origine = ancre caméra)
+struct Job { origin: vec2f, density: f32, snap: f32, size: vec2f, shift: vec2f };
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> idx: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+struct VOut { @builtin(position) pos: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) hs: vec2f,
+  @location(2) @interpolate(flat) color: vec4f, @location(3) @interpolate(flat) params: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let n = nodes[idx[ii]];
+  // Tuile exacte : (rect − ancre)·S calculé comme dans le chemin direct (mêmes opérations float32), puis décalage entier.
+  var q0 = (n.rect.xy - job.origin) * job.density;
+  var q1 = (n.rect.zw - job.origin) * job.density;
+  if (job.snap > 0.0) {
+    // calage au pixel : bord gauche/haut arrondi ; bord droit/bas ancré sur le bord arrondi de la cellule suivante moins le filet
+    // arrondi (≥ 1 px) : tous les filets ont la même largeur entière, quelle que soit la phase sous-pixel de la colonne
+    let gR = max(1.0, floor(job.snap + 0.5));
+    q0 = floor(q0 + vec2f(0.5));
+    q1 = floor(q1 + vec2f(job.snap + 0.5)) - vec2f(gR);
+  }
+  q0 = q0 - job.shift; q1 = q1 - job.shift;
+  // rect borné à la cible ± 8 px : sans cela, le nœud de fond (± 1 000 monde) donne des sommets à ~10⁸ px aux zooms extrêmes
+  // (1 M cellules, cellules de 143 px) et sa rastérisation float32 échoue (lignes de grille noires ; bug trouvé par le banc).
+  // Sans effet sur les rects sans arrondi (seul cas de la grille) : le bord borné tombe hors de la cible.
+  let p0 = max(q0, vec2f(-8.0));
+  let p1 = max(min(q1, job.size + vec2f(8.0)), p0);
+  let c = 0.5 * (p0 + p1);
+  let hsRaw = 0.5 * (p1 - p0);
+  let hs = max(hsRaw, vec2f(0.5));                       // formes sous-pixel : taille 1 px, alpha réduit à l'aire réelle
+  let shrink = min(vec2f(1.0), 2.0 * hsRaw);
+  var corners = array<vec2f, 6>(vec2f(-1., -1.), vec2f(1., -1.), vec2f(-1., 1.), vec2f(-1., 1.), vec2f(1., -1.), vec2f(1., 1.));
+  let e = hs + vec2f(1.0);
+  let lp = corners[vi] * e;
+  let px = c + lp;
+  var o: VOut;
+  o.pos = vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, 0.0, 1.0);
+  o.local = lp; o.hs = hs; o.color = vec4f(n.color.rgb, n.color.a * shrink.x * shrink.y); o.params = n.params;
+  return o;
+}
+fn sdBox(p: vec2f, b: vec2f, r: f32) -> f32 { let q = abs(p) - b + vec2f(r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn sdEll(p: vec2f, ab: vec2f) -> f32 { let k0 = length(p / ab); let k1 = length(p / (ab * ab)); return select(k0 * (k0 - 1.0) / k1, -min(ab.x, ab.y), k1 < 1e-6); }
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  var d: f32;
+  let m = min(i.hs.x, i.hs.y);
+  if (i.params.x < 0.5) { d = sdBox(i.local, i.hs, i.params.y * m); }
+  else if (i.params.x < 1.5) { d = sdEll(i.local, i.hs); }
+  else { let t = max(i.params.z * m, 0.5); d = abs(sdEll(i.local, i.hs) + t * 0.5) - t * 0.5; }
+  let a = i.color.a * clamp(0.5 - d, 0.0, 1.0);
+  return vec4f(i.color.rgb * a, a);
+}`;
+// glyphes : quads texturés lus dans un atlas r8 (couverture), encre constante, alpha prémultiplié.
+// Passe texte directe : rect en pixels écran entiers (origine 0, densité 1) ; misc.x = 1 si l'atlas est à la taille exacte du quad :
+// lecture texel à texel (textureLoad), copie 1:1 sans filtrage. Sinon (taille voisine pendant un geste, plafond, défauts) : bilinéaire.
+const WGSL_GLYPH = /* wgsl */`
+struct Glyph { rect: vec4f, uv: vec4f, misc: vec4f };
+struct Job { origin: vec2f, density: f32, pad0: f32, size: vec2f, pad1: vec2f };
+@group(0) @binding(0) var<storage, read> glyphs: array<Glyph>;
+@group(0) @binding(1) var<uniform> job: Job;
+@group(0) @binding(2) var gatlas: texture_2d<f32>;
+@group(0) @binding(3) var gsamp: sampler;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) exact: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let g = glyphs[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let px = (mix(g.rect.xy, g.rect.zw, k) - job.origin) * job.density - job.pad1;   // pad1 : décalage entier des tuiles exactes
+  var o: VOut;
+  o.pos = vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, 0.0, 1.0);
+  o.uv = mix(g.uv.xy, g.uv.zw, k); o.exact = g.misc.x;
+  return o;
+}
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  let s = textureSample(gatlas, gsamp, i.uv).r;
+  let dim = vec2i(textureDimensions(gatlas, 0));
+  let tc = clamp(vec2i(floor(i.uv * vec2f(dim))), vec2i(0), dim - vec2i(1));
+  let l = textureLoad(gatlas, tc, 0).r;
+  let a = select(s, l, i.exact > 0.5);
+  return vec4f(vec3f(0.106, 0.125, 0.149) * a, a);
+}`;
+const WGSL_COMPOSITE = /* wgsl */`
+struct Inst { dst: vec4f, uv: vec4f, misc: vec4f };
+@group(0) @binding(0) var<storage, read> insts: array<Inst>;
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
+@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var<uniform> scr: vec4f;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) filt: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = insts[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let p = mix(s.dst.xy, s.dst.zw, k);
+  var o: VOut;
+  o.pos = vec4f(p.x / scr.x * 2.0 - 1.0, 1.0 - p.y / scr.y * 2.0, 0.0, 1.0);
+  o.uv = mix(s.uv.xy, s.uv.zw, k); o.layer = i32(s.misc.x); o.filt = s.misc.z;
+  return o;
+}
+// misc.z : 0 bilinéaire ; 1 Catmull-Rom (9 lectures bilinéaires, positions bornées aux texels du slot de 256 : pas de fuite vers
+// le slot voisin ; le texel −1 hors bordure est remplacé par la bordure) ; 2 tuile exacte, lecture texel à texel (1:1)
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  let A = vec2f(textureDimensions(atlas, 0));
+  if (i.filt > 1.5) { return textureLoad(atlas, vec2i(floor(i.uv * A)), i.layer, 0); }
+  if (i.filt < 0.5) { return textureSampleLevel(atlas, samp, i.uv, i.layer, 0.0); }
+  let p = i.uv * A;
+  let tc = floor(p - vec2f(0.5)) + vec2f(0.5);
+  let f = p - tc;
+  let w0 = f * (vec2f(-0.5) + f * (vec2f(1.0) - 0.5 * f));
+  let w1 = vec2f(1.0) + f * f * (vec2f(-2.5) + 1.5 * f);
+  let w2 = f * (vec2f(0.5) + f * (vec2f(2.0) - 1.5 * f));
+  let w3 = f * f * (vec2f(-0.5) + 0.5 * f);
+  let w12 = w1 + w2;
+  let base = floor(p / 256.0) * 256.0;
+  let lo = base + vec2f(0.5); let hi = base + vec2f(255.5);
+  let t0 = clamp(tc - vec2f(1.0), lo, hi) / A;
+  let t3 = clamp(tc + vec2f(2.0), lo, hi) / A;
+  let t12 = clamp(tc + w2 / w12, lo, hi) / A;
+  var c = vec4f(0.0);
+  c += textureSampleLevel(atlas, samp, vec2f(t0.x, t0.y), i.layer, 0.0) * w0.x * w0.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t12.x, t0.y), i.layer, 0.0) * w12.x * w0.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t3.x, t0.y), i.layer, 0.0) * w3.x * w0.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t0.x, t12.y), i.layer, 0.0) * w0.x * w12.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t12.x, t12.y), i.layer, 0.0) * w12.x * w12.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t3.x, t12.y), i.layer, 0.0) * w3.x * w12.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t0.x, t3.y), i.layer, 0.0) * w0.x * w3.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t12.x, t3.y), i.layer, 0.0) * w12.x * w3.y;
+  c += textureSampleLevel(atlas, samp, vec2f(t3.x, t3.y), i.layer, 0.0) * w3.x * w3.y;
+  return clamp(c, vec4f(0.0), vec4f(1.0));
+}`;
+
+// ------------------------------------------------------------ atlas de glyphes (CPU) : Canvas 2D si disponible, sinon blocs 5×7 procéduraux
+const FONT57 = {
+  "0": "01110 10001 10011 10101 11001 10001 01110", "1": "00100 01100 00100 00100 00100 00100 01110",
+  "2": "01110 10001 00001 00010 00100 01000 11111", "3": "11111 00010 00100 00010 00001 10001 01110",
+  "4": "00010 00110 01010 10010 11111 00010 00010", "5": "11111 10000 11110 00001 00001 10001 01110",
+  "6": "00110 01000 10000 11110 10001 10001 01110", "7": "11111 00001 00010 00100 01000 01000 01000",
+  "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00010 01100",
+  ",": "00000 00000 00000 00000 00110 00100 01000", ".": "00000 00000 00000 00000 00000 01100 01100",
+  "-": "00000 00000 00000 11111 00000 00000 00000", "+": "00000 00100 00100 11111 00100 00100 00000",
+  " ": "00000 00000 00000 00000 00000 00000 00000", "…": "00000 00000 00000 00000 00000 00000 10101",
+  "%": "11001 11010 00010 00100 01000 01011 10011",
+};
+// Rastérisation de l'atlas à une hauteur de glyphe h (pixels physiques) : cellule de h × glyphW(h), 17 glyphes, couverture sur 8 bits.
+// Canvas 2D dans le navigateur ; dans le banc (Node, pas de Canvas 2D), repli procédural 5×7 généré lui aussi à la taille exacte,
+// en blocs entiers de b × b pixels : le banc teste le même chemin (une texture par taille, lecture 1:1).
+let g2d = null, g2cv = null;
+const glyphW = (h) => Math.max(1, Math.round(h * ADV / GH));
+function rasterGlyphs(h) {
+  const t0 = performance.now(), w = glyphW(h), n = GLYPHS.length, perRow = Math.max(1, Math.min(n, Math.floor(4096 / w))), rows = Math.ceil(n / perRow);
+  const AW = perRow * w, AH = rows * h, data = new Uint8Array(AW * AH), base = Math.round(h * 42 / 56);
+  if (g2d) {
+    g2cv.width = AW; g2cv.height = AH;   // remet aussi l'état du contexte à zéro
+    g2d.clearRect(0, 0, AW, AH); g2d.fillStyle = "#fff"; g2d.textAlign = "center"; g2d.textBaseline = "alphabetic";
+    g2d.font = `500 ${(h * 48 / 56).toFixed(3)}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;
+    for (let q = 0; q < n; q++) {
+      const x = (q % perRow) * w, y = Math.floor(q / perRow) * h;
+      g2d.save(); g2d.beginPath(); g2d.rect(x, y, w, h); g2d.clip(); g2d.fillText(GLYPHS[q], x + w / 2, y + base); g2d.restore();
+    }
+    const img = g2d.getImageData(0, 0, AW, AH).data;
+    for (let p = 0; p < AW * AH; p++) data[p] = img[p * 4 + 3];
+  } else {
+    const b = Math.max(1, Math.floor(Math.min(w / 6, h / 9))), ox = Math.floor((w - 5 * b) / 2), oy = Math.max(0, base - 7 * b);
+    for (let q = 0; q < n; q++) {
+      const rowsG = (FONT57[GLYPHS[q]] || FONT57[" "]).split(" "), cx = (q % perRow) * w, cy = Math.floor(q / perRow) * h;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (rowsG[r][c] === "1")
+        for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
+          const px = ox + c * b + x, py = oy + r * b + y;
+          if (px >= 0 && px < w && py < h) data[(cy + py) * AW + cx + px] = 255;
+        }
+    }
+  }
+  return { h, w, perRow, AW, AH, data, ms: performance.now() - t0 };
+}
+let glyphAtlas = null;   // { src } : source de rastérisation détectée au démarrage
+async function prepareGlyphAtlas() {
+  try { const cv = document.createElement("canvas"); if (cv && typeof cv.getContext === "function") { const g = cv.getContext("2d", { willReadFrequently: true }); if (g && typeof g.fillText === "function" && typeof g.getImageData === "function") { g2cv = cv; g2d = g; } } } catch (e) { g2d = null; }
+  if (g2d) { try { if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('500 48px "IBM Plex Mono"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* police de repli */ } }
+  glyphAtlas = { src: g2d ? "Canvas 2D" : "procédural 5×7" };
+}
+
+async function initGPU() {
+  if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+  adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("Aucun adaptateur WebGPU disponible sur cette machine.");
+  hasTS = adapter.features.has("timestamp-query");
+  device = await adapter.requestDevice({ requiredFeatures: hasTS ? ["timestamp-query"] : [], requiredLimits: {
+    maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1048576), maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1048576) } });
+  limits = device.limits;
+  device.lost.then((info) => { if (info.reason !== "destroyed") onDeviceLost(info); });
+  ctx = $("gpu").getContext("webgpu");
+  canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: canvasFormat, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  createResources();
+}
+
+function createResources() {
+  const A = Math.min(4096, limits.maxTextureDimension2D), layers = Math.min(A >= 4096 ? 2 : 8, limits.maxTextureArrayLayers);
+  G.A = A; G.layers = layers; G.perRow = A / SLOT; G.slots = G.perRow * G.perRow * layers;
+  G.atlas = device.createTexture({ size: [A, A, layers], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  G.layerViews = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1 }));
+  G.atlasView = G.atlas.createView({ dimension: "2d-array" });
+  G.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  G.uAlign = Math.max(256, limits.minUniformBufferOffsetAlignment);
+  G.jobBuf = device.createBuffer({ size: G.uAlign * (MAX_JOBS_ENCODED + 2), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.jobCPU = new Float32Array(G.uAlign / 4 * (MAX_JOBS_ENCODED + 2));
+  G.idxBuf = device.createBuffer({ size: IDX_CAP * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.idxCPU = new Uint32Array(IDX_CAP);
+  G.instBuf = device.createBuffer({ size: MAX_COMPOSITE * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.instCPU = new Float32Array(MAX_COMPOSITE * 12);
+  G.scrBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  // glyphes : tampon de la passe texte directe (liste d'instances en pixels écran, mise en cache) et tampon des glyphes en tuile (défaut « inTile »)
+  G.textBuf = device.createBuffer({ size: GLYPH_CAP * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.textCPU = new Float32Array(GLYPH_CAP * 12);
+  G.textIdx = new Uint32Array(IDX_CAP);
+  G.tileGlyphBuf = device.createBuffer({ size: GLYPH_CAP * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.tileGlyphCPU = new Float32Array(GLYPH_CAP * 12);
+  G.glyphSampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  const rasterMod = device.createShaderModule({ code: WGSL_RASTER }), compMod = device.createShaderModule({ code: WGSL_COMPOSITE }), glyphMod = device.createShaderModule({ code: WGSL_GLYPH });
+  G.rasterBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 32 } }] });
+  G.glyphBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 32 } },
+    { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } }] });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  G.rasterPipe = {}; G.glyphPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.rasterPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }),
+      vertex: { module: rasterMod, entryPoint: "vs" }, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+    G.glyphPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.glyphBGL] }),
+      vertex: { module: glyphMod, entryPoint: "vs" }, fragment: { module: glyphMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+  }
+  // l'ancien atlas unique (56 px, mipmappé) n'est utilisé que par les défauts injectables « atlas unique agrandi » et « texte dans les tuiles »
+  atlasLRU.forEach((e) => e.tex.destroy()); atlasLRU.clear(); textCache.key = "";
+  G.bigAtlas = makeAtlasEntry(rasterGlyphs(BIG_H), BIG_MIPS);
+  G.bigAtlas.bgTile = device.createBindGroup({ layout: G.glyphBGL, entries: [
+    { binding: 0, resource: { buffer: G.tileGlyphBuf } }, { binding: 1, resource: { buffer: G.jobBuf, size: 32 } },
+    { binding: 2, resource: G.bigAtlas.tex.createView() }, { binding: 3, resource: G.glyphSampler }] });
+  G.compPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.compPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: compMod, entryPoint: "vs" },
+      fragment: { module: compMod, entryPoint: "fs", targets: [{ format: fmt }] }, primitive: { topology: "triangle-list" } });
+  }
+  G.compBG = {};
+  for (const fmt in G.compPipe) G.compBG[fmt] = device.createBindGroup({ layout: G.compPipe[fmt].getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: G.instBuf } }, { binding: 1, resource: G.atlasView }, { binding: 2, resource: G.sampler }, { binding: 3, resource: { buffer: G.scrBuf } }] });
+  if (hasTS) {
+    G.qs = device.createQuerySet({ type: "timestamp", count: 2 });
+    G.qResolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    G.qRead = [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false }));
+  }
+  uploadScene();
+  resetCache();
+}
+function uploadScene() {
+  G.nodeBuf?.destroy();
+  G.nodeBuf = device.createBuffer({ size: scene.data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  G.rasterBG = device.createBindGroup({ layout: G.rasterBGL, entries: [
+    { binding: 0, resource: { buffer: G.nodeBuf } }, { binding: 1, resource: { buffer: G.idxBuf } }, { binding: 2, resource: { buffer: G.jobBuf, size: 32 } }] });
+}
+
+// ------------------------------------------------------------ atlas de glyphes GPU : une texture r8 par taille, cache LRU
+const atlasLRU = new Map();   // hauteur h (px physiques) -> entrée { h, w, perRow, AW, AH, tex, bg, lastUsed, id }
+let atlasId = 0;
+function makeAtlasEntry(r, nMips = 1) {
+  const levels = [{ w: r.AW, h: r.AH, d: r.data }];
+  while (levels.length < nMips) {   // mipmaps (moyenne 2×2) : seulement pour l'atlas unique de l'ancien chemin
+    const a = levels[levels.length - 1], w = a.w >> 1, h = a.h >> 1, d = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = 2 * y * a.w + 2 * x; d[y * w + x] = (a.d[o] + a.d[o + 1] + a.d[o + a.w] + a.d[o + a.w + 1] + 2) >> 2; }
+    levels.push({ w, h, d });
+  }
+  const tex = device.createTexture({ size: [r.AW, r.AH], mipLevelCount: nMips, format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  levels.forEach((m, l) => device.queue.writeTexture({ texture: tex, mipLevel: l }, m.d, { bytesPerRow: m.w }, [m.w, m.h]));
+  const bg = device.createBindGroup({ layout: G.glyphBGL, entries: [
+    { binding: 0, resource: { buffer: G.textBuf } }, { binding: 1, resource: { buffer: G.jobBuf, size: 32 } },
+    { binding: 2, resource: tex.createView() }, { binding: 3, resource: G.glyphSampler }] });
+  return { h: r.h, w: r.w, perRow: r.perRow, AW: r.AW, AH: r.AH, tex, bg, lastUsed: frameNo, id: ++atlasId, ms: r.ms };
+}
+// Taille demandée h : entrée exacte si en cache ; pendant un geste, la taille en cache la plus proche (rapport ≤ 2) ;
+// sinon rastérisation immédiate à la taille exacte (coût mesuré). La bascule vers l'exacte se fait à la fin du geste.
+function atlasFor(h, gest) {
+  let e = atlasLRU.get(h);
+  if (!e && gest && atlasLRU.size) {
+    let bd = 1e9; for (const x of atlasLRU.values()) { const d = Math.abs(Math.log(x.h / h)); if (d < bd) { bd = d; e = x; } }
+    if (bd > Math.LN2) e = null;
+  }
+  if (!e) {
+    const r = rasterGlyphs(h); e = makeAtlasEntry(r, 1); atlasLRU.set(h, e);
+    stats.atlasBuilds++; if (gest) stats.atlasBuildsGest++; stats.atlasMsLast = r.ms; stats.atlasMsMax = Math.max(stats.atlasMsMax, r.ms); stats.atlasMsSum += r.ms;
+    while (atlasLRU.size > ATLAS_LRU) {   // éviction LRU (jamais l'entrée qu'on vient de créer)
+      let old = null; for (const x of atlasLRU.values()) if (x !== e && (!old || x.lastUsed < old.lastUsed)) old = x;
+      atlasLRU.delete(old.h); old.tex.destroy(); stats.atlasEvicted++;
+    }
+  }
+  e.lastUsed = frameNo;
+  return e;
+}
+
+// ============================================================ cache de tuiles, files, révisions
+const cache = new Map();        // clé "o:tx:ty" -> { o, tx, ty, slot, rev, lastUsed }
+let freeSlots = [], revision = 0, frameNo = 0;
+const queue = new Map();        // demandes : clé -> { o, tx, ty, prio }
+const inflight = new Map();     // clé -> job { key, o, tx, ty, slot, rev, done }
+let mutations = [];             // { rev, keys: Set de clés touchées, big: [rects monde] }
+const stats = { stale: 0, superseded: 0, cancelled: 0, evicted: 0, dupKeys: 0, queueMax: 0, inflightMax: 0, lastMut: null, invalidatedTotal: 0, atlasFull: 0,
+  idxOverflow: 0, glyphOverflow: 0, compositeOverflow: 0, atlasBuilds: 0, atlasBuildsGest: 0, atlasMsLast: NaN, atlasMsMax: 0, atlasMsSum: 0, atlasEvicted: 0,
+  textBuilds: 0, textHits: 0, textNearFrames: 0, exactLevels: 0, exactFreed: 0, exactRastered: 0, exactInst: 0, octRastered: 0 };
+let urgent = new Set();         // tuiles invalidées affichées : re-rastérisées dans la même frame
+let lastDisplayed = new Set();
+// Niveaux exacts : id (≥ EXB) -> { id, S, ax, ay, dead }. Grille de tuiles de INNER pixels ancrée sur le coin du viewport (ax, ay)
+// au moment de l'arrêt : tuile (tx, ty) = pixels [tx·254, (tx+1)·254) depuis l'ancre, 1 texel = 1 pixel. Un déplacement d'un nombre
+// entier de pixels à échelle égale garde le niveau (phase identique) ; tout autre changement de caméra en crée un nouveau à l'arrêt
+// suivant, et les tuiles de l'ancien niveau sont libérées (un seul niveau vivant).
+const EX = new Map(); let exSeq = EXB;
+function resetCache() {
+  cache.clear(); queue.clear(); inflight.clear(); mutations = []; urgent = new Set(); EX.clear();
+  freeSlots = []; for (let s = G.slots - 1; s >= 0; s--) freeSlots.push(s);
+}
+const isExact = (o) => o >= EXB;
+const tileWorld = (o) => isExact(o) ? INNER / EX.get(o).S : 2 ** -o;
+const tileDensity = (o) => isExact(o) ? EX.get(o).S : INNER * 2 ** o;
+const tileOx = (o) => isExact(o) ? EX.get(o).ax : 0, tileOy = (o) => isExact(o) ? EX.get(o).ay : 0;
+const octaveOf = (S) => Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9));
+const keyOf = (o, tx, ty) => o + ":" + tx + ":" + ty;
+const levelDead = (o) => isExact(o) && (!EX.has(o) || EX.get(o).dead);
+// largeur du filet (GAP) en pixels si le calage au pixel s'applique à l'échelle S, sinon 0
+const snapGap = (S) => { if (!snapOn) return 0; const g = GAP / grid.wscale * S; return g >= SNAP_MIN ? g : 0; };
+const exactUsable = () => exactOn && bug !== "bilinOct";
+const compFilt = () => bug === "bilinOct" ? 0 : compFilter;   // défaut injectable : composition bilinéaire de l'octave, sans tuiles exactes
+function exactLevel(create) {   // niveau exact de la caméra courante (même échelle, phase entière à 10⁻³ px près) ; créé si demandé
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  for (const L of EX.values()) {
+    if (L.dead || L.S !== S) continue;
+    const fx = (L.ax - wx0) * S, fy = (L.ay - wy0) * S;
+    if (Math.abs(fx - Math.round(fx)) < 1e-3 && Math.abs(fy - Math.round(fy)) < 1e-3) return L;
+  }
+  if (!create) return null;
+  for (const L of EX.values()) if (!L.dead) {   // un seul niveau vivant : tuiles de l'ancien libérées
+    L.dead = true;
+    for (const [k, t] of cache) if (t.o === L.id) { cache.delete(k); freeSlots.push(t.slot); stats.exactFreed++; }
+    for (const k of queue.keys()) if (k.startsWith(L.id + ":")) queue.delete(k);
+    for (const k of urgent) if (k.startsWith(L.id + ":")) urgent.delete(k);
+  }
+  const L = { id: ++exSeq, S, ax: wx0, ay: wy0, dead: false };
+  EX.set(L.id, L); stats.exactLevels++;
+  return L;
+}
+function slotRect(s) { const perLayer = G.perRow * G.perRow, l = Math.floor(s / perLayer), r = s % perLayer; return { l, x: (r % G.perRow) * SLOT, y: Math.floor(r / G.perRow) * SLOT }; }
+// r = [x0, y0, x1, y1] monde ; marge TILE_MG texels (bordure de tuile + marge de requête + frange AA)
+function tileIntersects(o, tx, ty, r) {
+  const T = tileWorld(o), mg = TILE_MG / tileDensity(o), bx = tileOx(o) + tx * T, by = tileOy(o) + ty * T;
+  return !(r[2] < bx - mg || r[0] > bx + T + mg || r[3] < by - mg || r[1] > by + T + mg);
+}
+function tileQuery(o, tx, ty) {   // origine, densité et rectangle de requête d'une tuile
+  const T = tileWorld(o), dens = tileDensity(o), ox = tileOx(o) + tx * T - 1 / dens, oy = tileOy(o) + ty * T - 1 / dens, ext = SLOT / dens, mg = 1.5 / dens;
+  return [ox, oy, dens, ox - mg, oy - mg, ox + ext + mg, oy + ext + mg];
+}
+const tileCost = (o, tx, ty) => { const q = tileQuery(o, tx, ty); return 1 + bvh.query(q[3], q[4], q[5], q[6], null, 0); };
+function allocSlot() {
+  if (freeSlots.length) return freeSlots.pop();
+  let best = null, bk = null;
+  for (const [k, t] of cache) if (t.lastUsed < frameNo && (!best || t.lastUsed < best.lastUsed)) { best = t; bk = k; }
+  if (!best) { stats.atlasFull++; return -1; }
+  cache.delete(bk); stats.evicted++; return best.slot;
+}
+
+// ============================================================ invalidation typée : rects de cellules touchées → tuiles
+// Petits rects : clés calculées pour les octaves présentes dans le cache ou en vol. Grands rects : test géométrique.
+function invalidateRects(rects, big = []) {
+  revision++;
+  const octs = new Set(); for (const t of cache.values()) octs.add(t.o); for (const j of inflight.values()) octs.add(j.o);
+  const keys = new Set();
+  for (const o of octs) {
+    if (levelDead(o)) continue;
+    const T = tileWorld(o), mg = TILE_MG / tileDensity(o), bx = tileOx(o), by = tileOy(o);
+    for (const r of rects) {
+      const a = Math.floor((r[0] - bx - mg) / T), b = Math.floor((r[2] - bx + mg) / T), c = Math.floor((r[1] - by - mg) / T), e = Math.floor((r[3] - by + mg) / T);
+      for (let ty = c; ty <= e; ty++) for (let tx = a; tx <= b; tx++) keys.add(keyOf(o, tx, ty));
+    }
+  }
+  mutations.push({ rev: revision, keys, big });
+  const inv = [];
+  for (const [k, t] of cache) if (keys.has(k) || big.some((r) => tileIntersects(t.o, t.tx, t.ty, r))) {
+    cache.delete(k); freeSlots.push(t.slot); inv.push(k); if (lastDisplayed.has(k)) urgent.add(k);
+  }
+  work.tiles_invalidated += inv.length; stats.invalidatedTotal += inv.length;
+  let bb = null;
+  for (const r of rects.concat(big)) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r.slice();
+  stats.lastMut = { inv: inv.length, keys: inv, urgent: urgent.size, rev: revision, t: performance.now() };
+  if (bb) highlight = { rect: bb, t: performance.now() };
+  return inv;
+}
+
+// ============================================================ mutations du modèle
+// Édition d'une cellule constante : recalcul des dépendants transitifs (ordre ligne par ligne = ordre topologique)
+function dependentsOf(i0) {
+  const { N, C, op } = grid, seen = new Uint8Array(N), out = [];
+  const push = (j) => { if (!seen[j]) { seen[j] = 1; out.push(j); } };
+  const next = (i) => { const c = i % C; if (c < C - 1 && op[i + 1]) push(i + 1); if (i + C < N && op[i + C]) push(i + C); };
+  next(i0);
+  if (bug !== "direct") for (let h = 0; h < out.length; h++) next(out[h]);   // défaut injectable : dépendants directs seulement
+  return Int32Array.from(out).sort();
+}
+function editCell(i, v) {
+  if (grid.op[i]) return null;
+  const t0 = performance.now();
+  grid.vals[i] = v; grid.dirty = true;
+  const deps = dependentsOf(i);
+  for (let q = 0; q < deps.length; q++) evalCell(deps[q]);
+  work.recalc_cells += deps.length;
+  const tRecalc = performance.now() - t0;
+  // re-façonnage et couleur conditionnelle. Les tuiles ne portent plus que fonds et couleurs : seules les cellules dont la COULEUR
+  // change invalident des tuiles. Un changement de texte seul invalide la liste d'instances de la passe texte (textRev), pas de tuile.
+  const rects = []; let lo = i, hi = i, nText = 0, nColor = 0;
+  const touch = (j) => {
+    const tc = shapeCell(j), nr = ruleOf(grid.vals[j]), cc = nr !== grid.rule[j];
+    work.shaped_cells++;
+    if (tc) nText++;
+    if (!cc && !(tc && bug === "inTile")) return;   // défaut « texte dans les tuiles » : l'ancien chemin invalidait aussi pour le texte
+    if (cc) nColor++;
+    grid.rule[j] = nr; writeCellNode(j); rects.push(cellRectWorld(j)); lo = Math.min(lo, j); hi = Math.max(hi, j);
+  };
+  touch(i); for (let q = 0; q < deps.length; q++) touch(deps[q]);
+  if (nText) textRev++;
+  if (rects.length) device.queue.writeBuffer(G.nodeBuf, (lo + 1) * 48, scene.data, (lo + 1) * 12, (hi - lo + 1) * 12);
+  const inv = invalidateRects(rects);
+  const ms = performance.now() - t0;
+  grid.lastEdit = { i, deps: deps.length, nText, nColor, inv: inv.length, ms, tRecalc };
+  return { recalc: deps, changed: rects.length, ms, tRecalc };
+}
+// Largeur de colonne : relayout des colonnes ≥ c, re-façonnage des seules cellules de c dont la troncature change
+function setColumnWidth(c, w) {
+  const t0 = performance.now(), { R, C } = grid, old = grid.colW[c], xOld = grid.colX[c], oldTotal = grid.colX[C], ws = grid.wscale;
+  grid.colW[c] = w; layoutColumns(); grid.dirty = true;
+  const c0 = bug === "relayoutAll" ? 0 : c;   // défaut injectable : relayout de toute la grille
+  for (let r = 0; r < R; r++) for (let cc = c0; cc < C; cc++) { writeCellNode(r * C + cc); work.layout_cells++; }
+  if (bug !== "noRetrunc") {   // défaut injectable : texte non re-tronqué
+    const capO = capOf(old), capN = capOf(w);
+    if (capO !== capN) for (let r = 0; r < R; r++) {
+      const i = r * C + c;
+      if (fmtValue(grid.vals[i]).length > Math.min(capO, capN)) { shapeCell(i); work.shaped_cells++; }
+    }
+  }
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  textRev++;   // positions et troncatures : la liste d'instances de glyphes est à reconstruire
+  const refit = bvh.refitAll();
+  const inv = invalidateRects([], [[xOld / ws, -1, Math.max(oldTotal, grid.colX[C]) / ws + 1, R * ROW_H / ws + 1]]);
+  return { inv, ms: performance.now() - t0, refit };
+}
+
+// ============================================================ boucle de frame
+const tele = { frames: [], last: null };
+let lastNow = 0, gpuMsLast = NaN, hzEst = 60, stopped = false;
+function frame(now) {
+  if (stopped) return;
+  const dt = lastNow ? now - lastNow : 16.7; lastNow = now; frameNo++;
+  const t0 = performance.now();
+  publishCompleted();
+  const enc = device.createCommandEncoder();
+  const view = ctx.getCurrentTexture().createView();
+  const info = mode === "direct" ? encodeDirect(enc, view, canvasFormat, true) : encodeTiled(enc, view, canvasFormat, now, true);
+  if (hasTS && info.tsUsed) {
+    enc.resolveQuerySet(G.qs, 0, 2, G.qResolve, 0);
+    const slot = G.qRead.find((q) => !q.busy);
+    if (slot) { enc.copyBufferToBuffer(G.qResolve, 0, slot.buf, 0, 16); info.tsSlot = slot; }
+  }
+  device.queue.submit([enc.finish()]);
+  if (info.asyncBatch.length) { const b = info.asyncBatch; device.queue.onSubmittedWorkDone().then(() => { for (const j of b) j.done = true; }); }
+  if (info.tsSlot) readTimestamp(info.tsSlot);
+  const cpuMs = performance.now() - t0;
+  const vis = (frameNo % 10 === 0 || !tele.last) ? countVisible() : tele.last.visible;
+  const rec = { dt, cpuMs, gpuMs: gpuMsLast, visible: vis, ...info.areas, cover: info.cover, tilesRaster: info.tilesRaster, instRaster: info.instRaster, queue: queue.size, inflight: inflight.size, mode, textStable: info.text.stable, text: info.text };
+  tele.last = rec;
+  if (frameLog) frameLog.push({ gest: testGesture, cover: info.cover, ...info.areas, cpuMs });
+  stats.queueMax = Math.max(stats.queueMax, queue.size); stats.inflightMax = Math.max(stats.inflightMax, inflight.size);
+  drawChrome(info);
+  if (frameNo % 8 === 0) updatePanels();
+  requestAnimationFrame(frame);
+}
+function readTimestamp(slot) {
+  slot.busy = true;
+  slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+    const t = new BigUint64Array(slot.buf.getMappedRange()); const ns = Number(t[1] - t[0]);
+    slot.buf.unmap(); slot.busy = false; if (ns > 0 && ns < 1e9) gpuMsLast = ns / 1e6;
+  }).catch(() => { slot.busy = false; });
+}
+function countVisible() { const [x0, y0, x1, y1] = worldRect(); return bvh.query(x0, y0, x1, y1, null, 0, 1 / cam.S); }
+
+// publication des résultats asynchrones : validation par révision des dépendances (INV-3)
+function publishCompleted() {
+  for (const [k, j] of inflight) {
+    if (!j.done) continue;
+    inflight.delete(k);
+    if (levelDead(j.o)) { freeSlots.push(j.slot); continue; }   // tuile d'un niveau exact abandonné
+    let stale = false;
+    for (const m of mutations) if (m.rev > j.rev && (m.keys.has(k) || m.big.some((r) => tileIntersects(j.o, j.tx, j.ty, r)))) { stale = true; break; }
+    const cur = cache.get(k);
+    if (stale) { stats.stale++; freeSlots.push(j.slot); continue; }
+    if (cur && cur.rev >= j.rev) { stats.superseded++; freeSlots.push(j.slot); continue; }
+    if (cur) freeSlots.push(cur.slot);
+    cache.set(k, { o: j.o, tx: j.tx, ty: j.ty, slot: j.slot, rev: j.rev, lastUsed: frameNo });
+  }
+  let minRev = revision; for (const j of inflight.values()) minRev = Math.min(minRev, j.rev);
+  if (mutations.length && mutations[0].rev <= minRev) mutations = mutations.filter((m) => m.rev > minRev);
+  for (const L of EX.values()) if (L.dead && ![...inflight.values()].some((j) => j.o === L.id)) EX.delete(L.id);
+}
+
+// ------------------------------------------------------------ texte
+// Règle de lisibilité inchangée : texte si la cellule fait ≥ 24 texels à la densité de l'octave L0 de l'échelle courante (≥ 12 px à
+// l'écran, glyphe ≥ 8,4 px) ; sinon heatmap, aucun glyphe. Le texte n'est plus rastérisé dans les tuiles : il est dessiné après le
+// composite, dans une passe directe à la caméra exacte, avec un atlas à la taille exacte et des positions calées au pixel physique.
+const textOn = (dens) => bug === "text6" || (ROW_H / grid.wscale) * dens >= TEXT_TILE_PX;   // défaut injectable : texte sous 6 px
+let textRev = 0;   // révision du texte affiché (valeurs, troncatures, layout) : clé du cache de la liste d'instances
+let textCache = { key: "", n: 0, entry: null, stable: true, h: 0, hAtlas: 0, capped: false, exact: true };
+const TEXT_OFF = { key: "", n: 0, entry: null, stable: true, h: 0, hAtlas: 0, capped: false, exact: true };
+// Liste d'instances de la passe texte. Reconstruite seulement si la caméra, le viewport, le modèle (textRev) ou l'atlas changent.
+// Calage : haut de la boîte de glyphe (donc ligne de base, à décalage entier dans l'atlas) arrondi au pixel ; abscisse de chaque glyphe
+// = arrondi de sa position exacte depuis le bord droit de la zone de texte (xR − (n − k)·avance) : chaque avance vaut ⌊a⌋ ou ⌈a⌉,
+// l'erreur reste ≤ 0,5 px pour tous les glyphes, sans dérive cumulée.
+function prepareText(now, live) {
+  if (bug === "inTile") return TEXT_OFF;   // défaut injectable : ancien chemin, texte rastérisé dans les tuiles
+  const S = cam.S, ws = grid.wscale;
+  if (!textOn(tileDensity(octaveOf(S)))) { textCache = TEXT_OFF; return TEXT_OFF; }
+  const hPx = Math.max(1, Math.round(GH / ws * S)), hAtlas = Math.min(hPx, GLYPH_MAX_PX), gest = live && gestureActive(now);
+  const e = bug === "bigAtlas" ? G.bigAtlas : atlasFor(hAtlas, gest);   // défaut injectable : atlas unique agrandi
+  G.jobCPU.set([0, 0, 1, 0, cam.W, cam.H, 0, 0], (MAX_JOBS_ENCODED + 1) * G.uAlign / 4);
+  device.queue.writeBuffer(G.jobBuf, (MAX_JOBS_ENCODED + 1) * G.uAlign, G.jobCPU, (MAX_JOBS_ENCODED + 1) * G.uAlign / 4, 8);
+  const key = `${cam.cx}|${cam.cy}|${S}|${cam.W}|${cam.H}|${textRev}|${e.id}|${bug}`;
+  if (key === textCache.key) { stats.textHits++; return textCache; }
+  const [wx0, wy0, wx1, wy1] = worldRect(), I = G.textIdx, T = G.textCPU, C = grid.C;
+  let end = bvh.query(wx0, wy0, wx1, wy1, I, 0); if (end > IDX_CAP) { end = IDX_CAP; stats.idxOverflow++; }
+  I.subarray(0, end).sort();
+  const aw = glyphW(hPx), adv = ADV / ws * S, dy = (ROW_H - GAP - GH) / 2, sh = bug === "shift1" ? 1 : 0;   // défaut injectable : +1 px
+  const exact = e.h === hPx && e.w === aw ? 1 : 0, du = e.w / e.AW, dv = e.h / e.AH;
+  if (capture) capture.map = new Map();
+  let n = 0;
+  for (let q = 0; q < end; q++) {
+    const i = I[q] - 1, r = (i / C) | 0, c = i - r * C, len = grid.shapedN[i], o = i * MAXG;
+    const xR = ((grid.colX[c + 1] - GAP - PAD) / ws - wx0) * S, y0 = Math.round(((r * ROW_H + dy) / ws - wy0) * S);
+    for (let k = 0; k < len; k++) {
+      const gi = grid.shapedG[o + k]; if (gi === G_SPACE) continue;
+      if (n >= GLYPH_CAP) { stats.glyphOverflow++; break; }
+      const x0 = Math.round(xR - (len - k) * adv) + sh, u = (gi % e.perRow) * du, v = Math.floor(gi / e.perRow) * dv, p = n * 12;
+      T[p] = x0; T[p + 1] = y0; T[p + 2] = x0 + aw; T[p + 3] = y0 + hPx; T[p + 4] = u; T[p + 5] = v; T[p + 6] = u + du; T[p + 7] = v + dv;
+      T[p + 8] = exact; T[p + 9] = 0; T[p + 10] = 0; T[p + 11] = 0;
+      if (capture) {   // relevé de test : positions réellement écrites dans le tampon d'instances (pixels écran)
+        const kk = o + k; if (capture.map.has(kk)) capture.conflicts++;
+        capture.map.set(kk, [x0, y0, gi, aw, hPx]);
+      }
+      n++;
+    }
+  }
+  if (n) device.queue.writeBuffer(G.textBuf, 0, T, 0, n * 12);
+  work.glyphs_emitted += n; stats.textBuilds++;
+  if (e.h !== hAtlas && bug !== "bigAtlas") stats.textNearFrames++;
+  textCache = { key, n, entry: e, stable: bug === "bigAtlas" || e.h === hAtlas, h: hPx, hAtlas: e.h, capped: hPx > GLYPH_MAX_PX, exact: !!exact };
+  return textCache;
+}
+function drawText(p, fmt, t) {
+  if (!t.n) return;
+  p.setPipeline(G.glyphPipe[fmt]); p.setBindGroup(0, t.entry.bg, [(MAX_JOBS_ENCODED + 1) * G.uAlign]); p.draw(6, t.n);
+}
+// Défaut « inTile » (ancien chemin) : glyphes émis dans les tuiles, en coordonnées monde, depuis l'atlas unique mipmappé
+function emitTileGlyphs(from, to, ruleDens, gOff) {
+  if (!textOn(ruleDens)) return gOff;
+  const ws = grid.wscale, C = grid.C, g = G.tileGlyphCPU, I = G.idxCPU, e = G.bigAtlas;
+  const dy = (ROW_H - GAP - GH) / 2, gw = ADV / ws, gh = GH / ws, du = e.w / e.AW, dv = e.h / e.AH, g0 = gOff;
+  for (let q = from; q < to; q++) {
+    const id = I[q]; if (id === 0) continue;
+    const i = id - 1, r = (i / C) | 0, c = i - r * C, n = grid.shapedN[i], o = i * MAXG;
+    const right = grid.colX[c + 1] - GAP - PAD, y0 = (r * ROW_H + dy) / ws;
+    for (let k = 0; k < n; k++) {
+      const gi = grid.shapedG[o + k]; if (gi === G_SPACE) continue;
+      if (gOff >= GLYPH_CAP) { stats.glyphOverflow++; work.glyphs_emitted += gOff - g0; return gOff; }
+      const x0 = (right - (n - k) * ADV) / ws, u = (gi % e.perRow) * du, v = Math.floor(gi / e.perRow) * dv, p = gOff * 12;
+      g[p] = x0; g[p + 1] = y0; g[p + 2] = x0 + gw; g[p + 3] = y0 + gh; g[p + 4] = u; g[p + 5] = v; g[p + 6] = u + du; g[p + 7] = v + dv; g[p + 8] = 0;
+      gOff++;
+    }
+  }
+  work.glyphs_emitted += gOff - g0;
+  return gOff;
+}
+
+// ------------------------------------------------------------ raster d'un lot de tuiles (fonds, couleurs, bordures ; glyphes seulement sous le défaut « inTile »)
+function rasterJobs(enc, jobs, ts) {
+  let idxOff = 0, inst = 0, gOff = 0; const byLayer = new Map();
+  jobs.forEach((j, n) => {
+    const [ox, oy, dens, qx0, qy0, qx1, qy1] = tileQuery(j.o, j.tx, j.ty);
+    G.idxCPU[idxOff] = 0;   // fond
+    let end = bvh.query(qx0, qy0, qx1, qy1, G.idxCPU, idxOff + 1);
+    if (end > IDX_CAP) { end = IDX_CAP; stats.idxOverflow++; }
+    G.idxCPU.subarray(idxOff + 1, end).sort();
+    j.first = idxOff; j.count = end - idxOff;
+    j.gFirst = gOff; if (bug === "inTile") gOff = emitTileGlyphs(idxOff + 1, end, dens, gOff); j.gCount = gOff - j.gFirst;
+    idxOff = end; inst += j.count;
+    const u = n * G.uAlign / 4; j.u = n;
+    if (isExact(j.o)) {   // tuile exacte : origine = ancre caméra, décalage entier, calage au pixel
+      const L = EX.get(j.o); G.jobCPU.set([L.ax, L.ay, L.S, snapGap(L.S), SLOT, SLOT, j.tx * INNER - 1, j.ty * INNER - 1], u);
+      stats.exactRastered++; stats.exactInst += j.count;
+    } else { G.jobCPU.set([ox, oy, dens, 0, SLOT, SLOT, 0, 0], u); stats.octRastered++; }
+    const sr = slotRect(j.slot); j.sr = sr;
+    if (!byLayer.has(sr.l)) byLayer.set(sr.l, []); byLayer.get(sr.l).push(j);
+    work.tiles_rastered++; if (rasterLog) rasterLog.push(j.key);
+  });
+  if (!jobs.length) return { inst: 0, idxOff: 0 };
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, idxOff);
+  device.queue.writeBuffer(G.jobBuf, 0, G.jobCPU, 0, jobs.length * G.uAlign / 4);
+  if (gOff) device.queue.writeBuffer(G.tileGlyphBuf, 0, G.tileGlyphCPU, 0, gOff * 12);
+  let first = true;
+  for (const [l, list] of byLayer) {
+    const desc = { colorAttachments: [{ view: G.layerViews[l], loadOp: "load", storeOp: "store" }] };
+    if (ts && first) { desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0 }; ts.begun = true; }
+    first = false;
+    const p = enc.beginRenderPass(desc);
+    for (const j of list) {
+      p.setViewport(j.sr.x, j.sr.y, SLOT, SLOT, 0, 1); p.setScissorRect(j.sr.x, j.sr.y, SLOT, SLOT);
+      p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, G.rasterBG, [j.u * G.uAlign]);
+      p.draw(6, j.count, 0, j.first);
+      if (j.gCount) { p.setPipeline(G.glyphPipe["rgba8unorm"]); p.setBindGroup(0, G.bigAtlas.bgTile, [j.u * G.uAlign]); p.draw(6, j.gCount, 0, j.gFirst); }
+    }
+    p.end();
+  }
+  return { inst, idxOff };
+}
+
+// ------------------------------------------------------------ chemin tuilé (L0 ou L_proto)
+function encodeTiled(enc, view, fmt, now, live) {
+  const S = cam.S, [wx0, wy0, wx1, wy1] = worldRect();
+  const o0 = octaveOf(S);
+  const T = tileWorld(o0), moving = live && gestureActive(now), gest = moving && mode === "lproto";
+  const tx0 = Math.floor(wx0 / T), tx1 = Math.floor((wx1 - 1e-12) / T), ty0 = Math.floor(wy0 / T), ty1 = Math.floor((wy1 - 1e-12) / T);
+  const ccx = (tx0 + tx1) / 2, ccy = (ty0 + ty1) / 2;
+  const wanted = new Map(), displayed = new Set(), cells = [];
+  const areas = { aL0: 0, aLproto: 0, aFallback: 0, aHole: 0, aExact: 0 };
+  const inter = (x0, y0, x1, y1) => Math.max(0, Math.min(x1, wx1) - Math.max(x0, wx0)) * Math.max(0, Math.min(y1, wy1) - Math.max(y0, wy0));
+  let nInst = 0; const I = G.instCPU, filt = compFilt();
+  const toScr = (x, y) => [(x - wx0) * S, (y - wy0) * S];
+  function pushInst(t, cx0, cy0, cx1, cy1, state) {   // portion [c*] (monde) de la tuile t
+    if (nInst >= MAX_COMPOSITE) { stats.compositeOverflow++; return; }
+    const Tt = tileWorld(t.o), bx = tileOx(t.o) + t.tx * Tt, by = tileOy(t.o) + t.ty * Tt, sr = slotRect(t.slot);
+    const u0 = (sr.x + 1 + (cx0 - bx) / Tt * INNER) / G.A, v0 = (sr.y + 1 + (cy0 - by) / Tt * INNER) / G.A;
+    const u1 = (sr.x + 1 + (cx1 - bx) / Tt * INNER) / G.A, v1 = (sr.y + 1 + (cy1 - by) / Tt * INNER) / G.A;
+    const [a, b] = toScr(cx0, cy0), [c, d] = toScr(cx1, cy1);
+    I.set([a, b, c, d, u0, v0, u1, v1, sr.l, state, isExact(t.o) ? 2 : filt, 0], nInst * 12); nInst++;
+    t.lastUsed = frameNo; displayed.add(keyOf(t.o, t.tx, t.ty));
+  }
+  // budget d'index par frame : un lot de tuiles ne doit jamais tronquer silencieusement la liste des nœuds (1 M cellules)
+  let budget = IDX_CAP - 16;
+  // urgences : tuiles invalidées affichées à la frame précédente, re-rastérisées dans cette frame avant le composite
+  const syncJobs = [];
+  if (live && urgent.size) {
+    for (const k of lastDisplayed) { const t = cache.get(k); if (t) t.lastUsed = frameNo; }
+    const left = new Set();
+    for (const k of urgent) {
+      const [o, tx, ty] = k.split(":").map(Number);
+      if (inflight.has(k) || levelDead(o)) continue;
+      if (syncJobs.length >= MAX_JOBS_ENCODED - MAX_TILES_PER_FRAME) { left.add(k); continue; }
+      const cost = tileCost(o, tx, ty); if (cost > budget && syncJobs.length) { left.add(k); continue; }
+      const slot = allocSlot(); if (slot < 0) { left.add(k); continue; }
+      budget -= cost;
+      const j = { key: k, o, tx, ty, slot, rev: revision, sync: true };
+      syncJobs.push(j);
+      cache.set(k, { o, tx, ty, slot, rev: revision, lastUsed: frameNo });
+    }
+    urgent = left;
+  }
+  const want = (o, tx, ty, prio) => { const k = keyOf(o, tx, ty); const w = wanted.get(k); if (!w || w.prio > prio) wanted.set(k, { o, tx, ty, prio }); };
+  // couverture d'une zone K (monde, incluse dans le viewport) par les tuiles d'octave, chaque portion découpée à K
+  function coverOct(K, request) {
+    const a0 = Math.floor(K[0] / T), a1 = Math.floor((K[2] - 1e-12) / T), b0 = Math.floor(K[1] / T), b1 = Math.floor((K[3] - 1e-12) / T);
+    for (let ty = b0; ty <= b1; ty++) for (let tx = a0; tx <= a1; tx++) {
+      const prio = Math.hypot(tx - ccx, ty - ccy);
+      const x0 = Math.max(tx * T, K[0]), y0 = Math.max(ty * T, K[1]), x1 = Math.min((tx + 1) * T, K[2]), y1 = Math.min((ty + 1) * T, K[3]);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const ax = inter(x0, y0, x1, y1);
+      const exact = cache.get(keyOf(o0, tx, ty));
+      const cell = { tx, ty, x0, y0, x1, y1, state: 0 };
+      if (exact) { pushInst(exact, x0, y0, x1, y1, 0); areas.aL0 += ax; cell.state = 0; cells.push(cell); continue; }
+      if (request) { if (gest) want(o0 - 1, tx >> 1, ty >> 1, prio); else want(o0, tx, ty, prio); }
+      let done = false;
+      for (let up = 1; up <= 3 && !done; up++) {
+        const p = cache.get(keyOf(o0 - up, tx >> up, ty >> up));
+        if (p) { const st = (up === 1 && mode === "lproto") ? 1 : 2; pushInst(p, x0, y0, x1, y1, st); if (st === 1) areas.aLproto += ax; else areas.aFallback += ax; cell.state = st; done = true; }
+      }
+      if (!done) {   // repli sur les 4 enfants : aire de trou comptée quart par quart (et non au prorata)
+        let got = 0; const Tc = T / 2;
+        for (let q = 0; q < 4; q++) {
+          const cx = tx * 2 + (q & 1), cy = ty * 2 + (q >> 1);
+          const qa = Math.max(cx * Tc, x0), qb = Math.max(cy * Tc, y0), qc = Math.min((cx + 1) * Tc, x1), qd = Math.min((cy + 1) * Tc, y1);
+          if (qc <= qa || qd <= qb) continue;
+          const aq = inter(qa, qb, qc, qd), c = cache.get(keyOf(o0 + 1, cx, cy));
+          if (c) { pushInst(c, qa, qb, qc, qd, 2); areas.aFallback += aq; got++; } else areas.aHole += aq;
+        }
+        cell.state = got ? 2 : 3;
+      }
+      cells.push(cell);
+    }
+  }
+  // À l'arrêt : niveau exact (créé si besoin). Chaque tuile exacte présente est composée texel à texel ; une tuile exacte absente est
+  // demandée et sa zone couverte par les tuiles d'octave. Pendant un geste, un niveau exact de même échelle et même phase (déplacement
+  // entier) reste utilisé là où ses tuiles sont en cache ; sinon, chemin d'octave seul.
+  const L = exactUsable() ? exactLevel(live && !moving) : null;
+  if (L) {
+    const TE = INNER / L.S, e0 = Math.floor((wx0 - L.ax) * L.S / INNER + 1e-6), e1 = Math.floor((wx1 - L.ax) * L.S / INNER - 1e-6);
+    const f0 = Math.floor((wy0 - L.ay) * L.S / INNER + 1e-6), f1 = Math.floor((wy1 - L.ay) * L.S / INNER - 1e-6), ecx = (e0 + e1) / 2, ecy = (f0 + f1) / 2;
+    for (let ey = f0; ey <= f1; ey++) for (let ex = e0; ex <= e1; ex++) {
+      const x0 = L.ax + ex * TE, y0 = L.ay + ey * TE, x1 = L.ax + (ex + 1) * TE, y1 = L.ay + (ey + 1) * TE;
+      const K = [Math.max(x0, wx0), Math.max(y0, wy0), Math.min(x1, wx1), Math.min(y1, wy1)];
+      if (K[2] <= K[0] || K[3] <= K[1]) continue;
+      const t = cache.get(keyOf(L.id, ex, ey));
+      if (t) { pushInst(t, K[0], K[1], K[2], K[3], 4); const a = inter(...K); areas.aExact += a; areas.aL0 += a; cells.push({ x0: K[0], y0: K[1], x1: K[2], y1: K[3], state: 4 }); continue; }
+      if (!moving) want(L.id, ex, ey, Math.hypot(ex - ecx, ey - ecy));
+      coverOct(K, moving);
+    }
+    // tuiles d'octave gardées pour le prochain geste : demandées après les exactes (priorité basse)
+    if (!moving) for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!cache.has(keyOf(o0, tx, ty))) want(o0, tx, ty, 1e3 + Math.hypot(tx - ccx, ty - ccy));
+  } else coverOct([wx0, wy0, wx1, wy1], true);
+  if (live) {
+    for (const k of queue.keys()) if (!wanted.has(k)) { queue.delete(k); stats.cancelled++; }
+    for (const [k, w] of wanted) if (!queue.has(k)) queue.set(k, w); else queue.get(k).prio = w.prio;
+  }
+  const asyncJobs = [];
+  if (live) {
+    const pend = [...queue.entries()].filter(([k]) => !inflight.has(k) && !syncJobs.some((s) => s.key === k)).sort((a, b) => a[1].prio - b[1].prio);
+    for (const [k, w] of pend) {
+      if (asyncJobs.length + syncJobs.length >= MAX_TILES_PER_FRAME || inflight.size >= MAX_INFLIGHT) break;
+      const cost = tileCost(w.o, w.tx, w.ty); if (cost > budget && (asyncJobs.length + syncJobs.length)) break;
+      const slot = allocSlot(); if (slot < 0) break;
+      budget -= cost;
+      const j = { key: k, o: w.o, tx: w.tx, ty: w.ty, slot, rev: revision, done: false };
+      if (inflight.has(k)) stats.dupKeys++;
+      inflight.set(k, j); queue.delete(k); asyncJobs.push(j);
+    }
+  }
+  const ts = live && hasTS ? {} : null;
+  const r = rasterJobs(enc, [...syncJobs, ...asyncJobs], ts);
+  const text = hideText ? TEXT_OFF : prepareText(now, live);   // passe texte directe, après le composite des tuiles
+  if (nInst) device.queue.writeBuffer(G.instBuf, 0, G.instCPU, 0, nInst * 12);
+  device.queue.writeBuffer(G.scrBuf, 0, new Float32Array([cam.W, cam.H, 0, 0]));
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: SCENE_BG[0], g: SCENE_BG[1], b: SCENE_BG[2], a: 1 }, storeOp: "store" }] };
+  if (ts) { desc.timestampWrites = ts.begun ? { querySet: G.qs, endOfPassWriteIndex: 1 } : { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }; }
+  const p = enc.beginRenderPass(desc);
+  if (nInst) { p.setPipeline(G.compPipe[fmt]); p.setBindGroup(0, G.compBG[fmt]); p.draw(6, nInst); }
+  drawText(p, fmt, text);
+  p.end();
+  if (live) lastDisplayed = displayed;
+  const tot = Math.max(1e-30, (wx1 - wx0) * (wy1 - wy0));
+  for (const a in areas) areas[a] /= tot;
+  // couverture réelle du composite : aire des instances écrites, découpée au viewport (contrôle indépendant de la comptabilité d'aires)
+  let cover = 0;
+  for (let q = 0; q < nInst; q++) { const o = q * 12; cover += Math.max(0, Math.min(I[o + 2], cam.W) - Math.max(I[o], 0)) * Math.max(0, Math.min(I[o + 3], cam.H) - Math.max(I[o + 1], 0)); }
+  cover /= cam.W * cam.H;
+  return { asyncBatch: asyncJobs, tilesRaster: syncJobs.length + asyncJobs.length, instRaster: r.inst, areas, cover, cells, o0, T, tsUsed: !!ts, text,
+           settled: areas.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 };
+}
+
+// ------------------------------------------------------------ chemin direct (référence)
+function encodeDirect(enc, view, fmt, live) {
+  const [x0, y0, x1, y1] = worldRect(), mg = 1.5 / cam.S;
+  G.idxCPU[0] = 0;
+  let end = bvh.query(x0 - mg, y0 - mg, x1 + mg, y1 + mg, G.idxCPU, 1); if (end > IDX_CAP) { end = IDX_CAP; stats.idxOverflow++; }
+  G.idxCPU.subarray(1, end).sort();
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  const text = hideText ? TEXT_OFF : prepareText(performance.now(), live);   // même passe texte (même règle texte/heatmap) que le chemin tuilé
+  const u = MAX_JOBS_ENCODED * G.uAlign / 4;
+  G.jobCPU.set([x0, y0, cam.S, snapGap(cam.S), cam.W, cam.H, 0, 0], u);   // même calage au pixel que les tuiles exactes
+  device.queue.writeBuffer(G.jobBuf, MAX_JOBS_ENCODED * G.uAlign, G.jobCPU, u, 8);
+  const ts = live && hasTS;
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] };
+  if (ts) desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+  const p = enc.beginRenderPass(desc);
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, G.rasterBG, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0);
+  drawText(p, fmt, text);
+  p.end();
+  return { asyncBatch: [], tilesRaster: 0, instRaster: end, areas: { aL0: 1, aLproto: 0, aFallback: 0, aHole: 0 }, cover: 1, cells: null, tsUsed: ts, text, settled: true };
+}
+
+// ============================================================ couche outils (chrome) : canvas 2D séparé
+const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad", "--accent"];
+function drawChrome(info) {
+  const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  if (overlay && info.cells) {
+    const cs = getComputedStyle(document.documentElement);
+    c2.lineWidth = Math.max(1, dpr);
+    for (const c of info.cells) {
+      const col = cs.getPropertyValue(STATE_VAR[c.state]).trim();
+      const x = (c.x0 - wx0) * S, y = (c.y0 - wy0) * S, w = (c.x1 - c.x0) * S, h = (c.y1 - c.y0) * S;
+      c2.strokeStyle = col; c2.globalAlpha = 0.9; c2.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (c.state) { c2.fillStyle = col; c2.globalAlpha = 0.16; c2.fillRect(x, y, w, h); }
+    }
+    c2.globalAlpha = 1;
+  }
+  if (highlight && performance.now() - highlight.t < 1600) {   // zone touchée par la dernière invalidation
+    const r = highlight.rect, x = (r[0] - wx0) * S, y = (r[1] - wy0) * S, w = Math.max(2, (r[2] - r[0]) * S), h = Math.max(2, (r[3] - r[1]) * S);
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = 2 * dpr; c2.setLineDash([4 * dpr, 3 * dpr]); c2.strokeRect(x - 3 * dpr, y - 3 * dpr, w + 6 * dpr, h + 6 * dpr); c2.setLineDash([]);
+  }
+}
+
+// ============================================================ oracles (hors moteur)
+// Recalcul complet : seules les entrées (cellules constantes) sont lues dans le modèle ; toutes les formules sont réévaluées.
+function oracleValues() {
+  const { N, C, op, kc } = grid, v = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!op[i]) { v[i] = grid.vals[i]; continue; }
+    const L = v[i - 1], U = v[i - C], k = kc[i];
+    const x = op[i] === 1 ? ((L + U + k) % 999983 + 999983) % 999983 : op[i] === 2 ? ((L + 2 * U + k) % 999983 + 999983) % 999983 : (L + U) / 2 + k;   // réécrit, pas d'appel à formula()
+    v[i] = Math.round(x * 100) / 100;
+  }
+  return v;
+}
+// Dépendants transitifs par balayage (une cellule formule dépend de s si l'une de ses deux entrées en dépend)
+function oracleDeps(s) {
+  const { N, C, op } = grid, m = new Uint8Array(N); m[s] = 2;
+  for (let i = s + 1; i < N; i++) if (op[i] && (m[i - 1] || (i >= C && m[i - C]))) m[i] = 1;
+  m[s] = 0; return m;
+}
+function oracleText(v, w) {
+  const [ip, fp] = Math.abs(v).toFixed(2).split(".");
+  const full = (v < 0 ? "-" : "") + ip.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "," + fp;
+  const cap = Math.max(1, Math.floor((w - GAP - 2 * PAD) / ADV));
+  return full.length <= cap ? full : full.slice(0, cap - 1) + "…";
+}
+const oracleRule = (v) => (v >= 100 * T_TOKEN ? 2 : v >= T_TOKEN ? 1 : 0);
+function oracleColX(widths) { const X = new Float64Array(widths.length + 1); for (let c = 0; c < widths.length; c++) X[c + 1] = X[c] + widths[c]; return X; }
+function tileKeysOfRect(o, r, set) {   // niveaux d'octave et exacts (grille décalée de l'ancre)
+  const T = tileWorld(o), mg = TILE_MG / tileDensity(o), bx = tileOx(o), by = tileOy(o);
+  for (let ty = Math.floor((r[1] - by - mg) / T); ty <= Math.floor((r[3] - by + mg) / T); ty++) for (let tx = Math.floor((r[0] - bx - mg) / T); tx <= Math.floor((r[2] - bx + mg) / T); tx++) set.add(keyOf(o, tx, ty));
+}
+
+// Rendu hors écran de la vue courante et relecture (rgba, sans padding)
+async function readView(kind) {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const buf = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder();
+  const info = kind === "tiled" ? encodeTiled(enc, tex.createView(), "rgba8unorm", performance.now(), false) : encodeDirect(enc, tex.createView(), "rgba8unorm", false);
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const src = new Uint8Array(buf.getMappedRange()), px = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) px.set(src.subarray(y * bpr, y * bpr + W * 4), y * W * 4);
+  buf.unmap(); buf.destroy(); tex.destroy();
+  return { px, info, W, H };
+}
+// oracle : tuilé L0 contre direct à la même caméra
+async function runOracle() {
+  const saved = mode; mode = "l0";
+  await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r));
+  for (let i = 0; i < 300 && !isSettled(); i++) await new Promise((r) => requestAnimationFrame(r));
+  const A = await readView("tiled"), B = await readView("direct");
+  let bad = 0, sum = 0; const a = A.px, b = B.px, n = A.W * A.H;
+  for (let o = 0; o < n * 4; o += 4) { const d = Math.max(Math.abs(a[o] - b[o]), Math.abs(a[o + 1] - b[o + 1]), Math.abs(a[o + 2] - b[o + 2])); sum += d; if (d > 48) bad++; }
+  mode = saved;
+  const ratio = bad / n, holes = A.info.areas.aHole;
+  return { ratio, mean: sum / n, holes, l0: A.info.areas.aL0, pass: ratio < 0.005 && holes === 0 };
+}
+function showOracle(o, el) {
+  const txt = `${(o.ratio * 100).toFixed(3)} % des pixels au-delà de 48/255, écart moyen ${o.mean.toFixed(2)}/255, aire en L0 ${(o.l0 * 100).toFixed(1)} %, trous ${(o.holes * 100).toFixed(1)} %.`;
+  el.className = "verdict " + (o.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${o.pass ? "Conforme" : "Non conforme"}</b> à la tolérance provisoire. ${txt}`;
+}
+// Oracle sur le modèle de référence : l'image tuilée du moteur comparée au rendu direct du modèle RECALCULÉ HORS MOTEUR
+// (valeurs de oracleValues, texte et couleur re-dérivés). Sans lui, « tuilé = direct » compare le moteur à lui-même :
+// un modèle faux rendu de façon cohérente passe. Les cellules divergentes sont substituées le temps du rendu puis restaurées.
+async function runOracleRef(ref) {
+  const saved = mode; mode = "l0";
+  await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r));
+  for (let i = 0; i < 300 && !isSettled(); i++) await new Promise((r) => requestAnimationFrame(r));
+  const A = await readView("tiled");
+  const { N } = grid, diff = []; for (let i = 0; i < N; i++) if (grid.vals[i] !== ref[i]) diff.push(i);
+  const keep = diff.map((i) => ({ i, v: grid.vals[i], rule: grid.rule[i], n: grid.shapedN[i], g: grid.shapedG.slice(i * MAXG, i * MAXG + MAXG), d: scene.data.slice((i + 1) * 12, (i + 2) * 12) }));
+  for (const i of diff) { grid.vals[i] = ref[i]; grid.rule[i] = ruleOf(ref[i]); shapeCell(i); writeCellNode(i); }
+  if (diff.length) { device.queue.writeBuffer(G.nodeBuf, 0, scene.data); textRev++; }
+  const B = await readView("direct");
+  for (const k of keep) { grid.vals[k.i] = k.v; grid.rule[k.i] = k.rule; grid.shapedN[k.i] = k.n; grid.shapedG.set(k.g, k.i * MAXG); scene.data.set(k.d, (k.i + 1) * 12); }
+  if (diff.length) { device.queue.writeBuffer(G.nodeBuf, 0, scene.data); textRev++; }
+  mode = saved;
+  let bad = 0; const a = A.px, b = B.px, n = A.W * A.H;
+  for (let o = 0; o < n * 4; o += 4) if (Math.max(Math.abs(a[o] - b[o]), Math.abs(a[o + 1] - b[o + 1]), Math.abs(a[o + 2] - b[o + 2])) > 48) bad++;
+  return { ratio: bad / n, cells: diff.length, pass: bad / n < 0.005 };
+}
+// Oracle de glyphes : relevé de la dernière liste d'instances écrite (pixels écran) contre le texte attendu par cellule (valeurs ov,
+// troncature et layout recalculés hors moteur) et contre la position exacte (± 0,5 px). Les cellules à moins de 0,5 px du bord du
+// viewport sont tolérées présentes ou absentes (mais justes si présentes).
+function armCapture() { capture = { map: new Map(), conflicts: 0 }; textCache = { ...textCache, key: "" }; }
+function oracleGlyphs(ov) {
+  const ws = grid.wscale, S = cam.S, { R, C } = grid, [wx0, wy0, wx1, wy1] = worldRect(), X = oracleColX(grid.colW), m = 0.5 / S;
+  const dens = INNER * 2 ** Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9)), on = (ROW_H / ws) * dens >= TEXT_TILE_PX;   // règle réécrite
+  const dy = (ROW_H - GAP - GH) / 2, adv = ADV / ws * S;
+  const cls = (i) => {
+    const r = Math.floor(i / C), c = i % C, x0 = X[c] / ws, x1 = (X[c + 1] - GAP) / ws, y0 = r * ROW_H / ws, y1 = ((r + 1) * ROW_H - GAP) / ws;
+    if (x1 < wx0 - m || x0 > wx1 + m || y1 < wy0 - m || y0 > wy1 + m) return 0;
+    return x1 > wx0 + m && x0 < wx1 - m && y1 > wy0 + m && y0 < wy1 - m ? 2 : 1;
+  };
+  const map = capture ? capture.map : new Map();
+  let expected = 0, missing = 0, wrong = 0, extra = 0, maxErr = 0;
+  const judge = (i, k, t, got) => {
+    const r = Math.floor(i / C), c = i % C, xR = ((X[c + 1] - GAP - PAD) / ws - wx0) * S;
+    const ex = xR - (t.length - k) * adv, ey = ((r * ROW_H + dy) / ws - wy0) * S, err = Math.max(Math.abs(got[0] - ex), Math.abs(got[1] - ey));
+    maxErr = Math.max(maxErr, err);
+    if (GLYPHS[got[2]] !== t[k] || err > 0.5) wrong++;
+  };
+  const rA = Math.max(0, Math.floor(wy0 * ws / ROW_H) - 1), rB = Math.min(R - 1, Math.floor(wy1 * ws / ROW_H) + 1);
+  if (on) for (let r = rA; r <= rB; r++) for (let c = 0; c < C; c++) {
+    const i = r * C + c, kind = cls(i); if (kind === 0) continue;
+    const t = oracleText(ov[i], grid.colW[c]);
+    for (let k = 0; k < t.length; k++) {
+      if (t[k] === " ") continue;
+      const got = map.get(i * MAXG + k);
+      if (kind === 2) { expected++; if (!got) { missing++; continue; } }
+      if (got) judge(i, k, t, got);
+    }
+  }
+  for (const [key] of map) {
+    const i = Math.floor(key / MAXG), k = key % MAXG, t = oracleText(ov[i], grid.colW[i % C]);
+    if (!on || cls(i) === 0 || k >= t.length || t[k] === " ") extra++;
+  }
+  const conflicts = capture ? capture.conflicts : 0;
+  return { on, expected, missing, wrong, extra, maxErr, conflicts, ok: missing === 0 && wrong === 0 && extra === 0 && conflicts === 0 && (!on || expected > 0) };
+}
+const glyphTxt = (g) => `glyphes : ${fr(g.expected)} attendus, manquants ${g.missing}, faux ${g.wrong}, en trop ${g.extra}, écart max ${g.maxErr.toFixed(3)} px`;
+
+// Largeur de transition de bord : sur chaque ligne et chaque colonne de l'image, chaque passage complet d'un pixel vide (≤ 2 %)
+// à un pixel plein (≥ 98 %), ou l'inverse, compte ses pixels partiels intermédiaires ; moyenne sur tous les passages.
+// Les rampes qui ne vont pas jusqu'au plein (coins, bords parallèles à la ligne) ne comptent pas.
+// Bord dur : 0 ; bord antialiasé à 1:1 : ≈ 1 (≈ 2 sur une diagonale) ; bord dur agrandi d'un facteur k en bilinéaire : ≈ k.
+function edgeWidth(cov, W, H) {   // cov : 0 = vide, 1 = partiel, 2 = plein, 255 = hors glyphe
+  let sum = 0, n = 0, partial = 0;
+  for (let p = 0; p < W * H; p++) if (cov[p] === 1) partial++;
+  const scan = (len, at) => {
+    let last = -1, run = 0;   // last : dernier état franc rencontré (0 ou 2)
+    for (let q = 0; q < len; q++) {
+      const v = at(q);
+      if (v === 255) { last = -1; run = 0; continue; }
+      if (v === 1) { run++; continue; }
+      if (last >= 0 && last !== v) { sum += run; n++; }
+      last = v; run = 0;
+    }
+  };
+  for (let y = 0; y < H; y++) scan(W, (x) => cov[y * W + x]);
+  for (let x = 0; x < W; x++) scan(H, (y) => cov[y * W + x]);
+  return { mean: n ? sum / n : partial ? Infinity : 0, n };   // flou au point qu'aucun pixel n'atteint le plein : largeur infinie
+}
+// Check de netteté : chaque glyphe entièrement visible de l'image relue est comparé à la référence (atlas rastérisé à la taille
+// exacte, hors cache, placé à l'origine calée calculée par l'oracle et composé sur le fond de la cellule attendu).
+function sharpCheck(img, ov) {
+  const ws = grid.wscale, S = cam.S, W = img.W, H = img.H, { R, C } = grid, X = oracleColX(grid.colW), [wx0, wy0] = worldRect();
+  const hPx = Math.max(1, Math.round(GH / ws * S));
+  if (hPx > GLYPH_MAX_PX) return { skipped: true, h: hPx, glyphs: 0, ok: false };
+  const ref = rasterGlyphs(hPx), aw = ref.w, adv = ADV / ws * S, dy = (ROW_H - GAP - GH) / 2;
+  const boxes = [];
+  const rA = Math.max(0, Math.floor(wy0 * ws / ROW_H)), rB = Math.min(R - 1, Math.floor((wy0 + H / S) * ws / ROW_H));
+  for (let r = rA; r <= rB; r++) for (let c = 0; c < C; c++) {
+    const i = r * C + c, t = oracleText(ov[i], grid.colW[c]), xR = ((X[c + 1] - GAP - PAD) / ws - wx0) * S, y0 = Math.round(((r * ROW_H + dy) / ws - wy0) * S);
+    const bg = RULE_RGB[oracleRule(ov[i])].map((v) => Math.round(v * 255) / 255);
+    for (let k = 0; k < t.length; k++) {
+      if (t[k] === " ") continue;
+      const x0 = Math.round(xR - (t.length - k) * adv);
+      if (x0 < 0 || y0 < 0 || x0 + aw > W || y0 + hPx > H) continue;
+      boxes.push({ x0, y0, gi: GIDX[t[k]], bg });
+    }
+  }
+  const exp = new Float32Array(W * H * 3), bgb = new Float32Array(W * H * 3), mask = new Uint8Array(W * H);
+  for (const b of boxes) for (let y = 0; y < hPx; y++) for (let x = 0; x < aw; x++) {
+    const p = (b.y0 + y) * W + b.x0 + x; mask[p] = 1;
+    for (let ch = 0; ch < 3; ch++) { exp[p * 3 + ch] = b.bg[ch]; bgb[p * 3 + ch] = b.bg[ch]; }
+  }
+  for (const b of boxes) {   // composition dans l'ordre d'émission, quantifiée à 8 bits comme le framebuffer
+    const ux = (b.gi % ref.perRow) * aw, vy = Math.floor(b.gi / ref.perRow) * hPx;
+    for (let y = 0; y < hPx; y++) for (let x = 0; x < aw; x++) {
+      const a = ref.data[(vy + y) * ref.AW + ux + x] / 255; if (!a) continue;
+      const p = (b.y0 + y) * W + b.x0 + x;
+      for (let ch = 0; ch < 3; ch++) exp[p * 3 + ch] = Math.round((INK[ch] * a + exp[p * 3 + ch] * (1 - a)) * 255) / 255;
+    }
+  }
+  let maxDev = 0, nBad = 0, nPx = 0; const partO = new Uint8Array(W * H).fill(255), partE = new Uint8Array(W * H).fill(255);
+  const st = (a) => (a <= 0.02 ? 0 : a >= 0.98 ? 2 : 1);
+  for (let p = 0; p < W * H; p++) {
+    if (!mask[p]) continue;
+    nPx++; let d = 0, best = 0, cb = 0;
+    for (let ch = 0; ch < 3; ch++) {
+      d = Math.max(d, Math.abs(img.px[p * 4 + ch] - exp[p * 3 + ch] * 255));
+      const con = Math.abs(INK[ch] - bgb[p * 3 + ch]); if (con > best) { best = con; cb = ch; }
+    }
+    maxDev = Math.max(maxDev, d); if (d > SHARP_TOL) nBad++;
+    const den = INK[cb] - bgb[p * 3 + cb], aO = (img.px[p * 4 + cb] / 255 - bgb[p * 3 + cb]) / den, aE = (exp[p * 3 + cb] - bgb[p * 3 + cb]) / den;
+    partO[p] = st(aO); partE[p] = st(aE);
+  }
+  const eo = edgeWidth(partO, W, H), ee = edgeWidth(partE, W, H);
+  // seuil de bord : 1,5 px, relevé à la largeur de la référence + 0,15 si l'antialiasing de la police elle-même dépasse 1,5 px
+  const edgeMax = Math.max(EDGE_MAX, ee.mean + 0.15);
+  return { h: hPx, glyphs: boxes.length, px: nPx, maxDev: Math.round(maxDev), nBad, edge: eo.mean, edgeN: eo.n, edgeRef: ee.mean, edgeMax, refMs: ref.ms,
+    ok: boxes.length > 0 && maxDev <= SHARP_TOL && eo.mean <= edgeMax };
+}
+const sharpTxt = (q) => q.skipped ? `glyphe de ${q.h} px au-delà du plafond ${GLYPH_MAX_PX} px` :
+  `glyphe ${q.h} px : ${q.glyphs} glyphes, écart max ${q.maxDev}/255 (tolérance ${SHARP_TOL}), ${fr(q.nBad)} px hors tolérance, bord ${Number.isFinite(q.edge) ? q.edge.toFixed(2) + " px" : "∞ (aucun pixel plein)"} (réf. ${q.edgeRef.toFixed(2)}, max ${q.edgeMax.toFixed(2)})`;
+const oracleTxt = (o) => `oracle tuilé/direct ${(o.ratio * 100).toFixed(3)} % px > 48/255, trous ${(o.holes * 100).toFixed(2)} %`;
+
+// ------------------------------------------------------------ netteté des filets (fonds et bordures des tuiles, texte masqué)
+// Pour chaque filet visible (vertical : une traversée par ligne de cellules, au milieu de la cellule ; horizontal : une par colonne),
+// fenêtre de ±3 px autour du filet attendu (layout recalculé hors moteur, couleurs de l'oracle). Par traversée :
+//  - transition = nombre de pixels « partiels » (à plus de FILET_PURE/255 de la couleur de la cellule gauche/haut, de la cellule
+//    droite/bas et du fond) : 0 pour un filet calé au pixel, ≤ 2 pour un filet antialiasé à 1:1 ;
+//  - pic = couverture maximale du fond (projection RVB sur l'axe cellule → fond) : 1 si le filet atteint la couleur pleine ;
+//  - écart = max par canal contre l'image de référence (rendu direct à la caméra exacte), pixel à pixel dans la fenêtre.
+// Irrégularité d'une colonne à l'autre : écart-type du pic sur les traversées.
+function filetStats(img, ref, ov) {
+  const ws = grid.wscale, S = cam.S, W = img.W, H = img.H, { R, C } = grid, X = oracleColX(grid.colW), [wx0, wy0] = worldRect();
+  if (ROW_H / ws * S < 10) return { n: 0, skipped: true };
+  const bg = SCENE_BG.slice(0, 3).map((v) => Math.round(v * 255)), col = (i) => RULE_RGB[oracleRule(ov[i])].map((v) => Math.round(v * 255));
+  const sx = (x) => (x / ws - wx0) * S, sy = (y) => (y / ws - wy0) * S, P = img.px, Q = ref ? ref.px : null;
+  const trans = [], peaks = []; let devMax = 0, devSum = 0, devN = 0;
+  const cross = (at, n, g0, g1, cA, cB) => {
+    const k0 = Math.floor(g0) - 3, k1 = Math.ceil(g1) + 2, mid = (g0 + g1) / 2;
+    if (k0 < 0 || k1 >= n) return;
+    let part = 0, peak = 0;
+    for (let k = k0; k <= k1; k++) {
+      const o = at(k), d = (c) => Math.max(Math.abs(P[o] - c[0]), Math.abs(P[o + 1] - c[1]), Math.abs(P[o + 2] - c[2]));
+      if (Math.min(d(cA), d(cB), d(bg)) > FILET_PURE) part++;
+      const c = k + 0.5 < mid ? cA : cB; let num = 0, den = 0;
+      for (let ch = 0; ch < 3; ch++) { num += (P[o + ch] - c[ch]) * (bg[ch] - c[ch]); den += (bg[ch] - c[ch]) ** 2; }
+      if (den > 0) peak = Math.max(peak, num / den);
+      if (Q) { const e = Math.max(Math.abs(P[o] - Q[o]), Math.abs(P[o + 1] - Q[o + 1]), Math.abs(P[o + 2] - Q[o + 2])); devMax = Math.max(devMax, e); devSum += e; devN++; }
+    }
+    trans.push(part); peaks.push(Math.min(peak, 1.5));
+  };
+  const rA = Math.max(0, Math.floor(wy0 * ws / ROW_H)), rB = Math.min(R - 1, Math.floor((wy0 + H / S) * ws / ROW_H));
+  const cIn = []; for (let c = 0; c < C; c++) if (sx(X[c + 1]) >= 0 && sx(X[c]) < W) cIn.push(c);
+  for (let r = rA; r <= rB; r++) {
+    const top = sy(r * ROW_H), bot = sy((r + 1) * ROW_H - GAP), y = Math.floor((top + bot) / 2);
+    if (y < 0 || y >= H) continue;
+    for (const c of cIn) {
+      // filet vertical entre c et c + 1, traversé à la ligne de pixels y (au milieu de la cellule)
+      if (c + 1 < C && top <= y + 0.5 - 3 && bot >= y + 0.5 + 3) cross((k) => (y * W + k) * 4, W, sx(X[c + 1] - GAP), sx(X[c + 1]), col(r * C + c), col(r * C + c + 1));
+      // filet horizontal entre r et r + 1, traversé à la colonne de pixels x (au milieu de la cellule)
+      const l = sx(X[c]), rr = sx(X[c + 1] - GAP), x = Math.floor((l + rr) / 2);
+      if (r + 1 < R && x >= 0 && x < W && l <= x + 0.5 - 3 && rr >= x + 0.5 + 3) cross((k) => (k * W + x) * 4, H, sy((r + 1) * ROW_H - GAP), sy((r + 1) * ROW_H), col(r * C + c), col((r + 1) * C + c));
+    }
+  }
+  const n = trans.length, mean = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+  const pm = mean(peaks), ps = Math.sqrt(mean(peaks.map((v) => (v - pm) ** 2)));
+  return { n, transMean: mean(trans), transMax: n ? Math.max(...trans) : NaN, peakMin: n ? Math.min(...peaks) : NaN, peakMean: pm, peakStd: ps,
+    devMax: Q ? devMax : NaN, devMean: Q && devN ? devSum / devN : NaN, cellPx: ROW_H / ws * S, gapPx: GAP / ws * S, f: S / tileDensity(octaveOf(S)) };
+}
+async function readNoText(kind) { hideText = true; try { return await readView(kind); } finally { hideText = false; } }
+// Check de netteté des filets à la vue stabilisée : image tuilée contre le rendu direct à la même caméra (référence de netteté)
+async function filetCheck(ov) {
+  const a = await readNoText("tiled"), b = await readNoText("direct");
+  const t = filetStats(a, b, ov), r = filetStats(b, null, ov);
+  return { ...t, refTransMean: r.transMean, refTransMax: r.transMax, refPeakStd: r.peakStd, snap: snapGap(cam.S) > 0, exact: a.info.areas.aExact,
+    ok: t.n > 0 && t.devMax <= FILET_TOL && t.transMean <= r.transMean + 0.05 && t.transMax <= r.transMax };
+}
+const filetTxt = (q) => q.skipped ? "cellules < 10 px, non mesuré" : `${fr(q.n)} traversées, facteur écran/tuile ${q.f.toFixed(2)}, filet ${q.gapPx.toFixed(2)} px${q.snap ? " (calé)" : ""} : transition moyenne ${q.transMean.toFixed(2)} px (réf. ${q.refTransMean.toFixed(2)}), max ${q.transMax} (réf. ${q.refTransMax}), écart max ${q.devMax}/255 (tolérance ${FILET_TOL}), pic σ ${q.peakStd.toFixed(3)}, aire exacte ${(q.exact * 100).toFixed(1)} %`;
+
+// Banc de mesure des filets : vue stabilisée à trois facteurs écran/tuile (≈ 0,51, 0,7, 0,99, octave où le filet de 1 unité fait
+// ≈ 1 px à 0,51), quatre compositions comparées au direct (avec et sans calage), puis coût des tuiles exactes sur une suite d'arrêts.
+async function filetBench(withImg = false) {
+  if (testBusy) return null;
+  testBusy = true; setTestButtons(true);
+  const keep = { exactOn, snapOn, compFilter }, set = (e, s, c) => { exactOn = e; snapOn = s; compFilter = c; };
+  try {
+    await resetFixture(); setMode("l0");
+    const { R, C } = grid, ws = grid.wscale, ov = oracleValues();
+    const oM = Math.max(1, Math.round(Math.log2(ws / (0.51 * INNER))));
+    const r0 = Math.floor(R * 0.6) + 3, c0 = Math.floor(C * 0.6) + 2;
+    const place = (f) => { cam.S = f * tileDensity(oM); cam.cx = (grid.colX[c0] + 0.37 * COL_W) / ws; cam.cy = (r0 + 0.29) * ROW_H / ws; };
+    const grab = async (f, e, s, c, kind) => { set(e, s, c); resetCache(); revision++; place(f); await settle(); return readNoText(kind); };
+    const CFG = [["bilineaire", false, false, 0, "dN"], ["bicubique", false, false, 1, "dN"], ["exacte", true, false, 0, "dN"], ["exacteCalee", true, true, 0, "dS"]];
+    const rows = [], imgs = [];
+    for (const f of [0.51, 0.7, 0.99]) {
+      const ref = { dN: await grab(f, false, false, 0, "direct"), dS: await grab(f, false, true, 0, "direct") };
+      const row = { f: +(cam.S / tileDensity(octaveOf(cam.S))).toFixed(3), octave: oM, cellPx: +cellPx(cam.S).toFixed(2), gapPx: +(GAP / ws * cam.S).toFixed(3),
+        direct: filetStats(ref.dN, null, ov), directCale: filetStats(ref.dS, null, ov) };
+      for (const [name, e, s, c, rk] of CFG) { const im = await grab(f, e, s, c, "tiled"); row[name] = filetStats(im, ref[rk], ov); if (withImg) imgs.push({ f, name, img: im }); }
+      if (withImg) imgs.push({ f, name: "direct", img: ref.dN }, { f, name: "directCale", img: ref.dS });
+      rows.push(row);
+    }
+    // coût : configuration retenue ; arrêt initial, puis gestes de zoom (12 frames) et un déplacement entier de 37 px
+    set(keep.exactOn, keep.snapOn, keep.compFilter); resetCache(); revision++; place(0.51);
+    const stops = [];
+    const snap = () => ({ ex: stats.exactRastered, oc: stats.octRastered, inst: stats.exactInst });
+    let s0 = snap(); let st = await settle();
+    const rec = (label, a, g, st) => { let nEx = 0, nOc = 0; for (const t of cache.values()) isExact(t.o) ? nEx++ : nOc++;
+      stops.push({ arret: label, framesStab: st, tuilesExactes: stats.exactRastered - a.ex, tuilesOctaveGeste: g ? g.oc - a.oc : 0, tuilesOctaveArret: stats.octRastered - (g ? g.oc : a.oc),
+        instancesExactes: stats.exactInst - a.inst, cacheExactes: nEx, cacheOctave: nOc, mioExactes: +(nEx * SLOT * SLOT * 4 / 1048576).toFixed(2), mioTotal: +((nEx + nOc) * SLOT * SLOT * 4 / 1048576).toFixed(2) }); };
+    rec("f 0,51 (cache vide)", s0, null, st);
+    for (const [f, dx] of [[0.7, 0], [0.99, 0], [0.51, 0], [0.51, 37]]) {
+      s0 = snap(); const S0 = cam.S, S1 = f * tileDensity(oM), cx0 = cam.cx, cx1 = cam.cx + dx / S1;
+      testGesture = true;
+      for (let k = 1; k <= 12; k++) { cam.S = k === 12 ? S1 : S0 * (S1 / S0) ** (k / 12); cam.cx = k === 12 ? cx1 : cx0 + (cx1 - cx0) * k / 12; await nextFrame(); }
+      testGesture = false; const g = snap();
+      st = await settle();
+      rec(dx ? `déplacement de ${dx} px` : `zoom vers f ${String(f).replace(".", ",")}`, s0, g, st);
+    }
+    return { rows, stops, imgs, slotsTotal: G.slots, mioSlot: SLOT * SLOT * 4 / 1048576 };
+  } finally { set(keep.exactOn, keep.snapOn, keep.compFilter); testGesture = false; testBusy = false; setTestButtons(false); }
+}
+function showFiletBench(b) {
+  const cfg = [["bilineaire", "octave bilinéaire (avant)"], ["bicubique", "octave Catmull-Rom"], ["exacte", "exacte 1:1"], ["exacteCalee", "exacte 1:1 calée"]];
+  let h = `<table><thead><tr><th>f · config</th><th>trans. moy.</th><th>max</th><th>pic σ</th><th>écart max</th></tr></thead><tbody>`;
+  for (const r of b.rows) {
+    h += `<tr><td>f ${r.f.toFixed(2)} · direct</td><td>${r.direct.transMean.toFixed(2)}</td><td>${r.direct.transMax}</td><td>${r.direct.peakStd.toFixed(3)}</td><td>réf.</td></tr>`;
+    h += `<tr><td>f ${r.f.toFixed(2)} · direct calé</td><td>${r.directCale.transMean.toFixed(2)}</td><td>${r.directCale.transMax}</td><td>${r.directCale.peakStd.toFixed(3)}</td><td>réf.</td></tr>`;
+    for (const [k, lab] of cfg) h += `<tr><td>${lab}</td><td>${r[k].transMean.toFixed(2)}</td><td>${r[k].transMax}</td><td>${r[k].peakStd.toFixed(3)}</td><td>${r[k].devMax}</td></tr>`;
+  }
+  h += `</tbody></table>`;
+  const s = b.stops.slice(1), ex = s.filter((x) => !x.arret.startsWith("dépl"));
+  $("filetOut").innerHTML = h + `<p class="note">Coût par arrêt de zoom : ${ex.map((x) => x.tuilesExactes).join(", ")} tuiles exactes rastérisées (${ex.map((x) => fr(x.instancesExactes)).join(", ")} instances) ; déplacement entier : ${b.stops[b.stops.length - 1].tuilesExactes} ; mémoire exacte ${b.stops[b.stops.length - 1].mioExactes} Mio (${b.stops[b.stops.length - 1].cacheExactes} slots de ${(b.mioSlot * 1024).toFixed(0)} Kio sur ${b.slotsTotal}).</p>`;
+}
+
+// ============================================================ tests scriptés UC-S1, UC-S2, UC-S3
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+// stabilisé : L0 complet, files vides, et texte affiché avec l'atlas à la taille exacte (bascule de fin de geste faite)
+const isSettled = () => !!tele.last && tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 && urgent.size === 0 && tele.last.textStable;
+async function settle(max = 900) {   // renvoie le nombre de frames jusqu'au retour en L0 complet, ou -1
+  await nextFrame(); await nextFrame();
+  for (let i = 0; i < max; i++) { if (isSettled()) return i + 2; await nextFrame(); }
+  return -1;
+}
+async function resetFixture() {   // chaque test part de la fixture générée (graine fixe) et d'un cache vide
+  // le cache est toujours vidé : des tuiles rastérisées sous un défaut injecté survivraient sinon au test suivant (bug trouvé par le banc)
+  if (grid.dirty) { buildGrid(scene.tier); uploadScene(); }
+  resetCache(); revision++;
+  resetWork(); stats.lastMut = null;
+}
+function viewCell(r, c, px) { const ws = grid.wscale; cam.S = px * ws / ROW_H; cam.cx = (grid.colX[c] + grid.colW[c] / 2) / ws; cam.cy = (r + 0.5) * ROW_H / ws; }
+const fr = (n) => Math.round(n).toLocaleString("fr-FR");
+const budgetT = () => 1000 / hzEst * 0.75;
+
+async function testS1() {
+  await resetFixture(); setMode("l0");
+  const { N, C, R } = grid, s = grid.source, r0 = Math.floor(s / C), c0 = s % C;
+  viewCell(Math.min(R - 1, r0 + 12), Math.min(C - 1, c0 + 4), 24);   // cellules de 24 px : texte visible, cône de dépendants à l'écran
+  const st0 = await settle();
+  const before = oracleValues();
+  resetWork(); rasterLog = []; armCapture();
+  const res = editCell(s, round2(grid.vals[s] + 4e6));   // grand saut : le changement traverse les troncatures et les seuils de couleur
+  const st1 = await settle();
+  const rastered = rasterLog; rasterLog = null;
+  const after = oracleValues();
+  // (a) toutes les valeurs contre le recalcul complet
+  let badVal = 0; for (let i = 0; i < N; i++) if (grid.vals[i] !== after[i]) badVal++;
+  // (b) ensemble recalculé = dépendants transitifs
+  const od = oracleDeps(s), eng = new Uint8Array(N); for (const j of res.recalc) eng[j] = 1;
+  let nDeps = 0, missing = 0, extra = 0;
+  for (let i = 0; i < N; i++) { if (od[i]) nDeps++; if (od[i] && !eng[i]) missing++; if (!od[i] && eng[i]) extra++; }
+  // (c) tuiles re-rastérisées ⊆ tuiles des cellules dont la COULEUR conditionnelle change (le texte n'est plus dans les tuiles) ;
+  // texte affiché = oracle de glyphes ; image = rendu complet du modèle de référence
+  const X = oracleColX(grid.colW), ws = grid.wscale, octs = new Set(rastered.map((k) => +k.split(":")[0])), allowed = new Set();
+  let nChanged = 0, nText = 0;
+  for (let i = 0; i < N; i++) {
+    const w = grid.colW[i % C];
+    if (oracleText(before[i], w) !== oracleText(after[i], w)) nText++;
+    if (oracleRule(before[i]) === oracleRule(after[i])) continue;
+    nChanged++;
+    const r = Math.floor(i / C), c = i % C, rect = [X[c] / ws, r * ROW_H / ws, (X[c + 1] - GAP) / ws, ((r + 1) * ROW_H - GAP) / ws];
+    for (const o of octs) tileKeysOfRect(o, rect, allowed);
+  }
+  let outside = 0; for (const k of rastered) if (!allowed.has(k)) outside++;
+  const gl = oracleGlyphs(after); capture = null;
+  const orc = await runOracle(), ref = await runOracleRef(after);
+  const checks = [
+    { k: "a", ok: badVal === 0, txt: `${fr(badVal)} valeurs divergentes sur ${fr(N)} contre le recalcul complet` },
+    { k: "b", ok: missing === 0 && extra === 0 && nDeps > 0, txt: `${fr(res.recalc.length)} recalculées pour ${fr(nDeps)} dépendants transitifs (manquantes ${missing}, en trop ${extra})` },
+    { k: "c", ok: outside === 0 && (rastered.length > 0 || nChanged === 0) && gl.ok && gl.expected > 0 && orc.pass && ref.pass && st1 >= 0,
+      txt: `${rastered.length} tuiles re-rastérisées, ${outside} hors des ${fr(nChanged)} cellules dont la couleur change (${fr(nText)} textes changés, sans tuile) ; ${glyphTxt(gl)} ; ${oracleTxt(orc)} ; contre le modèle de référence ${(ref.ratio * 100).toFixed(3)} % px > 48/255 (${fr(ref.cells)} cellules divergentes)` },
+  ];
+  const perf = `Propagation + façonnage + invalidation : ${res.ms.toFixed(1)} ms pour ${fr(res.recalc.length)} recalculs (cible ${budgetT().toFixed(1)} ms, à calibrer, non bloquante).`;
+  return { checks, perf, numbers: { deps: nDeps, recalc: res.recalc.length, changed: nChanged, textChanged: nText, glyphs: gl, rastered: rastered.length, outside, badVal, missing, extra, oracle: orc, oracleRef: ref, settleFrames: [st0, st1], ms: res.ms } };
+}
+
+async function testS2() {
+  await resetFixture(); setMode("l0");
+  const { R, C, N } = grid, COL = 10, W1 = 140, ws = grid.wscale;
+  viewCell(R >> 1, COL, 24);
+  const st0 = await settle();
+  const w0 = Float64Array.from(grid.colW), w1 = Float64Array.from(w0); w1[COL] = W1;
+  const vals = oracleValues(), xOld = oracleColX(w0)[COL];
+  resetWork(); armCapture();
+  const res = setColumnWidth(COL, W1);
+  const st1 = await settle();
+  // (a) positions de toutes les cellules contre un layout recalculé
+  const X = oracleColX(w1), d = scene.data; let badPos = 0, maxErr = 0;
+  for (let i = 0; i < N; i++) {
+    const r = Math.floor(i / C), c = i % C, o = (i + 1) * 12, e = [X[c], r * ROW_H, X[c + 1] - GAP, (r + 1) * ROW_H - GAP];
+    let m = 0; for (let q = 0; q < 4; q++) m = Math.max(m, Math.abs(d[o + q] * ws - e[q]));
+    maxErr = Math.max(maxErr, m); if (m > 0.01) badPos++;
+  }
+  // (b) cellules relayoutées = colonnes ≥ 10
+  const expLayout = (C - COL) * R;
+  // (c) re-façonnage = cellules dont la troncature change ; textes affichés = oracle ; tuiles invalidées ⊆ colonnes ≥ 10 ; image = rendu complet
+  let expShaped = 0, badText = 0;
+  for (let i = 0; i < N; i++) { const c = i % C, tn = oracleText(vals[i], w1[c]); if (oracleText(vals[i], w0[c]) !== tn) expShaped++; if (shapedText(i) !== tn) badText++; }
+  let outside = 0;
+  for (const k of res.inv) { const [o, tx] = k.split(":").map(Number); if (tileOx(o) + (tx + 1) * tileWorld(o) + TILE_MG / tileDensity(o) < xOld / ws) outside++; }
+  const gl = oracleGlyphs(vals); capture = null;
+  const orc = await runOracle();
+  const checks = [
+    { k: "a", ok: badPos === 0, txt: `${fr(badPos)} cellules mal placées sur ${fr(N)} (écart max ${maxErr.toFixed(4)} px)` },
+    { k: "b", ok: work.layout_cells === expLayout, txt: `layout_cells = ${fr(work.layout_cells)}, attendu (C − 10) × R = ${fr(expLayout)}` },
+    { k: "c", ok: work.shaped_cells === expShaped && expShaped > 0 && badText === 0 && gl.ok && gl.expected > 0 && outside === 0 && orc.pass && st1 >= 0,
+      txt: `shaped_cells = ${work.shaped_cells}, oracle ${expShaped} ; ${badText} textes façonnés faux ; ${glyphTxt(gl)} ; ${res.inv.length} tuiles invalidées dont ${outside} hors colonnes ≥ 10 ; ${oracleTxt(orc)}` },
+  ];
+  const perf = `Relayout + re-façonnage + refit BVH : ${res.ms.toFixed(1)} ms pour ${fr(work.layout_cells)} cellules (cible ${budgetT().toFixed(1)} ms, à calibrer, non bloquante).`;
+  return { checks, perf, numbers: { layout: work.layout_cells, expLayout, shaped: work.shaped_cells, expShaped, badText, glyphs: gl, badPos, maxErr, inv: res.inv.length, outside, oracle: orc, settleFrames: [st0, st1], ms: res.ms } };
+}
+
+async function testS3() {
+  await resetFixture(); setMode("lproto");
+  const { R, C, N } = grid, ws = grid.wscale;
+  armCapture();
+  const b0 = stats.atlasBuilds, bg0 = stats.atlasBuildsGest, ms0 = stats.atlasMsSum, near0 = stats.textNearFrames;
+  // relevé armé, puis cache vidé : une frame exécutée entre resetFixture et cette ligne (possible dans le banc, où les callbacks rAF
+  // passent avant la continuation) aurait sinon rastérisé des tuiles hors relevé, réaffichées plus tard (bug trouvé par le banc)
+  resetCache(); revision++;
+  viewCell(Math.floor(R * 0.3), Math.floor(C * 0.3), 26);
+  const stA = await settle();
+  frameLog = [];
+  let gSnap = null, snapIn = -1;
+  // geste scripté : interpolation log de l'échelle, linéaire du centre ; piste L_proto active pendant le geste
+  async function traj(cx, cy, S, frames) {
+    const a = { cx: cam.cx, cy: cam.cy, S: cam.S }; testGesture = true;
+    for (let f = 1; f <= frames; f++) {
+      const t = f / frames, e = t * t * (3 - 2 * t);
+      cam.S = a.S * (S / a.S) ** e; cam.cx = a.cx + (cx - a.cx) * e; cam.cy = a.cy + (cy - a.cy) * e;
+      if (gSnap === null && snapIn < 0 && cellPx(cam.S) < HEAT_PX) snapIn = 2;
+      await nextFrame();
+      if (snapIn > 0 && --snapIn === 0) gSnap = work.glyphs_emitted;   // 2 frames après le passage sous 6 px : plus aucune frame au-dessus
+    }
+    testGesture = false;
+  }
+  // B : dézoom continu jusqu'à la grille entière
+  const home = Math.min(cam.W / gridW(), cam.H / gridH()) * 0.95;
+  await traj(gridW() / 2, gridH() / 2, home, 50);
+  if (gSnap === null) gSnap = work.glyphs_emitted;
+  const stB = await settle();
+  const heatCellPx = cellPx(cam.S);
+  const ov = oracleValues(); let badModelColor = 0;
+  for (let i = 0; i < N; i++) { const o = (i + 1) * 12, e = RULE_RGB[oracleRule(ov[i])]; if (Math.abs(scene.data[o + 4] - e[0]) > 1e-6 || Math.abs(scene.data[o + 5] - e[1]) > 1e-6 || Math.abs(scene.data[o + 6] - e[2]) > 1e-6) badModelColor++; }
+  // C1 : zoom continu jusqu'à un arrêt en heatmap (cellules de 5 px), puis couleur de chaque cellule visible relue dans l'image
+  const rC = Math.floor(R * 0.6), cC = Math.floor(C * 0.6);
+  await traj((grid.colX[cC] + COL_W / 2) / ws, (rC + 0.5) * ROW_H / ws, 5 * ws / ROW_H, 30);
+  const stC1 = await settle();
+  const img = await readView("tiled"), [vx0, vy0] = worldRect();
+  let pxChecked = 0, pxBad = 0;
+  for (let r = 0; r < R; r++) {
+    const sy0 = (r * ROW_H / ws - vy0) * cam.S, sy1 = (((r + 1) * ROW_H - GAP) / ws - vy0) * cam.S;
+    if (sy0 < 0 || sy1 > img.H) continue;
+    for (let c = 0; c < C; c++) {
+      const sx0 = (grid.colX[c] / ws - vx0) * cam.S, sx1 = ((grid.colX[c + 1] - GAP) / ws - vx0) * cam.S;
+      if (sx0 < 0 || sx1 > img.W) continue;
+      const px = Math.floor((sx0 + sx1) / 2), py = Math.floor((sy0 + sy1) / 2), o = (py * img.W + px) * 4, e = RULE_RGB[oracleRule(ov[r * C + c])];
+      pxChecked++;
+      if (Math.abs(img.px[o] - e[0] * 255) > 24 || Math.abs(img.px[o + 1] - e[1] * 255) > 24 || Math.abs(img.px[o + 2] - e[2] * 255) > 24) pxBad++;
+    }
+  }
+  const glyphsHeat = work.glyphs_emitted - gSnap;
+  // C2 : zoom continu avec déplacement jusqu'au texte lisible (cellules de 30 px)
+  const rT = Math.min(R - 1, rC + 6), cT = Math.min(C - 1, cC + 3);
+  await traj((grid.colX[cT] + COL_W / 2) / ws, (rT + 0.5) * ROW_H / ws, 30 * ws / ROW_H, 45);
+  const stC2 = await settle();
+  // (b) glyphes relevés dans le tampon d'instances de la passe texte contre le texte et la position calée attendus ; (d) netteté
+  const g1 = oracleGlyphs(ov), sh1 = sharpCheck(await readView("tiled"), ov), fl1 = await filetCheck(ov);   // (e) filets
+  // D : zoom continu jusqu'à des glyphes d'environ 100 px (cellules de 143 px), arrêt, puis mêmes vérifications
+  const rD = Math.min(R - 1, rT + 1), cD = Math.min(C - 1, cT + 1);
+  await traj((grid.colX[cD] + COL_W / 2) / ws, (rD + 0.5) * ROW_H / ws, 143 * ws / ROW_H, 30);
+  const stD = await settle();
+  const g2 = oracleGlyphs(ov), sh2 = sharpCheck(await readView("tiled"), ov), fl2 = await filetCheck(ov);
+  const expected = g1.expected + g2.expected, missing = g1.missing + g2.missing, wrong = g1.wrong + g2.wrong, extra = g1.extra + g2.extra, maxErr = Math.max(g1.maxErr, g2.maxErr);
+  const atl = { builds: stats.atlasBuilds - b0, gestBuilds: stats.atlasBuildsGest - bg0, ms: stats.atlasMsSum - ms0, msMax: stats.atlasMsMax, nearFrames: stats.textNearFrames - near0, lru: atlasLRU.size };
+  // (c) couverture de chaque frame enregistrée : aire composite + trous déclarés = viewport ; retour L0 ; oracle final
+  let undeclared = 0, worst = 0, gFrames = 0; const cpus = [];
+  for (const f of frameLog) { const u = 1 - f.cover - f.aHole; worst = Math.max(worst, Math.abs(u)); if (Math.abs(u) > 1e-3) undeclared++; if (f.gest) { gFrames++; cpus.push(f.cpuMs); } }
+  const nFrames = frameLog.length; frameLog = null;
+  const conflicts = capture.conflicts; capture = null;
+  const orc = await runOracle();
+  cpus.sort((x, y) => x - y); const cpu99 = cpus.length ? cpus[Math.min(cpus.length - 1, Math.floor(0.99 * (cpus.length - 1)))] : NaN;
+  setMode("l0");
+  const checks = [
+    { k: "a", ok: glyphsHeat === 0 && badModelColor === 0 && pxBad === 0 && pxChecked > 0,
+      txt: `${glyphsHeat} glyphes émis sous 6 px (grille entière : cellules de ${heatCellPx.toFixed(2)} px) ; couleurs modèle fausses ${badModelColor}/${fr(N)} ; arrêt à 5 px : ${pxBad} pixels faux sur ${fr(pxChecked)} cellules relues` },
+    { k: "b", ok: expected > 0 && missing === 0 && wrong === 0 && extra === 0 && conflicts === 0,
+      txt: `${fr(expected)} glyphes attendus : manquants ${missing}, faux ${wrong}, en trop ${extra}, conflits ${conflicts}, écart max ${maxErr.toFixed(3)} px (tolérance 0,5)` },
+    { k: "c", ok: undeclared === 0 && stC2 >= 0 && stD >= 0 && orc.pass,
+      txt: `${undeclared} frames avec trou non déclaré sur ${nFrames} (écart max ${worst.toExponential(1)}) ; retour L0 en ${stC2} puis ${stD} frames ; ${oracleTxt(orc)}` },
+    { k: "d", ok: sh1.ok && sh2.ok,
+      txt: `netteté contre l'atlas à la taille exacte calé au pixel — cellules de 30 px, ${sharpTxt(sh1)} ; cellules de 143 px, ${sharpTxt(sh2)} ; atlas : ${atl.builds} rastérisations (${atl.gestBuilds} pendant un geste), ${atl.ms.toFixed(1)} ms au total, max ${atl.msMax.toFixed(1)} ms, ${atl.nearFrames} listes à taille voisine pendant les gestes` },
+    { k: "e", ok: fl1.ok && fl2.ok,
+      txt: `netteté des filets contre le direct à la même caméra — cellules de 30 px, ${filetTxt(fl1)} ; cellules de 143 px, ${filetTxt(fl2)}` },
+  ];
+  const perf = `CPU critique p99 pendant le geste : ${Number.isFinite(cpu99) ? cpu99.toFixed(2) : "—"} ms sur ${gFrames} frames (cible ${budgetT().toFixed(2)} ms, à calibrer, non bloquante).`;
+  return { checks, perf, numbers: { glyphsHeat, heatCellPx, badModelColor, pxChecked, pxBad, expected, missing, wrong, extra, conflicts, maxErr, undeclared, worst, frames: nFrames, settleFrames: [stA, stB, stC1, stC2, stD], oracle: orc, cpu99, sharp30: sh1, sharp143: sh2, filet30: fl1, filet143: fl2, atlas: atl } };
+}
+
+const TESTS = { S1: testS1, S2: testS2, S3: testS3 };
+const DEF_LABEL = { "": "aucun", direct: "dépendants directs", relayoutAll: "relayout total", noRetrunc: "texte non re-tronqué", text6: "texte sous 6 px", shift1: "glyphes +1 px",
+  inTile: "texte dans les tuiles", bigAtlas: "atlas unique agrandi", bilinOct: "composition bilinéaire de l'octave" };
+async function runTest(id, defect) {
+  if (testBusy) return null;
+  const def = defect !== undefined ? defect : ($("def" + id).value || "");
+  testBusy = true; setTestButtons(true);
+  $("v" + id).className = "verdict"; $("v" + id).textContent = "En cours…";
+  const t0 = performance.now(); let res;
+  bug = def;
+  try { res = await TESTS[id](); }
+  catch (e) { res = { checks: [{ k: "x", ok: false, txt: "exception : " + e.message }], perf: "", numbers: {} }; }
+  finally {
+    if (bug === "inTile") resetCache();   // des tuiles portant du texte ne doivent pas survivre au défaut
+    bug = ""; testGesture = false; frameLog = null; rasterLog = null; capture = null; testBusy = false; setTestButtons(false);
+  }
+  res.id = id; res.defect = def; res.tier = scene.tier; res.pass = res.checks.every((c) => c.ok); res.ms = performance.now() - t0;
+  const el = $("v" + id);
+  el.className = "verdict " + (res.pass ? "ok" : "bad");
+  el.innerHTML = `<b>UC-${id} ${res.pass ? "conforme" : "non conforme"}</b>${def ? ` · défaut injecté : ${DEF_LABEL[def]}` : ""}<br>` +
+    res.checks.map((c) => `(${c.k}) ${c.ok ? "ok" : "<b>échec</b>"} : ${c.txt}`).join("<br>") + `<br><small>${res.perf}</small>`;
+  const tr = document.createElement("tr"), ok = (k) => { const c = res.checks.find((x) => x.k === k); return c ? (c.ok ? "ok" : "échec") : "—"; };
+  tr.innerHTML = [`UC-${id}`, DEF_LABEL[def], TIERS[scene.tier].label, ok("a"), ok("b"), ok("c"), ok("d"), ok("e"), res.pass ? "conforme" : "non conforme"].map((x) => `<td>${x}</td>`).join("");
+  $("testTable").tBodies[0].appendChild(tr);
+  return res;
+}
+// Vue fixe à fort zoom (glyphes ≈ 100 px) pour comparaison visuelle, sous un défaut éventuel : image relue + check de netteté
+async function shotZoom(defect = "", cellPxT = 143) {
+  if (testBusy) return null;
+  testBusy = true; bug = defect;
+  try {
+    await resetFixture(); setMode("l0");
+    const { R, C } = grid; viewCell(Math.floor(R * 0.6) + 7, Math.floor(C * 0.6) + 4, cellPxT);
+    const st = await settle(), img = await readView("tiled"), sharp = sharpCheck(img, oracleValues());
+    return { img, sharp, st };
+  } finally { if (bug === "inTile") resetCache(); bug = ""; testBusy = false; }
+}
+function setTestButtons(busy) { for (const id of ["btnS1", "btnS2", "btnS3", "btnOracle", "btnFilets"]) $(id).disabled = busy; }
+
+// ============================================================ panneaux
+const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+const fmtPct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + " %" : "—";
+const MODE_LABEL = { l0: "L0 tuilé", lproto: "L_proto", direct: "Direct" };
+function updatePanels() {
+  const r = tele.last; if (!r) return;
+  const o0 = octaveOf(cam.S), txt = textOn(tileDensity(o0));
+  const chips = [`<b>${MODE_LABEL[mode]}</b>`, `zoom ×${(cam.S / homeScale()).toFixed(2)}`, `cellule ${cellPx(cam.S).toFixed(1)} px`, txt ? (r.text && r.text.n ? `texte ${r.text.h} px` : "texte") : "heatmap", `${Math.round(1000 / Math.max(1, avgDt()))} ips`];
+  $("hudChips").innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join("");
+  const bars = [["--ok", r.aL0], ["--warn", r.aLproto], ["--fallback", r.aFallback], ["--bad", r.aHole]];
+  $("areaBar").innerHTML = bars.map(([v, a]) => `<span style="width:${(a * 100).toFixed(2)}%;background:var(${v})"></span>`).join("");
+  const T = 1000 / hzEst;
+  const kv = [
+    ["CPU critique", `${fmtMs(r.cpuMs)} ms · cible ${(0.75 * T).toFixed(2)}`],
+    ["GPU (timestamps)", hasTS ? `${fmtMs(r.gpuMs)} ms` : "not_measured"],
+    ["Octave L0 · tuile", mode === "direct" ? "—" : `o${o0} · ${SLOT} texels`],
+    ["Mode des cellules", txt ? `texte (≥ ${TEXT_TILE_PX} texels à l'octave)` : "heatmap (aucun glyphe)"],
+    ["Aire L0 / L_proto / repli / trou", `${fmtPct(r.aL0)} / ${fmtPct(r.aLproto)} / ${fmtPct(r.aFallback)} / ${fmtPct(r.aHole)}`],
+    ["Couverture composite + trous", fmtPct(r.cover + r.aHole)],
+    ["Tuiles rastérisées (frame)", `${r.tilesRaster} · ${r.instRaster.toLocaleString("fr-FR")} instances`],
+    ["File · en vol", `${r.queue} · ${r.inflight} / ${MAX_INFLIGHT}`],
+    ["Slots atlas utilisés", `${cache.size} / ${G.slots} · ${(cache.size * SLOT * SLOT * 4 / 1048576).toFixed(0)} Mio`],
+    ["Aire en tuiles exactes · niveaux", `${fmtPct(r.aExact)} · ${stats.exactLevels} créés · ${fr(stats.exactRastered)} tuiles exactes`],
+    ["Filets : geste · arrêt", `${compFilt() ? "Catmull-Rom" : "bilinéaire"} · ${exactUsable() ? "exacte 1:1" : "octave"}${snapGap(cam.S) > 0 ? ", calés au pixel" : ""}`],
+    ["Cellules visibles (≥ 1 px)", r.visible.toLocaleString("fr-FR")],
+    ["Atlas de glyphes", glyphAtlas ? glyphAtlas.src : "—"],
+    ["Texte : taille · atlas", r.text && r.text.n ? `${r.text.h} px · ${r.text.hAtlas} px${r.text.capped ? " (plafonné)" : r.text.exact ? " (exact, 1:1)" : " (voisin, bilinéaire)"}` : "—"],
+    ["Glyphes affichés · listes · réutilisées", `${fr(r.text ? r.text.n : 0)} · ${fr(stats.textBuilds)} · ${fr(stats.textHits)}`],
+    ["Atlas : tailles en cache · rastérisations", `${atlasLRU.size} / ${ATLAS_LRU} · ${stats.atlasBuilds} (dernière ${fmtMs(stats.atlasMsLast)} ms, max ${fmtMs(stats.atlasMsMax)})`],
+  ];
+  $("tele").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const lm = stats.lastMut, le = grid.lastEdit;
+  const iv = [
+    ["Révision du modèle", revision],
+    ["Dernière édition", le ? `${cellName(le.i)} · ${fr(le.deps)} recalculées · ${fmtMs(le.ms)} ms` : "aucune"],
+    ["Rendu touché", le ? `${fr(le.nText)} textes · ${fr(le.nColor)} couleurs` : "—"],
+    ["Dernière invalidation", lm ? `${lm.inv} tuiles · ${lm.urgent} re-raster même frame` : "—"],
+    ["recalc · layout · shaped", `${fr(work.recalc_cells)} · ${fr(work.layout_cells)} · ${fr(work.shaped_cells)}`],
+    ["Glyphes émis · tuiles rastérisées", `${fr(work.glyphs_emitted)} · ${fr(work.tiles_rastered)}`],
+    ["Publications rejetées (obsolètes)", stats.stale],
+    ["Supplantées · annulées", `${stats.superseded} · ${stats.cancelled.toLocaleString("fr-FR")}`],
+    ["Évictions LRU · atlas plein", `${stats.evicted.toLocaleString("fr-FR")} · ${stats.atlasFull}`],
+    ["Débordements index · glyphes · composite", `${stats.idxOverflow} · ${stats.glyphOverflow} · ${stats.compositeOverflow}`],
+  ];
+  $("inval").innerHTML = iv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("sceneInfo").textContent = `${fr(grid.N)} cellules · ${scene.buildMs.toFixed(0)} ms`;
+}
+const dtHist = []; function avgDt() { return dtHist.length ? dtHist.reduce((a, b) => a + b, 0) / dtHist.length : 16.7; }
+setInterval(() => { if (tele.last) { dtHist.push(tele.last.dt); if (dtHist.length > 30) dtHist.shift(); } }, 100);
+function showRules() {
+  $("rules").innerHTML = RULES.map((r) => `<span><i style="background:${r.hex}"></i>${r.label}</span>`).join("") +
+    `<span>Jeton T = ${T_TOKEN.toLocaleString("fr-FR")}</span>` + (grid.N ? `<span>Source ${cellName(grid.source)} : ${fr(grid.srcDeps)} dépendants</span>` : "");
+}
+
+const MODE_NOTES = {
+  l0: "Pendant un geste, chaque zone visible est servie par une tuile de l'octave dont la densité est au moins la densité requise, réduite en bilinéaire. À l'arrêt, des tuiles exactes (1 texel = 1 pixel, filets calés) la remplacent. Une tuile absente est remplacée par une tuile valide d'une autre octave, sinon comptée comme trou.",
+  lproto: "Pendant le geste, les nouvelles tuiles sont demandées à l'octave inférieure (0,5× la densité de la tuile évitée). Les tuiles L0 déjà présentes ne sont jamais dégradées. 50 ms après le dernier événement, retour en L0.",
+  direct: "Pas de cache : toutes les cellules qui touchent le viewport, et leurs glyphes, sont redessinées à chaque frame. Sert de référence pour l'oracle et de comparaison de coût.",
+};
+function setMode(m) {
+  mode = m; for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("modeNote").textContent = MODE_NOTES[m];
+}
+
+// ============================================================ redimensionnement et entrée
+function resize() {
+  const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  const keepZoom = cam.W > 1 ? cam.S / homeScale() : 1;
+  cam.dpr = dpr; cam.W = W; cam.H = H;
+  for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
+  cam.S = homeScale() * keepZoom;
+}
+function cellAt(wx, wy) {   // cellule sous un point monde (layout direct, sans BVH)
+  const ws = grid.wscale, x = wx * ws, y = wy * ws;
+  if (x < 0 || y < 0 || x >= grid.colX[grid.C] || y >= grid.R * ROW_H) return -1;
+  let lo = 0, hi = grid.C - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (grid.colX[m] <= x) lo = m; else hi = m - 1; }
+  return Math.floor(y / ROW_H) * grid.C + lo;
+}
+function bindInput() {
+  const el = $("gpu");
+  el.addEventListener("pointerdown", (e) => {
+    if (testBusy) return;
+    el.setPointerCapture(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    input.dragging = true; input.moved = false; input.px = e.clientX; input.py = e.clientY; input.lastEvent = performance.now();
+    if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]); input.lastEvent = performance.now();
+    if (input.pointers.size === 2) {
+      const [a, b] = [...input.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const rc = el.getBoundingClientRect(), mx = ((a[0] + b[0]) / 2 - rc.left) * cam.dpr, my = ((a[1] + b[1]) / 2 - rc.top) * cam.dpr;
+      if (input.pinchDist > 0) zoomAt(d / input.pinchDist, mx, my); input.pinchDist = d; input.moved = true; return;
+    }
+    const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    if (Math.abs(e.clientX - input.px) + Math.abs(e.clientY - input.py) > 3) input.moved = true;
+    cam.cx -= dx * cam.dpr / cam.S; cam.cy -= dy * cam.dpr / cam.S;
+  });
+  const up = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.delete(e.pointerId); input.lastEvent = performance.now();
+    if (input.pointers.size === 0) {
+      input.dragging = false;
+      if (!input.moved && e.type === "pointerup" && !testBusy) {
+        const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+        const [wx0, wy0] = worldRect(), i = cellAt(wx0 + sx / cam.S, wy0 + sy / cam.S);
+        if (i >= 0 && !grid.op[i]) editCell(i, round2(grid.vals[i] * 2 + 1));
+        else if (i >= 0) $("hint").textContent = `${cellName(i)} est une formule : cliquer une cellule constante (sans formule) pour la modifier.`;
+      }
+    }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (testBusy) return;
+    const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+    const k = e.ctrlKey ? 0.012 : 0.0022; zoomAt(Math.exp(-e.deltaY * k), sx, sy); input.lastEvent = performance.now();
+  }, { passive: false });
+  new ResizeObserver(resize).observe($("stage"));
+}
+function bindUI() {
+  for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!testBusy) setMode(b.dataset.mode); });
+  for (const b of $("tierSeg").children) b.addEventListener("click", () => {
+    if (testBusy || b.dataset.tier === scene.tier || !device) return;
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x === b));
+    $("sceneInfo").textContent = "génération…";
+    setTimeout(() => { buildGrid(b.dataset.tier); uploadScene(); resetCache(); revision++; goHome(); showRules(); }, 20);
+  });
+  $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
+  $("btnClear").addEventListener("click", () => resetCache());
+  $("btnHome").addEventListener("click", () => goHome());
+  for (const id of ["S1", "S2", "S3"]) $("btn" + id).addEventListener("click", () => runTest(id));
+  $("btnFilets").addEventListener("click", async () => { $("filetOut").innerHTML = '<p class="note">Mesure en cours…</p>'; const b = await filetBench(); if (b) showFiletBench(b); });
+  $("btnOracle").addEventListener("click", async () => { setTestButtons(true); try { showOracle(await runOracle(), $("oracleVerdict")); } finally { setTestButtons(false); } });
+}
+
+// ============================================================ perte de device : le document survit, les ressources sont recréées
+function onDeviceLost(info) {
+  stopped = true;
+  $("fatalTitle").textContent = "Device GPU perdu";
+  $("fatalMsg").innerHTML = `Raison : ${info.reason || "inconnue"} ${info.message ? "— " + info.message : ""}. Le modèle est intact (${grid.N.toLocaleString("fr-FR")} cellules, révision ${revision}). <br><br><button class="btn primary" id="btnRestore" type="button">Recréer les ressources GPU</button>`;
+  $("fatal").hidden = false;
+  $("btnRestore").addEventListener("click", async () => {
+    const t0 = performance.now();
+    try { await initGPU(); } catch (e) { $("fatalMsg").textContent = e.message; return; }
+    $("fatal").hidden = true; stopped = false; lastNow = 0; requestAnimationFrame(frame);
+    $("oracleVerdict").textContent = `Ressources recréées en ${(performance.now() - t0).toFixed(0)} ms depuis le modèle.`;
+  });
+}
+
+// ============================================================ démarrage
+async function estimateHz() {
+  const ts = []; let prev = 0;
+  await new Promise((res) => { const f = (t) => { if (prev) ts.push(t - prev); prev = t; ts.length < 40 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  ts.sort((a, b) => a - b); const med = ts[Math.floor(ts.length / 2)] || 16.7;
+  const cands = [60, 75, 90, 100, 120, 144, 165, 240]; hzEst = cands.reduce((b, c) => Math.abs(1000 / c - med) < Math.abs(1000 / b - med) ? c : b, 60);
+  $("hzInfo").textContent = `écran ≈ ${hzEst} Hz (rAF) · T = ${(1000 / hzEst).toFixed(2)} ms`;
+}
+(async function main() {
+  setMode("l0"); bindUI(); showRules();
+  const tier = globalThis.__TIER || "m";
+  for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === tier));
+  try {
+    if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+    buildGrid(tier); showRules();
+    await prepareGlyphAtlas();
+    await initGPU();
+  } catch (e) {
+    $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
+  }
+  resize(); bindInput();
+  goHome();
+  await estimateHz();
+  requestAnimationFrame(frame);
+})();
+</script>
+<nav id="hubBar" aria-label="Menu des démos"><a id="hubBack" href="../">← Menu</a><span id="hubName">Canvas GPU Grille</span></nav><style>#hubBar{position:fixed;z-index:2147483000;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 34px);padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));box-sizing:border-box;display:flex;align-items:center;gap:12px;background:#1b1e25;color:#c9ccd3;font:500 12.5px/1 "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.02em}#hubBack{color:#f6f7f4;text-decoration:none;padding:6px 10px;margin-left:-10px;border-radius:6px}#hubBack:hover{background:#2a43e0}#hubBack:focus-visible{outline:2px solid #8b9bff;outline-offset:1px}#hubName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><script>document.getElementById("hubBack").addEventListener("click",function(e){try{if(history.length>1&&document.referrer){e.preventDefault();history.back();}}catch(_){}});</script></body></html>

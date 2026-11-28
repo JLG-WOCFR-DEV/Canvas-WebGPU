@@ -1,0 +1,1542 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Studio de perforation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout : instrument de laboratoire — viewport GPU à gauche, colonne de panneaux à droite (empilés sous le viewport sur téléphone). */
+:root{
+  --bg:#e9ecef; --panel:#f6f7f8; --panel-2:#eef0f2; --line:#d3d8dd; --fg:#1b2026; --muted:#5d6670; --accent:#2a55c8; --accent-ink:#ffffff;
+  --ok:#2f8a57; --warn:#a87a12; --fallback:#8a4fa0; --bad:#c43d3d;
+  --font-ui:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.stage{position:relative;min-width:0;min-height:0;background:#e6e2db}
+#gpu,#chrome{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#chrome{pointer-events:none}
+.stage-hud{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{font-family:var(--font-data);font-size:11.5px;padding:3px 7px;border-radius:3px;background:rgba(18,21,24,.78);color:#e8ecef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:500;color:#9fc0ff}
+.stage-hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#3d4148;background:rgba(246,244,240,.85);padding:4px 8px;border-radius:3px;pointer-events:none}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
+.title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--fg);background:var(--panel-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12.5px;font-weight:500;background:var(--panel-2);color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.bar span{display:block;height:100%}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
+.verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th:first-child,td:first-child{text-align:left}
+select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
+.fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.fatal div{max-width:46ch;line-height:1.5}
+.fatal h2{margin:0 0 8px;font-size:18px}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto;height:auto;min-height:100%}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+  .sec,.title{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+/* Ajouts du studio de perforation : réglettes de paramètres, vignette de l'image source */
+.prm{display:grid;grid-template-columns:6.6em minmax(0,1fr) 4.4em;gap:8px;align-items:center;font-size:12.5px}
+.prm label{color:var(--muted)}
+.prm input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
+.prm output{font-family:var(--font-data);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.thumbrow{display:flex;gap:12px;align-items:flex-start}
+#thumb{width:96px;height:96px;flex:none;border:1px solid var(--line);border-radius:3px;image-rendering:pixelated;background:var(--panel-2)}
+.verdict .note{display:block;margin-top:4px}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="gpu" aria-label="Viewport WebGPU : façade de panneaux Corten perforés"></canvas>
+    <canvas id="chrome" aria-hidden="true"></canvas>
+    <div class="stage-hud" id="hudChips"></div>
+    <div class="stage-hint" id="hint">Glisser : déplacer · molette ou pincement : zoom · clic sur un trou : l'agrandir</div>
+    <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
+  </div>
+
+  <aside class="side" aria-label="Contrôles et télémétrie">
+    <div class="title">
+      <h1>Studio de perforation</h1>
+      <p>Façade de panneaux Corten perforés d'après une image (trame demi-teinte), rendue par le cache de tuiles de P_VEC. Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    </div>
+
+    <section class="sec">
+      <h2>Scène <span id="sceneInfo">—</span></h2>
+      <div class="seg" role="group" aria-label="Palier de charge" id="tierSeg">
+        <button type="button" data-tier="facade" aria-pressed="true">Façade 10 × 8</button>
+        <button type="button" data-tier="panel">1 panneau</button>
+      </div>
+      <div class="thumbrow">
+        <canvas id="thumb" width="256" height="256" aria-label="Image source procédurale 256 × 256 en niveaux de gris"></canvas>
+        <p class="note">Image procédurale seedée (dégradés, bandes, disques, un rectangle), 256 × 256 niveaux de gris, étalée sur toute la façade. Panneaux de 1 500 × 1 000 mm, joints de 20 mm. Trous ronds ; un panneau sur cinq en fentes (rect arrondi). Chaque panneau occupe une plage d'ids stable dans la scène.</p>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Paramètres <span>tous les panneaux</span></h2>
+      <div class="prm"><label for="p_seuil">Seuil</label><input type="range" id="p_seuil" min="0" max="1" step="0.005" value="0.5"><output id="o_seuil">0,500</output></div>
+      <div class="prm"><label for="p_tailleMin">Taille min</label><input type="range" id="p_tailleMin" min="0.5" max="9" step="0.5" value="1.5"><output id="o_tailleMin">1,5 mm</output></div>
+      <div class="prm"><label for="p_tailleMax">Taille max</label><input type="range" id="p_tailleMax" min="1" max="9" step="0.5" value="6"><output id="o_tailleMax">6,0 mm</output></div>
+      <div class="prm"><label for="p_pas">Pas</label><input type="range" id="p_pas" min="8" max="24" step="1" value="14"><output id="o_pas">14,0 mm</output></div>
+      <div class="prm"><label for="p_pontMin">Pont min</label><input type="range" id="p_pontMin" min="0" max="8" step="0.5" value="2"><output id="o_pontMin">2,0 mm</output></div>
+      <div class="prm"><label for="p_margeBord">Marge bord</label><input type="range" id="p_margeBord" min="0" max="15" step="0.5" value="5"><output id="o_margeBord">5,0 mm</output></div>
+      <p class="note">Tailles = rayons. Trou en (i, j) si lum &lt; seuil ; rayon = min + (max − min) × (1 − lum). Seuil, taille min, pont et marge régénèrent le modèle en place (révision de paramètres) ; pas et taille max changent la trame et reconstruisent la scène. Contour rouge : violation DFM (pont &lt; pont min ou marge &lt; marge bord).</p>
+    </section>
+
+    <section class="sec">
+      <h2>Piste de rendu</h2>
+      <div class="seg" role="group" aria-label="Piste de rendu" id="modeSeg">
+        <button type="button" data-mode="l0" aria-pressed="true">L0 tuilé</button>
+        <button type="button" data-mode="lproto">L_proto</button>
+        <button type="button" data-mode="direct">Direct</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optOverlay"> Afficher les tuiles</label>
+        <button type="button" class="btn" id="btnClear">Vider le cache</button>
+        <button type="button" class="btn" id="btnHome">Recadrer</button>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--ok)"></i>L0 courante</span>
+        <span><i style="background:var(--warn)"></i>L_proto (octave −1)</span>
+        <span><i style="background:var(--fallback)"></i>Repli autre octave</span>
+        <span><i style="background:var(--bad)"></i>Trou déclaré</span>
+      </div>
+      <p class="note">Mode densité : quand le diamètre maximal d'un trou fait moins d'un texel à l'octave de la tuile (donc moins d'un pixel à l'écran), les trous sont remplacés par la couleur moyenne du panneau (Corten et vides pondérés par l'aire). L'aire concernée est publiée.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Télémétrie <span id="hzInfo">—</span></h2>
+      <div class="bar" id="areaBar" aria-label="Répartition de l'aire visible"></div>
+      <dl class="kv" id="tele"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Tests <span>UC-P1 · UC-P2 · UC-P3</span></h2>
+      <div class="row">
+        <button type="button" class="btn primary" id="btnP1">UC-P1 geste</button>
+        <button type="button" class="btn primary" id="btnP2">UC-P2 DFM</button>
+        <button type="button" class="btn primary" id="btnP3">UC-P3 zoom</button>
+        <button type="button" class="btn" id="btnAll">Les 3</button>
+      </div>
+      <div class="row"><label for="optBug" class="note">Défaut injecté</label>
+        <select id="optBug">
+          <option value="">aucun</option>
+          <option value="main">principal du test lancé</option>
+          <option value="p1f">P1 · DFM de régénération, pont × 1,25</option>
+          <option value="p1d">P1 · couleur de densité non recalculée</option>
+          <option value="p2r">P2 · growHole écrit r × 1,05</option>
+        </select></div>
+      <p class="note">Défauts principaux : P1, publication des tuiles sans vérifier la révision ; P2, voisins non ré-évalués ; P3, lasso qui ignore les trous partiellement couverts. Défauts de modèle : le moteur corrompt sa propre scène ; un oracle qui comparerait le moteur à lui-même les laisserait passer. Chaque test réinitialise la fixture (paramètres par défaut, cache froid) sur le palier choisi.</p>
+      <div class="verdict" id="vP1">UC-P1 anime le seuil de 0,3 à 0,7 en 2 s sur tous les panneaux, piste L_proto pendant le geste. Vérifie qu'aucune frame n'affiche deux révisions de paramètres, qu'aucune publication obsolète n'est appliquée, puis l'image tuilée et chaque nœud (rayon, drapeau de violation, couleur de densité) contre une scène reconstruite hors moteur depuis generatePanel, rendue sans le BVH.</div>
+      <div class="verdict" id="vP2">UC-P2 passe le pont minimal de 2 à 4 mm puis agrandit 50 trous. Vérifie l'ensemble des violations contre une force brute par grille sur la géométrie attendue (générateur + rayons de consigne), l'image incrémentale et chaque nœud contre cette scène reconstruite hors moteur, rendue sans le BVH, et que les tuiles re-rastérisées restent dans la fermeture trous ∪ voisins touchés.</div>
+      <div class="verdict" id="vP3">UC-P3 zoome ×1 → ×64 vers un trou en relevant les trous visibles par frame, fait un lasso rectangulaire, dézoome jusqu'au mode densité puis revient à ×1.</div>
+      <div class="tbl"><table id="ucTable"><thead><tr><th>Test</th><th>Palier</th><th>Défaut</th><th>Verdict</th><th>(a)</th><th>(b)</th><th>(c)</th><th>Frames</th><th>Durée</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="sec">
+      <h2>Invalidation et async</h2>
+      <dl class="kv" id="inval"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Oracle <span>tuilé contre direct</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnOracle">Comparer la vue actuelle</button></div>
+      <div class="verdict" id="oracleVerdict">Rend la vue actuelle en tuilé L0 et en direct à la même caméra, relit les deux images et compte les pixels qui divergent.</div>
+      <p class="note">Tolérance provisoire : moins de 0,5 % des pixels avec un écart de plus de 48/255 sur un canal. Les tuiles sont rastérisées à une densité de 1× à 2× puis réduites en bilinéaire, d'où de petits écarts sur les arêtes.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Ce que la page ne prouve pas</h2>
+      <p class="note">La cadence est celle de requestAnimationFrame, pas celle de l'écran ; un geste de 2 s fait 120 à 240 frames : exploratoire, aucun p99 certifié. Les cibles de performance sont affichées « à calibrer » et ne font jamais échouer un test. Sous SwiftShader (banc d'essai), les temps ne mesurent rien. Les oracles d'image comparent l'image du moteur au rendu d'une scène reconstruite hors moteur (générateur, paramètres et rayons attendus, violations par force brute) sans le BVH du moteur ; ils partagent toutefois le shader de rastérisation, qui n'est donc pas vérifié indépendamment. Les contraintes DFM ne portent qu'à l'intérieur d'un panneau (tôles séparées) et entre bords parallèles de fentes horizontales ; pas de calcul de contraintes mécaniques. Une régénération de paramètres efface les trous agrandis à la main.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+// ============================================================ constantes (P_VEC) et paramètres de la façade
+const SLOT = 256, INNER = 254;               // texels par slot, texels intérieurs (1 texel de bordure de chaque côté)
+const MAX_TILES_PER_FRAME = 24, MAX_INST_PER_FRAME = 600000, MAX_INFLIGHT = 64, MAX_JOBS_ENCODED = 96;
+const IDX_CAP = 1 << 21, MAX_COMPOSITE = 6000, GESTURE_END_MS = 50;
+const SYNC_PARAM = 6;                        // tuiles de la nouvelle révision rastérisées dans la frame (le reste part en asynchrone)
+const SCENE_BG = [0.902, 0.886, 0.859, 1];
+const $ = (id) => document.getElementById(id);
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const MM = 1 / 16000;                        // 1 unité monde = 16 m : la façade tient dans [0, 1] comme la scène de P_VEC
+const PANEL_W = 1500, PANEL_H = 1000, JOINT = 20;   // mm
+const IMG = 256, IMG_SEED = 20261019;
+const TIERS = { facade: { cols: 10, rows: 8, label: "façade 10 × 8" }, panel: { cols: 1, rows: 1, label: "1 panneau" } };
+const DEFAULTS = { seuil: 0.5, tailleMin: 1.5, tailleMax: 6, pas: 14, pontMin: 2, margeBord: 5 };
+const PARAM_KEYS = Object.keys(DEFAULTS), DFM_KEYS = ["pontMin", "margeBord"], REBUILD_KEYS = ["pas", "tailleMax"];
+const HOLE_RGB = hex("#1b1512"), CORTEN = ["#8c4a2a", "#7f4227", "#97552f", "#86482c"].map(hex);
+const DEFECTS = { p1: "publication sans vérification de révision", p2: "voisins non ré-évalués", p3: "lasso qui ignore les trous partiellement couverts",
+  // défauts de modèle (correctif « oracles non auto-référentiels ») : le moteur corrompt sa propre scène, l'ancien oracle auto-référentiel passait
+  p1f: "évaluation DFM de la régénération avec pont min × 1,25", p1d: "couleur de densité non recalculée à la régénération", p2r: "growHole écrit r × 1,05" };
+const DEFECT_TEST = { p1: "p1", p2: "p2", p3: "p3", p1f: "p1", p1d: "p1", p2r: "p2" };
+
+// ============================================================ image source procédurale (seedée, 256 × 256 niveaux de gris)
+function makeImage(seed) {
+  const r = mulberry32(seed), L = new Float32Array(IMG * IMG);
+  const discs = Array.from({ length: 7 }, () => ({ x: r(), y: r(), rad: 0.08 + r() * 0.22, k: r() < 0.5 ? -1 : 1, a: 0.25 + r() * 0.35 }));
+  const ang = r() * Math.PI, fq = 2 + r() * 3, ph = r() * 6.283;
+  const rc = { x0: 0.1 + r() * 0.4, y0: 0.15 + r() * 0.4 }; rc.x1 = rc.x0 + 0.18 + r() * 0.2; rc.y1 = rc.y0 + 0.12 + r() * 0.2;
+  for (let j = 0; j < IMG; j++) for (let i = 0; i < IMG; i++) {
+    const u = (i + 0.5) / IMG, v = (j + 0.5) / IMG;
+    let l = 0.2 + 0.55 * (0.6 * u + 0.4 * v);                                                  // dégradé diagonal
+    l += 0.12 * Math.sin((u * Math.cos(ang) + v * Math.sin(ang)) * fq * 6.283 + ph);            // bandes
+    for (const d of discs) { const q = Math.hypot(u - d.x, v - d.y) / d.rad; if (q < 1) l += d.k * d.a * (1 - q * q); }   // formes douces
+    if (u > rc.x0 && u < rc.x1 && v > rc.y0 && v < rc.y1) l = 0.35 * l + 0.55;                  // forme à bord franc
+    L[j * IMG + i] = Math.min(1, Math.max(0, l));
+  }
+  return L;
+}
+const imgCache = new Map();
+function getImage(seed) { if (!imgCache.has(seed)) imgCache.set(seed, makeImage(seed)); return imgCache.get(seed); }
+function sampleLum(L, u, v) {   // bilinéaire, bords bornés
+  const x = Math.min(IMG - 1, Math.max(0, u * IMG - 0.5)), y = Math.min(IMG - 1, Math.max(0, v * IMG - 0.5));
+  const i = Math.min(IMG - 2, Math.floor(x)), j = Math.min(IMG - 2, Math.floor(y)), fx = x - i, fy = y - j, o = j * IMG + i;
+  return (L[o] * (1 - fx) + L[o + 1] * fx) * (1 - fy) + (L[o + IMG] * (1 - fx) + L[o + IMG + 1] * fx) * fy;
+}
+
+// ============================================================ générateur (fonction pure)
+// Trame régulière : pas en y, pas + 2 × demi-longueur de fente en x (le pont minimal entre fentes voisines vaut celui des cercles).
+function panelLattice(p) {
+  const hl = p.forme === "fente" ? 0.25 * p.pas : 0, px = p.pas + 2 * hl, py = p.pas;
+  const ix = 0.75 * p.pas + hl, iy = 0.75 * p.pas;
+  const cols = Math.max(1, Math.floor((p.w - 2 * ix) / px) + 1), rows = Math.max(1, Math.floor((p.h - 2 * iy) / py) + 1);
+  return { hl, px, py, cols, rows, ox: (p.w - (cols - 1) * px) / 2, oy: (p.h - (rows - 1) * py) / 2, n: cols * rows };
+}
+// generatePanel(params, seed) → trous. params : rectangle du panneau (mm), fenêtre de l'image, forme, seuil, tailles.
+// Sortie : un emplacement par point de trame (rayon 0 = pas de trou), coordonnées en mm dans le repère façade.
+function generatePanel(params, seed) {
+  const L = getImage(seed), lat = panelLattice(params), n = lat.n;
+  const cx = new Float64Array(n), cy = new Float64Array(n), r = new Float64Array(n);
+  let holes = 0;
+  for (let j = 0; j < lat.rows; j++) for (let i = 0; i < lat.cols; i++) {
+    const k = j * lat.cols + i, lx = lat.ox + i * lat.px, ly = lat.oy + j * lat.py;
+    cx[k] = params.x0 + lx; cy[k] = params.y0 + ly;
+    const lum = sampleLum(L, params.u0 + (params.u1 - params.u0) * lx / params.w, params.v0 + (params.v1 - params.v0) * ly / params.h);
+    if (lum < params.seuil) { r[k] = params.tailleMin + (params.tailleMax - params.tailleMin) * (1 - lum); holes++; }
+  }
+  return { ...lat, cx, cy, r, holes };
+}
+
+// ============================================================ scène (modèle autoritatif, indépendant du GPU)
+// data : par nœud 12 floats = rect(x0,y0,x1,y1) color(r,g,b,a) params(kind, radius, stroke, violation)
+// ids : 0 fond · 1..P tôles Corten · P+1..Nb trous (plage contiguë par panneau) · Nb+1..Nb+P couleur moyenne (mode densité, hors BVH)
+const scene = { N: 0, Nb: 0, P: 0, data: null, fd: null, tier: "facade", buildMs: 0, ext: [0, 0, 1, 1] };
+let panels = [], globalParams = { ...DEFAULTS };
+let paramRev = 0, snapPrm = 0, dispPrm = 0, pendingParams = null;   // révision du modèle, du snapshot GPU, de la génération affichée
+function buildScene(tierKey, prm) {
+  const t0 = performance.now(), T = TIERS[tierKey], P = T.cols * T.rows;
+  const FW = T.cols * (PANEL_W + JOINT) - JOINT, FH = T.rows * (PANEL_H + JOINT) - JOINT;
+  const rr = mulberry32(IMG_SEED ^ 0x5bd1e995);
+  panels = []; let base = P + 1;
+  for (let j = 0; j < T.rows; j++) for (let i = 0; i < T.cols; i++) {
+    const x0 = i * (PANEL_W + JOINT), y0 = j * (PANEL_H + JOINT);
+    const forme = P > 1 && (i * 7 + j * 3) % 5 === 2 ? "fente" : "cercle";
+    const params = { x0, y0, w: PANEL_W, h: PANEL_H, u0: x0 / FW, v0: y0 / FH, u1: (x0 + PANEL_W) / FW, v1: (y0 + PANEL_H) / FH, forme };
+    for (const k of PARAM_KEYS) params[k] = prm[k];
+    const lat = panelLattice(params);
+    panels.push({ idx: panels.length, x0, y0, w: PANEL_W, h: PANEL_H, forme, rgb: CORTEN[Math.floor(rr() * CORTEN.length)], params, lat, hl: lat.hl,
+      base, n: lat.n, cx: null, cy: null, r: new Float64Array(lat.n), flags: new Uint8Array(lat.n), rMax: 0, holes: 0, densId: 0 });
+    base += lat.n;
+  }
+  const Nb = base - 1, N = Nb + P;
+  const d = new Float32Array((N + 1) * 12), fd = new Float32Array((N + 1) * 12);
+  d.set([-1e3, -1e3, 1e3, 1e3, ...SCENE_BG, 0, 0, 0, 0], 0);
+  scene.N = N; scene.Nb = Nb; scene.P = P; scene.data = d; scene.fd = fd; scene.tier = tierKey; scene.ext = [0, 0, FW * MM, FH * MM];
+  for (const pnl of panels) {
+    pnl.densId = Nb + 1 + pnl.idx;
+    const o = (pnl.idx + 1) * 12, rect = [pnl.x0 * MM, pnl.y0 * MM, (pnl.x0 + pnl.w) * MM, (pnl.y0 + pnl.h) * MM];
+    d.set([...rect, ...pnl.rgb, 1, 0, 0, 0, 0], o); fd.set(rect, o);
+    const g = generatePanel(pnl.params, IMG_SEED); pnl.cx = g.cx; pnl.cy = g.cy;
+    // bornes conservatrices (fd) de chaque emplacement : rayon taille max ; un trou agrandi au-delà élargit sa borne et fait un refit
+    const ex = (pnl.hl + prm.tailleMax) * MM, ey = prm.tailleMax * MM;
+    for (let k = 0; k < pnl.n; k++) { const q = (pnl.base + k) * 12, x = g.cx[k] * MM, y = g.cy[k] * MM; fd[q] = x - ex; fd[q + 1] = y - ey; fd[q + 2] = x + ex; fd[q + 3] = y + ey; }
+    applyGeneration(pnl, g);
+  }
+  bvh.build(d, Nb, fd);
+  globalParams = { ...prm }; paramRev++;
+  scene.buildMs = performance.now() - t0;
+}
+function applyGeneration(pnl, g) { pnl.r.set(g.r); refreshPanel(pnl, true); }
+// drapeaux DFM complets du panneau, écriture des nœuds et de la couleur de densité
+// (défauts de modèle, à la régénération seulement : p1f, pont minimal majoré de 25 % ; p1d, la couleur de densité garde sa valeur précédente)
+function refreshPanel(pnl, regen = false) {
+  let rMax = 0, holes = 0; for (let k = 0; k < pnl.n; k++) { if (pnl.r[k] > rMax) rMax = pnl.r[k]; if (pnl.r[k] > 0) holes++; }
+  pnl.rMax = rMax; pnl.holes = holes;
+  const pontBug = regen && injectBug === "p1f";
+  for (let k = 0; k < pnl.n; k++) pnl.flags[k] = evalHole(pnl, k, pontBug);
+  for (let k = 0; k < pnl.n; k++) if (writeHole(pnl, k) && bvh.d === scene.data) bvh.refit(pnl.base + k);
+  if (!(regen && injectBug === "p1d")) writeDensity(pnl);
+}
+function writeHole(pnl, k) {   // renvoie vrai si la borne conservatrice a dû grandir
+  const id = pnl.base + k, o = id * 12, d = scene.data, f = scene.fd, r = pnl.r[k], hl = pnl.hl;
+  const x = pnl.cx[k] * MM, y = pnl.cy[k] * MM, ex = r > 0 ? (hl + r) * MM : 0, ey = r * MM;
+  d[o] = x - ex; d[o + 1] = y - ey; d[o + 2] = x + ex; d[o + 3] = y + ey;
+  d[o + 4] = HOLE_RGB[0]; d[o + 5] = HOLE_RGB[1]; d[o + 6] = HOLE_RGB[2]; d[o + 7] = r > 0 ? 1 : 0;
+  d[o + 8] = hl > 0 ? 3 : 1; d[o + 9] = 0; d[o + 10] = 0; d[o + 11] = pnl.flags[k];
+  let grew = false;
+  if (f[o] > d[o]) { f[o] = d[o]; grew = true; } if (f[o + 1] > d[o + 1]) { f[o + 1] = d[o + 1]; grew = true; }
+  if (f[o + 2] < d[o + 2]) { f[o + 2] = d[o + 2]; grew = true; } if (f[o + 3] < d[o + 3]) { f[o + 3] = d[o + 3]; grew = true; }
+  return grew;
+}
+const holeArea = (r, hl) => Math.PI * r * r + 4 * hl * r;
+function mixDensity(rgb, f) { return [0, 1, 2].map((c) => rgb[c] * (1 - f) + HOLE_RGB[c] * f); }
+function writeDensity(pnl) {
+  let a = 0; for (let k = 0; k < pnl.n; k++) if (pnl.r[k] > 0) a += holeArea(pnl.r[k], pnl.hl);
+  const o = pnl.densId * 12, rect = [pnl.x0 * MM, pnl.y0 * MM, (pnl.x0 + pnl.w) * MM, (pnl.y0 + pnl.h) * MM];
+  scene.data.set([...rect, ...mixDensity(pnl.rgb, Math.min(1, a / (pnl.w * pnl.h))), 1, 0, 0, 0, 0], o);
+}
+function panelOf(id) { let lo = 0, hi = panels.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (panels[m].base <= id) lo = m; else hi = m - 1; } return panels[lo]; }
+const totalHoles = () => panels.reduce((s, p) => s + p.holes, 0);
+
+// ============================================================ DFM moteur : voisinage par la trame du panneau
+function borderGap(pnl, k) { const r = pnl.r[k], hl = pnl.hl; return Math.min(pnl.cx[k] - hl - r - pnl.x0, pnl.x0 + pnl.w - (pnl.cx[k] + hl + r), pnl.cy[k] - r - pnl.y0, pnl.y0 + pnl.h - (pnl.cy[k] + r)); }
+function edgeGap(pnl, a, b) { const dx = Math.max(0, Math.abs(pnl.cx[a] - pnl.cx[b]) - 2 * pnl.hl), dy = pnl.cy[a] - pnl.cy[b]; return Math.hypot(dx, dy) - pnl.r[a] - pnl.r[b]; }
+function neighborRange(pnl, k, rk) {   // emplacements de trame à portée d'interaction (pont minimal) du trou k de rayon rk
+  const lat = pnl.lat, i = k % lat.cols, j = (k / lat.cols) | 0, reach = rk + pnl.rMax + pnl.params.pontMin;
+  const rx = Math.ceil((reach + 2 * pnl.hl) / lat.px), ry = Math.ceil(reach / lat.py);
+  return [Math.max(0, i - rx), Math.min(lat.cols - 1, i + rx), Math.max(0, j - ry), Math.min(lat.rows - 1, j + ry)];
+}
+function evalHole(pnl, k, pontBug = false) {
+  if (!(pnl.r[k] > 0)) return 0;
+  const P = pnl.params, cols = pnl.lat.cols;
+  if (borderGap(pnl, k) < P.margeBord) return 1;
+  const [i0, i1, j0, j1] = neighborRange(pnl, k, pnl.r[k]);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const q = j * cols + i; if (q === k || !(pnl.r[q] > 0)) continue;
+    if (edgeGap(pnl, k, q) < (pontBug ? 1.25 * P.pontMin : P.pontMin)) return 1;
+  }
+  return 0;
+}
+
+// ============================================================ BVH statique avec refit (index spatial) — P_VEC, étendu :
+// bornes internes calculées sur fd (conservatrices), test final sur data, emplacements vides ignorés, filtre idMin
+const bvh = {
+  build(d, N, fd = d) {
+    const cap = 2 * N + 16;
+    this.bmin = new Float32Array(cap * 2); this.bmax = new Float32Array(cap * 2);
+    this.left = new Int32Array(cap); this.start = new Int32Array(cap); this.count = new Int32Array(cap); this.parent = new Int32Array(cap);
+    this.items = new Uint32Array(N); for (let i = 0; i < N; i++) this.items[i] = i + 1;
+    this.leafOf = new Int32Array(N + 1); this.d = d; this.fd = fd; this.n = 0;
+    const cx = new Float32Array(N + 1), cy = new Float32Array(N + 1);
+    for (let i = 1; i <= N; i++) { cx[i] = (fd[i * 12] + fd[i * 12 + 2]) * 0.5; cy[i] = (fd[i * 12 + 1] + fd[i * 12 + 3]) * 0.5; }
+    const stack = [[0, N, -1]];
+    while (stack.length) {
+      const [s, e, par] = stack.pop(); const id = this.n++;
+      this.parent[id] = par; if (par >= 0 && this.left[par] === -2) this.left[par] = id;
+      this.fitRange(id, s, e);
+      if (e - s <= 8) { this.left[id] = -1; this.start[id] = s; this.count[id] = e - s; for (let q = s; q < e; q++) this.leafOf[this.items[q]] = id; continue; }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      for (let q = s; q < e; q++) { const it = this.items[q]; mnx = Math.min(mnx, cx[it]); mxx = Math.max(mxx, cx[it]); mny = Math.min(mny, cy[it]); mxy = Math.max(mxy, cy[it]); }
+      const ax = (mxx - mnx) >= (mxy - mny), c = ax ? cx : cy, mid = ax ? (mnx + mxx) / 2 : (mny + mxy) / 2;
+      let i = s, j = e - 1;
+      while (i <= j) { if (c[this.items[i]] < mid) i++; else { const t = this.items[i]; this.items[i] = this.items[j]; this.items[j] = t; j--; } }
+      if (i === s || i === e) i = (s + e) >> 1;
+      this.left[id] = -2; this.count[id] = 0;
+      stack.push([i, e, id]); stack.push([s, i, id]);  // gauche dépilée en premier : left = premier enfant créé
+    }
+    this.right = new Int32Array(this.n);
+    this.size = new Int32Array(this.n);
+    for (let id = this.n - 1; id >= 0; id--) { this.size[id] += 1; if (this.parent[id] >= 0) this.size[this.parent[id]] += this.size[id]; }
+    for (let id = 0; id < this.n; id++) if (this.left[id] >= 0) this.right[id] = this.left[id] + this.size[this.left[id]];
+  },
+  fitRange(id, s, e) {
+    let a = 1e9, b = 1e9, c = -1e9, dd = -1e9; const d = this.fd;
+    for (let q = s; q < e; q++) { const o = this.items[q] * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > dd) dd = d[o + 3]; }
+    this.bmin[id * 2] = a; this.bmin[id * 2 + 1] = b; this.bmax[id * 2] = c; this.bmax[id * 2 + 1] = dd;
+  },
+  refit(item) {   // après croissance d'une borne : feuille puis remontée
+    let id = this.leafOf[item]; this.fitRange(id, this.start[id], this.start[id] + this.count[id]); let steps = 1;
+    id = this.parent[id];
+    while (id >= 0) {
+      const l = this.left[id], r = this.right[id];
+      this.bmin[id * 2] = Math.min(this.bmin[l * 2], this.bmin[r * 2]); this.bmin[id * 2 + 1] = Math.min(this.bmin[l * 2 + 1], this.bmin[r * 2 + 1]);
+      this.bmax[id * 2] = Math.max(this.bmax[l * 2], this.bmax[r * 2]); this.bmax[id * 2 + 1] = Math.max(this.bmax[l * 2 + 1], this.bmax[r * 2 + 1]);
+      id = this.parent[id]; steps++;
+    }
+    return steps;
+  },
+  // rect query : écrit les items dans out à partir de off, renvoie le nouveau off
+  query(x0, y0, x1, y1, out, off, minSize = 0, idMin = 0) {
+    const st = this.stack || (this.stack = new Int32Array(2048)); let sp = 0; st[sp++] = 0; const d = this.d;
+    while (sp) {
+      const id = st[--sp];
+      if (this.bmax[id * 2] < x0 || this.bmin[id * 2] > x1 || this.bmax[id * 2 + 1] < y0 || this.bmin[id * 2 + 1] > y1) continue;
+      if (this.left[id] === -1) {
+        for (let q = this.start[id], e = q + this.count[id]; q < e; q++) {
+          const it = this.items[q], o = it * 12;
+          if (it < idMin || d[o + 7] <= 0) continue;   // filtre d'ids, emplacement de trou vide
+          if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue;
+          if (minSize > 0 && Math.max(d[o + 2] - d[o], d[o + 3] - d[o + 1]) < minSize) continue;
+          if (out) out[off] = it; off++;
+        }
+      } else { st[sp++] = this.left[id]; st[sp++] = this.right[id]; }
+    }
+    return off;
+  },
+};
+
+// ============================================================ état caméra et entrée
+const cam = { cx: 0.5, cy: 0.25, S: 1000, W: 1, H: 1, dpr: 1 };
+const input = { lastEvent: -1e9, dragging: false, moved: false, px: 0, py: 0, pointers: new Map(), pinchDist: 0 };
+let mode = "l0", overlay = false, injectBug = null;   // injectBug : "p1" | "p2" | "p3" | null
+const homeScale = () => Math.min(cam.W / (scene.ext[2] - scene.ext[0]), cam.H / (scene.ext[3] - scene.ext[1])) * 0.95;
+function home() { cam.cx = (scene.ext[0] + scene.ext[2]) / 2; cam.cy = (scene.ext[1] + scene.ext[3]) / 2; cam.S = homeScale(); }
+function worldRect() { const hw = cam.W / cam.S / 2, hh = cam.H / cam.S / 2; return [cam.cx - hw, cam.cy - hh, cam.cx + hw, cam.cy + hh]; }
+function clampZoom() { const h = homeScale(), ds = densityScale(); cam.S = Math.min(Math.max(cam.S, Math.min(h * 0.25, Number.isFinite(ds) ? ds * 0.9 : h)), h * 256); }
+function zoomAt(factor, sx, sy) {   // sx, sy en pixels physiques
+  const wx = cam.cx + (sx - cam.W / 2) / cam.S, wy = cam.cy + (sy - cam.H / 2) / cam.S;
+  cam.S *= factor; clampZoom();
+  cam.cx = wx - (sx - cam.W / 2) / cam.S; cam.cy = wy - (sy - cam.H / 2) / cam.S;
+}
+const gestureActive = (now) => input.dragging || input.pointers.size > 1 || uc.gesture || (now - input.lastEvent) < GESTURE_END_MS;
+
+// ============================================================ GPU
+let adapter, device, ctx, canvasFormat, hasTS = false, limits;
+const G = {};   // ressources GPU, recréables depuis la scène (INV-1)
+const WGSL_RASTER = /* wgsl */`
+struct Node { rect: vec4f, color: vec4f, params: vec4f };
+struct Job { origin: vec2f, density: f32, pad0: f32, size: vec2f, pad1: vec2f };
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> idx: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+struct VOut { @builtin(position) pos: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) hs: vec2f,
+  @location(2) @interpolate(flat) color: vec4f, @location(3) @interpolate(flat) params: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let n = nodes[idx[ii]];
+  let p0 = (n.rect.xy - job.origin) * job.density;
+  let p1 = (n.rect.zw - job.origin) * job.density;
+  let c = 0.5 * (p0 + p1);
+  let hsRaw = 0.5 * (p1 - p0);
+  let hs = max(hsRaw, vec2f(0.5));                       // formes sous-pixel : taille 1 px, alpha réduit à l'aire réelle
+  let shrink = min(vec2f(1.0), 2.0 * hsRaw);
+  var corners = array<vec2f, 6>(vec2f(-1., -1.), vec2f(1., -1.), vec2f(-1., 1.), vec2f(-1., 1.), vec2f(1., -1.), vec2f(1., 1.));
+  let e = hs + vec2f(1.0);
+  let lp = corners[vi] * e;
+  let px = c + lp;
+  var o: VOut;
+  o.pos = vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, 0.0, 1.0);
+  o.local = lp; o.hs = hs; o.color = vec4f(n.color.rgb, n.color.a * shrink.x * shrink.y); o.params = n.params;
+  return o;
+}
+fn sdBox(p: vec2f, b: vec2f, r: f32) -> f32 { let q = abs(p) - b + vec2f(r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn sdEll(p: vec2f, ab: vec2f) -> f32 { let k0 = length(p / ab); let k1 = length(p / (ab * ab)); return select(k0 * (k0 - 1.0) / k1, -min(ab.x, ab.y), k1 < 1e-6); }
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  var d: f32;
+  let m = min(i.hs.x, i.hs.y);
+  if (i.params.x < 0.5) { d = sdBox(i.local, i.hs, i.params.y * m); }
+  else if (i.params.x < 1.5) { d = sdEll(i.local, i.hs); }
+  else if (i.params.x < 2.5) { let t = max(i.params.z * m, 0.5); d = abs(sdEll(i.local, i.hs) + t * 0.5) - t * 0.5; }
+  else { d = sdBox(i.local, i.hs, m); }                  // fente : rect arrondi à rayon plein
+  var rgb = i.color.rgb;
+  if (i.params.w > 0.5 && d > -max(1.0, 0.2 * m)) { rgb = vec3f(0.86, 0.13, 0.11); }   // violation DFM : contour rouge
+  let a = i.color.a * clamp(0.5 - d, 0.0, 1.0);
+  return vec4f(rgb * a, a);
+}`;
+const WGSL_COMPOSITE = /* wgsl */`
+struct Inst { dst: vec4f, uv: vec4f, misc: vec4f };
+@group(0) @binding(0) var<storage, read> insts: array<Inst>;
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
+@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var<uniform> scr: vec4f;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = insts[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let p = mix(s.dst.xy, s.dst.zw, k);
+  var o: VOut;
+  o.pos = vec4f(p.x / scr.x * 2.0 - 1.0, 1.0 - p.y / scr.y * 2.0, 0.0, 1.0);
+  o.uv = mix(s.uv.xy, s.uv.zw, k); o.layer = i32(s.misc.x);
+  return o;
+}
+@fragment fn fs(i: VOut) -> @location(0) vec4f { return textureSampleLevel(atlas, samp, i.uv, i.layer, 0.0); }`;
+
+async function initGPU() {
+  if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+  adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("Aucun adaptateur WebGPU disponible sur cette machine.");
+  hasTS = adapter.features.has("timestamp-query");
+  device = await adapter.requestDevice({ requiredFeatures: hasTS ? ["timestamp-query"] : [], requiredLimits: {
+    maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1048576), maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1048576) } });
+  limits = device.limits;
+  device.lost.then((info) => { if (info.reason !== "destroyed") onDeviceLost(info); });
+  ctx = $("gpu").getContext("webgpu");
+  canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: canvasFormat, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  createResources();
+}
+
+function createResources() {
+  const A = Math.min(4096, limits.maxTextureDimension2D), layers = Math.min(A >= 4096 ? 2 : 8, limits.maxTextureArrayLayers);
+  G.A = A; G.layers = layers; G.perRow = A / SLOT; G.slots = G.perRow * G.perRow * layers;
+  G.atlas = device.createTexture({ size: [A, A, layers], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  G.layerViews = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1 }));
+  G.atlasView = G.atlas.createView({ dimension: "2d-array" });
+  G.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  G.uAlign = Math.max(256, limits.minUniformBufferOffsetAlignment);
+  G.jobBuf = device.createBuffer({ size: G.uAlign * (MAX_JOBS_ENCODED + 2), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.jobCPU = new Float32Array(G.uAlign / 4 * (MAX_JOBS_ENCODED + 2));
+  G.idxBuf = device.createBuffer({ size: IDX_CAP * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.idxCPU = new Uint32Array(IDX_CAP);
+  G.instBuf = device.createBuffer({ size: MAX_COMPOSITE * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.instCPU = new Float32Array(MAX_COMPOSITE * 12);
+  G.scrBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const rasterMod = device.createShaderModule({ code: WGSL_RASTER }), compMod = device.createShaderModule({ code: WGSL_COMPOSITE });
+  G.rasterBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 32 } }] });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  G.rasterPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.rasterPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }),
+      vertex: { module: rasterMod, entryPoint: "vs" }, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+  }
+  G.compPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.compPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: compMod, entryPoint: "vs" },
+      fragment: { module: compMod, entryPoint: "fs", targets: [{ format: fmt }] }, primitive: { topology: "triangle-list" } });
+  }
+  G.compBG = {};
+  for (const fmt in G.compPipe) G.compBG[fmt] = device.createBindGroup({ layout: G.compPipe[fmt].getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: G.instBuf } }, { binding: 1, resource: G.atlasView }, { binding: 2, resource: G.sampler }, { binding: 3, resource: { buffer: G.scrBuf } }] });
+  if (hasTS) {
+    G.qs = device.createQuerySet({ type: "timestamp", count: 2 });
+    G.qResolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    G.qRead = [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false }));
+  }
+  uploadScene();
+  resetCache();
+}
+function uploadScene() {   // snapshot GPU complet du modèle (création ou reconstruction)
+  G.nodeBuf?.destroy();
+  if (scene.data.byteLength > limits.maxStorageBufferBindingSize) throw new Error(`Scène de ${(scene.data.byteLength / 1048576).toFixed(0)} Mio au-delà de maxStorageBufferBindingSize (${(limits.maxStorageBufferBindingSize / 1048576).toFixed(0)} Mio) : choisir le palier « 1 panneau ».`);
+  G.nodeBuf = device.createBuffer({ size: scene.data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  G.rasterBG = makeRasterBG(G.nodeBuf);
+  snapPrm = paramRev;
+}
+const makeRasterBG = (buf) => device.createBindGroup({ layout: G.rasterBGL, entries: [
+  { binding: 0, resource: { buffer: buf } }, { binding: 1, resource: { buffer: G.idxBuf } }, { binding: 2, resource: { buffer: G.jobBuf, size: 32 } }] });
+
+// ============================================================ cache de tuiles, files, révisions
+// Deux générations : cache = tuiles affichées (révision de paramètres dispPrm) ; staging = tuiles de la révision cible snapPrm,
+// rastérisées depuis le snapshot GPU. La bascule est atomique : quand staging couvre toute la vue, il devient le cache.
+const cache = new Map();        // clé "o:tx:ty" -> { o, tx, ty, slot, rev, prm, lastUsed }
+const staging = new Map();
+let freeSlots = [], revision = 0, frameNo = 0;
+const queue = new Map();        // demandes : clé -> { o, tx, ty, prio }
+const inflight = new Map();     // clé -> job { key, o, tx, ty, slot, rev, prm, done }
+let mutations = [];             // mutations locales { rev, x0, y0, x1, y1, density }
+const stats = { stale: 0, staleApplied: 0, superseded: 0, cancelled: 0, evicted: 0, dupKeys: 0, queueMax: 0, inflightMax: 0, lastMut: null, invalidatedTotal: 0, atlasFull: 0,
+  transitions: 0, switches: 0, mixedFrames: 0, frameErrors: 0, rebuilds: 0 };
+let urgent = new Set();         // tuiles invalidées affichées : re-rastérisées dans la même frame
+let lastDisplayed = new Set();
+function resetCache() {
+  cache.clear(); staging.clear(); queue.clear(); inflight.clear(); mutations = []; urgent = new Set(); lastDisplayed = new Set();
+  freeSlots = []; for (let s = G.slots - 1; s >= 0; s--) freeSlots.push(s);
+  dispPrm = snapPrm;
+}
+const tileWorld = (o) => 2 ** -o;
+const tileDensity = (o) => INNER * 2 ** o;
+const octaveFor = (S) => Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9));
+const keyOf = (o, tx, ty) => o + ":" + tx + ":" + ty;
+// mode densité à l'octave o : le diamètre maximal d'un trou fait moins d'un texel (donc moins d'un pixel à l'écran)
+const densityAt = (o) => 2 * globalParams.tailleMax * MM * tileDensity(o) < 1;
+function densityScale() { let o = 0; while (o < 30 && densityAt(o + 1)) o++; return o >= 1 ? 0.75 * tileDensity(o) : NaN; }
+function slotRect(s) { const perLayer = G.perRow * G.perRow, l = Math.floor(s / perLayer), r = s % perLayer; return { l, x: (r % G.perRow) * SLOT, y: Math.floor(r / G.perRow) * SLOT }; }
+function tileIntersects(o, tx, ty, m) { const T = tileWorld(o), mg = 2 / tileDensity(o); return !(m.x1 < tx * T - mg || m.x0 > (tx + 1) * T + mg || m.y1 < ty * T - mg || m.y0 > (ty + 1) * T + mg); }
+// une mutation de trou ne touche que les tuiles géométriques ; une couleur de densité que les tuiles en mode densité
+const tileHit = (o, tx, ty, m) => !!m.density === densityAt(o) && tileIntersects(o, tx, ty, m);
+function allocSlot() {
+  if (freeSlots.length) return freeSlots.pop();
+  let best = null, bk = null;
+  for (const [k, t] of cache) if (t.lastUsed < frameNo && (!best || t.lastUsed < best.lastUsed)) { best = t; bk = k; }
+  if (!best) { stats.atlasFull++; return -1; }
+  cache.delete(bk); stats.evicted++; return best.slot;
+}
+function beginTransition() {   // nouvelle révision de paramètres : snapshot GPU, la génération cible repart de zéro (la dernière gagne)
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  for (const t of staging.values()) freeSlots.push(t.slot);
+  staging.clear(); urgent.clear();
+  snapPrm = paramRev; stats.transitions++;
+}
+function switchGeneration() {
+  for (const t of cache.values()) freeSlots.push(t.slot);
+  cache.clear(); for (const [k, t] of staging) cache.set(k, t); staging.clear();
+  dispPrm = snapPrm; stats.switches++;
+}
+function covers(map, o0, tx, ty) {
+  if (map.has(keyOf(o0, tx, ty))) return true;
+  for (let up = 1; up <= 3; up++) if (map.has(keyOf(o0 - up, tx >> up, ty >> up))) return true;
+  for (let q = 0; q < 4; q++) if (!map.has(keyOf(o0 + 1, tx * 2 + (q & 1), ty * 2 + (q >> 1)))) return false;
+  return true;
+}
+
+// ============================================================ paramètres (révisions du modèle) et mutations locales
+function setParams(over) { pendingParams = { ...(pendingParams || {}), ...over }; }
+function applyPendingParams() {   // au début de la frame : la dernière valeur gagne
+  if (!pendingParams) return 0;
+  const next = { ...globalParams, ...pendingParams }; pendingParams = null;
+  if (next.tailleMin > next.tailleMax) next.tailleMin = next.tailleMax;
+  const diff = PARAM_KEYS.filter((k) => next[k] !== globalParams[k]);
+  if (!diff.length) return 0;
+  const t0 = performance.now();
+  if (diff.some((k) => REBUILD_KEYS.includes(k))) { buildScene(scene.tier, next); uploadScene(); resetCache(); clampZoom(); stats.rebuilds++; syncSliders(); return performance.now() - t0; }
+  const regen = diff.some((k) => !DFM_KEYS.includes(k));
+  for (const pnl of panels) {
+    for (const k of diff) pnl.params[k] = next[k];
+    if (regen) applyGeneration(pnl, generatePanel(pnl.params, IMG_SEED)); else refreshPanel(pnl);
+  }
+  globalParams = next; paramRev++;
+  return performance.now() - t0;
+}
+function invalidateRect(m) {
+  m.rev = revision; mutations.push(m);
+  const trans = snapPrm !== dispPrm; let inv = 0;
+  for (const [k, t] of cache) if (tileHit(t.o, t.tx, t.ty, m)) { cache.delete(k); freeSlots.push(t.slot); inv++; if (!trans && lastDisplayed.has(k)) urgent.add(k); }
+  for (const [k, t] of staging) if (tileHit(t.o, t.tx, t.ty, m)) { staging.delete(k); freeSlots.push(t.slot); inv++; }
+  stats.invalidatedTotal += inv; return inv;
+}
+const rectOf = (id) => { const d = scene.data, o = id * 12; return { x0: d[o], y0: d[o + 1], x1: d[o + 2], y1: d[o + 3] }; };
+// Agrandit un trou. Dépendance de peinture transitive : le contour rouge des voisins à portée dépend de ce rayon.
+function growHole(id, newR) {
+  const pnl = panelOf(id), k = id - pnl.base, d = scene.data, old = rectOf(id);
+  pnl.r[k] = injectBug === "p2r" ? newR * 1.05 : newR; pnl.rMax = Math.max(pnl.rMax, pnl.r[k]);   // défaut p2r : rayon écrit faux
+  pnl.flags[k] = evalHole(pnl, k);
+  if (writeHole(pnl, k)) bvh.refit(id);
+  const nw = rectOf(id), changed = [id], dirty = [{ x0: Math.min(old.x0, nw.x0), y0: Math.min(old.y0, nw.y0), x1: Math.max(old.x1, nw.x1), y1: Math.max(old.y1, nw.y1) }];
+  let reval = 0, flipped = 0;
+  if (injectBug !== "p2") {
+    const [i0, i1, j0, j1] = neighborRange(pnl, k, pnl.r[k]), cols = pnl.lat.cols;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * cols + i; if (q === k || !(pnl.r[q] > 0)) continue;
+      reval++;
+      const f = evalHole(pnl, q);
+      if (f !== pnl.flags[q]) { pnl.flags[q] = f; writeHole(pnl, q); flipped++; changed.push(pnl.base + q); dirty.push(rectOf(pnl.base + q)); }
+    }
+  }
+  writeDensity(pnl); changed.push(pnl.densId);
+  dirty.push({ x0: pnl.x0 * MM, y0: pnl.y0 * MM, x1: (pnl.x0 + pnl.w) * MM, y1: (pnl.y0 + pnl.h) * MM, density: true });
+  for (const c of changed) device.queue.writeBuffer(G.nodeBuf, c * 48, d, c * 12, 12);   // le modèle CPU reste la source
+  revision++;
+  let inv = 0; for (const m of dirty) inv += invalidateRect(m);
+  stats.lastMut = { id, inv, urgent: urgent.size, reval, flipped, rev: revision, rect: dirty[0], t: performance.now() };
+  return { dirty, reval, flipped };
+}
+function capsuleRectHit(pnl, k, X0, Y0, X1, Y1) {   // rectangle en mm ; vrai si la forme du trou recouvre le rectangle
+  const r = pnl.r[k]; if (!(r > 0)) return false;
+  const dx = Math.max(X0 - (pnl.cx[k] + pnl.hl), 0, (pnl.cx[k] - pnl.hl) - X1), dy = Math.max(Y0 - pnl.cy[k], 0, pnl.cy[k] - Y1);
+  return dx * dx + dy * dy < r * r;
+}
+function hitTest(wx, wy) {
+  const buf = hitTest.buf || (hitTest.buf = new Uint32Array(4096));
+  const n = Math.min(bvh.query(wx, wy, wx, wy, buf, 0, 0, scene.P + 1), 4096);
+  for (let i = 0; i < n; i++) { const id = buf[i], pnl = panelOf(id), k = id - pnl.base; if (capsuleRectHit(pnl, k, wx / MM, wy / MM, wx / MM, wy / MM)) return id; }
+  return 0;
+}
+
+// ============================================================ boucle de frame
+const tele = { frames: [], last: null };
+let lastNow = 0, gpuMsLast = NaN, hzEst = 60, stopped = false;
+function frame(now) {
+  if (stopped) return;
+  const dt = lastNow ? now - lastNow : 16.7; lastNow = now; frameNo++;
+  try {
+    const regenMs = applyPendingParams();
+    if (paramRev !== snapPrm) beginTransition();
+    const t0 = performance.now();
+    publishCompleted();
+    const enc = device.createCommandEncoder();
+    const view = ctx.getCurrentTexture().createView();
+    let info;
+    if (mode === "direct") info = encodeDirect(enc, view, canvasFormat, true);
+    else info = encodeTiled(enc, view, canvasFormat, now, true);
+    if (hasTS && info.tsUsed) {
+      enc.resolveQuerySet(G.qs, 0, 2, G.qResolve, 0);
+      const slot = G.qRead.find((q) => !q.busy);
+      if (slot) { enc.copyBufferToBuffer(G.qResolve, 0, slot.buf, 0, 16); info.tsSlot = slot; }
+    }
+    device.queue.submit([enc.finish()]);
+    if (info.asyncBatch.length) { const b = info.asyncBatch; device.queue.onSubmittedWorkDone().then(() => { for (const j of b) j.done = true; }); }
+    if (info.tsSlot) readTimestamp(info.tsSlot);
+    const cpuMs = performance.now() - t0;
+    // télémétrie (le comptage des visibles est exclu du temps CPU mesuré)
+    let vis = tele.last ? tele.last.visible : 0, contrib = tele.last ? tele.last.contrib : 0;
+    if (uc.active || frameNo % 10 === 0) { vis = countVisible(0); contrib = info.density ? 0 : countVisible(1 / cam.S); }
+    const rec = { dt, cpuMs, regenMs, gpuMs: gpuMsLast, visible: vis, contrib, ...info.areas, tilesRaster: info.tilesRaster, instRaster: info.instRaster,
+      queue: queue.size, inflight: inflight.size, mode, revs: info.revs, mixed: info.mixed ? 1 : 0, paramRev, dispPrm, density: info.density };
+    if (rec.mixed) stats.mixedFrames++;
+    tele.last = rec;
+    stats.queueMax = Math.max(stats.queueMax, queue.size); stats.inflightMax = Math.max(stats.inflightMax, inflight.size);
+    drawChrome(info);
+    if (frameNo % 8 === 0) updatePanels();
+  } catch (e) { stats.frameErrors++; console.error(e); }
+  const w = uc.waiters; uc.waiters = []; for (const f of w) f(now);   // les scénarios de test reprennent entre deux frames
+  requestAnimationFrame(frame);
+}
+function readTimestamp(slot) {
+  slot.busy = true;
+  slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+    const t = new BigUint64Array(slot.buf.getMappedRange()); const ns = Number(t[1] - t[0]);
+    slot.buf.unmap(); slot.busy = false; if (ns > 0 && ns < 1e9) gpuMsLast = ns / 1e6;
+  }).catch(() => { slot.busy = false; });
+}
+function countVisible(minSize) {   // trous seulement (ids > P)
+  const [x0, y0, x1, y1] = worldRect();
+  return bvh.query(x0, y0, x1, y1, null, 0, minSize, scene.P + 1);
+}
+
+// publication des résultats asynchrones : validation par révision (INV-3) — révision de paramètres et mutations locales
+function publishCompleted() {
+  const trans = snapPrm !== dispPrm, target = trans ? staging : cache;
+  for (const [k, j] of inflight) {
+    if (!j.done) continue;
+    inflight.delete(k);
+    let staleLocal = false;
+    for (const m of mutations) if (m.rev > j.rev && tileHit(j.o, j.tx, j.ty, m)) { staleLocal = true; break; }
+    const obsolete = staleLocal || j.prm !== snapPrm;
+    if (obsolete && injectBug !== "p1") { stats.stale++; freeSlots.push(j.slot); continue; }   // défaut P1 : cette vérification est sautée
+    const cur = target.get(k);
+    if (cur && (cur.prm > j.prm || (cur.prm === j.prm && cur.rev >= j.rev))) { stats.superseded++; freeSlots.push(j.slot); continue; }
+    if (cur) freeSlots.push(cur.slot);
+    target.set(k, { o: j.o, tx: j.tx, ty: j.ty, slot: j.slot, rev: j.rev, prm: j.prm, lastUsed: frameNo });
+    if (obsolete) stats.staleApplied++;   // audit, calculé indépendamment de la décision ci-dessus
+  }
+  let minRev = revision; for (const j of inflight.values()) minRev = Math.min(minRev, j.rev);
+  if (mutations.length && mutations[0].rev <= minRev) mutations = mutations.filter((m) => m.rev > minRev);
+}
+
+// ------------------------------------------------------------ raster d'un lot de tuiles
+function rasterJobs(enc, jobs, ts) {
+  let idxOff = 0, inst = 0; const byLayer = new Map(), d = scene.data;
+  jobs.forEach((j, n) => {
+    const T = tileWorld(j.o), dens = tileDensity(j.o), ox = j.tx * T - 1 / dens, oy = j.ty * T - 1 / dens, ext = SLOT / dens, mg = 1.5 / dens;
+    G.idxCPU[idxOff] = 0;   // fond
+    let end;
+    if (densityAt(j.o)) {   // mode densité : la couleur moyenne de chaque panneau remplace tôle et trous
+      end = idxOff + 1;
+      for (const pnl of panels) { const o = pnl.densId * 12; if (d[o + 2] < ox - mg || d[o] > ox + ext + mg || d[o + 3] < oy - mg || d[o + 1] > oy + ext + mg) continue; G.idxCPU[end++] = pnl.densId; }
+    } else end = bvh.query(ox - mg, oy - mg, ox + ext + mg, oy + ext + mg, G.idxCPU, idxOff + 1);
+    if (end > IDX_CAP) end = IDX_CAP;
+    G.idxCPU.subarray(idxOff + 1, end).sort();
+    j.first = idxOff; j.count = end - idxOff; idxOff = end; inst += j.count;
+    const u = n * G.uAlign / 4; G.jobCPU.set([ox, oy, dens, 0, SLOT, SLOT, 0, 0], u); j.u = n;
+    const sr = slotRect(j.slot); j.sr = sr;
+    if (!byLayer.has(sr.l)) byLayer.set(sr.l, []); byLayer.get(sr.l).push(j);
+  });
+  if (!jobs.length) return { inst: 0, idxOff: 0 };
+  if (uc.rasterLog) for (const j of jobs) uc.rasterLog.push({ o: j.o, tx: j.tx, ty: j.ty });
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, idxOff);
+  device.queue.writeBuffer(G.jobBuf, 0, G.jobCPU, 0, jobs.length * G.uAlign / 4);
+  let first = true;
+  for (const [l, list] of byLayer) {
+    const desc = { colorAttachments: [{ view: G.layerViews[l], loadOp: "load", storeOp: "store" }] };
+    if (ts && first) { desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0 }; ts.begun = true; }
+    first = false;
+    const p = enc.beginRenderPass(desc);
+    p.setPipeline(G.rasterPipe["rgba8unorm"]);
+    for (const j of list) {
+      p.setBindGroup(0, G.rasterBG, [j.u * G.uAlign]);
+      p.setViewport(j.sr.x, j.sr.y, SLOT, SLOT, 0, 1); p.setScissorRect(j.sr.x, j.sr.y, SLOT, SLOT);
+      p.draw(6, j.count, 0, j.first);
+    }
+    p.end();
+  }
+  return { inst, idxOff };
+}
+
+// ------------------------------------------------------------ chemin tuilé (L0 ou L_proto)
+function encodeTiled(enc, view, fmt, now, live) {
+  const S = cam.S, [wx0, wy0, wx1, wy1] = worldRect();
+  const o0 = octaveFor(S);
+  const T = tileWorld(o0), gest = live && mode === "lproto" && gestureActive(now);
+  const tx0 = Math.floor(wx0 / T), tx1 = Math.floor((wx1 - 1e-12) / T), ty0 = Math.floor(wy0 / T), ty1 = Math.floor((wy1 - 1e-12) / T);
+  const ccx = (tx0 + tx1) / 2, ccy = (ty0 + ty1) / 2;
+  const trans = live && snapPrm !== dispPrm;
+  const wanted = new Map(), displayed = new Set(), cells = [], revs = new Set();
+  const areas = { aL0: 0, aLproto: 0, aFallback: 0, aHole: 0, aDensity: 0 };
+  let nInst = 0; const I = G.instCPU;
+  const toScr = (x, y) => [(x - wx0) * S, (y - wy0) * S];
+  function pushInst(t, cx0, cy0, cx1, cy1, state) {   // portion [c*] (monde) de la tuile t
+    if (nInst >= MAX_COMPOSITE) return false;
+    const Tt = tileWorld(t.o), bx = t.tx * Tt, by = t.ty * Tt, sr = slotRect(t.slot);
+    const u0 = (sr.x + 1 + (cx0 - bx) / Tt * INNER) / G.A, v0 = (sr.y + 1 + (cy0 - by) / Tt * INNER) / G.A;
+    const u1 = (sr.x + 1 + (cx1 - bx) / Tt * INNER) / G.A, v1 = (sr.y + 1 + (cy1 - by) / Tt * INNER) / G.A;
+    const [a, b] = toScr(cx0, cy0), [c, d] = toScr(cx1, cy1);
+    I.set([a, b, c, d, u0, v0, u1, v1, sr.l, state, 0, 0], nInst * 12); nInst++;
+    t.lastUsed = frameNo; displayed.add(keyOf(t.o, t.tx, t.ty)); revs.add(t.prm);   // audit : révisions affichées dans la frame
+    return densityAt(t.o);
+  }
+  const grid = [];
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const x0 = tx * T, y0 = ty * T, x1 = x0 + T, y1 = y0 + T;
+    grid.push({ tx, ty, x0, y0, x1, y1, prio: Math.hypot(tx - ccx, ty - ccy), ax: Math.max(0, Math.min(x1, wx1) - Math.max(x0, wx0)) * Math.max(0, Math.min(y1, wy1) - Math.max(y0, wy0)) });
+  }
+  // urgences (mutations locales, hors transition) : tuiles invalidées affichées à la frame précédente, re-rastérisées
+  // dans cette frame et installées avant la construction du composite (leur raster précède le composite dans l'encodeur).
+  const syncJobs = [];
+  if (live && (urgent.size || trans)) for (const k of lastDisplayed) { const t = cache.get(k); if (t) t.lastUsed = frameNo; }
+  if (live && urgent.size && !trans) {
+    const left = new Set();
+    for (const k of urgent) {
+      const [o, tx, ty] = k.split(":").map(Number);
+      if (inflight.has(k)) continue;   // un job plus ancien sera rejeté à sa publication ; la frame suivante prendra le relais
+      if (syncJobs.length >= MAX_JOBS_ENCODED - MAX_TILES_PER_FRAME) { left.add(k); continue; }
+      const slot = allocSlot(); if (slot < 0) { left.add(k); continue; }
+      syncJobs.push({ key: k, o, tx, ty, slot, rev: revision, prm: snapPrm, sync: true });
+      const old = cache.get(k); if (old) freeSlots.push(old.slot);
+      cache.set(k, { o, tx, ty, slot, rev: revision, prm: snapPrm, lastUsed: frameNo });
+    }
+    urgent = left;
+  }
+  const want = (o, tx, ty, prio) => { const k = keyOf(o, tx, ty); const w = wanted.get(k); if (!w || w.prio > prio) wanted.set(k, { o, tx, ty, prio }); };
+  // demandes contre la génération cible (staging pendant une transition, sinon le cache)
+  if (live) {
+    const target = trans ? staging : cache;
+    for (const c of grid) {
+      if (target.has(keyOf(o0, c.tx, c.ty))) continue;
+      const up = gest ? 1 : 0, oN = o0 - up, txN = c.tx >> up, tyN = c.ty >> up, kN = keyOf(oN, txN, tyN);
+      if (up && target.has(kN)) continue;
+      if (trans && syncJobs.length < SYNC_PARAM && !inflight.has(kN)) {
+        const slot = allocSlot();
+        if (slot >= 0) {
+          syncJobs.push({ key: kN, o: oN, tx: txN, ty: tyN, slot, rev: revision, prm: snapPrm, sync: true });
+          staging.set(kN, { o: oN, tx: txN, ty: tyN, slot, rev: revision, prm: snapPrm, lastUsed: frameNo });
+          continue;
+        }
+      }
+      want(oN, txN, tyN, c.prio);
+    }
+    // bascule atomique : la nouvelle révision n'est affichée que si elle couvre toute la vue
+    if (trans && grid.every((c) => covers(staging, o0, c.tx, c.ty))) switchGeneration();
+  }
+  // composite depuis la génération affichée
+  for (const c of grid) {
+    const { tx, ty, x0, y0, x1, y1, ax } = c;
+    const cell = { tx, ty, x0, y0, x1, y1, state: 0 };
+    const exact = cache.get(keyOf(o0, tx, ty));
+    if (exact) { if (pushInst(exact, x0, y0, x1, y1, 0)) areas.aDensity += ax; areas.aL0 += ax; cells.push(cell); continue; }
+    let done = false;
+    for (let up = 1; up <= 3 && !done; up++) {
+      const p = cache.get(keyOf(o0 - up, tx >> up, ty >> up));
+      if (p) { const st = (up === 1 && mode === "lproto") ? 1 : 2; if (pushInst(p, x0, y0, x1, y1, st)) areas.aDensity += ax; if (st === 1) areas.aLproto += ax; else areas.aFallback += ax; cell.state = st; done = true; }
+    }
+    if (!done) {
+      let got = 0, dens = false;
+      for (let q = 0; q < 4; q++) {
+        const cx = tx * 2 + (q & 1), cy = ty * 2 + (q >> 1), ch = cache.get(keyOf(o0 + 1, cx, cy));
+        if (ch) { const Tc = T / 2; dens = pushInst(ch, cx * Tc, cy * Tc, cx * Tc + Tc, cy * Tc + Tc, 2) || dens; got++; }
+      }
+      areas.aFallback += ax * got / 4; areas.aHole += ax * (4 - got) / 4; if (dens) areas.aDensity += ax * got / 4; cell.state = got ? 2 : 3;
+    }
+    cells.push(cell);
+  }
+  // file : annule les demandes plus visibles, ajoute les nouvelles, puis dispatch borné
+  if (live) {
+    for (const k of queue.keys()) if (!wanted.has(k)) { queue.delete(k); stats.cancelled++; }
+    for (const [k, w] of wanted) if (!queue.has(k)) queue.set(k, w); else queue.get(k).prio = w.prio;
+  }
+  const asyncJobs = [];
+  if (live) {
+    const pend = [...queue.entries()].filter(([k]) => !inflight.has(k) && !syncJobs.some((s) => s.key === k)).sort((a, b) => a[1].prio - b[1].prio);
+    let estInst = 0;
+    for (const [k, w] of pend) {
+      if (asyncJobs.length + syncJobs.length >= MAX_TILES_PER_FRAME || inflight.size >= MAX_INFLIGHT || estInst > MAX_INST_PER_FRAME) break;
+      const slot = allocSlot(); if (slot < 0) break;
+      const j = { key: k, o: w.o, tx: w.tx, ty: w.ty, slot, rev: revision, prm: snapPrm, done: false };
+      if (inflight.has(k)) stats.dupKeys++;
+      inflight.set(k, j); queue.delete(k); asyncJobs.push(j);
+      estInst += 2000;
+    }
+  }
+  const ts = live && hasTS ? {} : null;
+  const r = rasterJobs(enc, [...syncJobs, ...asyncJobs], ts);
+  // composite
+  if (nInst) device.queue.writeBuffer(G.instBuf, 0, G.instCPU, 0, nInst * 12);
+  device.queue.writeBuffer(G.scrBuf, 0, new Float32Array([cam.W, cam.H, 0, 0]));
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: SCENE_BG[0], g: SCENE_BG[1], b: SCENE_BG[2], a: 1 }, storeOp: "store" }] };
+  if (ts) { desc.timestampWrites = ts.begun ? { querySet: G.qs, endOfPassWriteIndex: 1 } : { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }; }
+  const p = enc.beginRenderPass(desc);
+  if (nInst) { p.setPipeline(G.compPipe[fmt]); p.setBindGroup(0, G.compBG[fmt]); p.draw(6, nInst); }
+  p.end();
+  if (live) lastDisplayed = displayed;
+  const tot = Math.max(1e-30, (wx1 - wx0) * (wy1 - wy0));
+  for (const a in areas) areas[a] /= tot;
+  return { asyncBatch: asyncJobs, tilesRaster: syncJobs.length + asyncJobs.length, instRaster: r.inst, areas, cells, o0, T, tsUsed: !!ts,
+           revs: revs.size, mixed: revs.size > 1, density: densityAt(o0) };
+}
+
+// ------------------------------------------------------------ chemin direct (référence)
+function encodeDirect(enc, view, fmt, live, bg = G.rasterBG) {
+  if (live && snapPrm !== dispPrm) switchGeneration();   // pas de tuiles : la révision du snapshot est affichée telle quelle
+  const [x0, y0, x1, y1] = worldRect(), mg = 1.5 / cam.S, d = scene.data, dens = densityAt(octaveFor(cam.S));
+  G.idxCPU[0] = 0;
+  let end;
+  if (dens) { end = 1; for (const pnl of panels) { const o = pnl.densId * 12; if (d[o + 2] < x0 - mg || d[o] > x1 + mg || d[o + 3] < y0 - mg || d[o + 1] > y1 + mg) continue; G.idxCPU[end++] = pnl.densId; } }
+  else end = bvh.query(x0 - mg, y0 - mg, x1 + mg, y1 + mg, G.idxCPU, 1);
+  if (end > IDX_CAP) end = IDX_CAP;
+  G.idxCPU.subarray(1, end).sort();
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  const u = MAX_JOBS_ENCODED * G.uAlign / 4;
+  G.jobCPU.set([x0, y0, cam.S, 0, cam.W, cam.H, 0, 0], u);
+  device.queue.writeBuffer(G.jobBuf, MAX_JOBS_ENCODED * G.uAlign, G.jobCPU, u, 8);
+  const ts = live && hasTS;
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] };
+  if (ts) desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+  const p = enc.beginRenderPass(desc);
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, bg, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0); p.end();
+  return { asyncBatch: [], tilesRaster: 0, instRaster: end, areas: { aL0: 1, aLproto: 0, aFallback: 0, aHole: 0, aDensity: dens ? 1 : 0 }, cells: null, tsUsed: ts,
+           revs: 1, mixed: false, density: dens };
+}
+
+// ============================================================ couche outils (chrome) : canvas 2D séparé
+const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad"];
+function drawChrome(info) {
+  const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  if (overlay && info.cells) {
+    const cs = getComputedStyle(document.documentElement);
+    c2.lineWidth = Math.max(1, dpr);
+    for (const c of info.cells) {
+      const col = cs.getPropertyValue(STATE_VAR[c.state]).trim();
+      const x = (c.x0 - wx0) * S, y = (c.y0 - wy0) * S, w = (c.x1 - c.x0) * S, h = (c.y1 - c.y0) * S;
+      c2.strokeStyle = col; c2.globalAlpha = 0.9; c2.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (c.state) { c2.fillStyle = col; c2.globalAlpha = 0.16; c2.fillRect(x, y, w, h); }
+    }
+    c2.globalAlpha = 1;
+  }
+  const lm = stats.lastMut;
+  if (lm && performance.now() - lm.t < 1600) {
+    const r = lm.rect, x = (r.x0 - wx0) * S, y = (r.y0 - wy0) * S, w = Math.max(2, (r.x1 - r.x0) * S), h = Math.max(2, (r.y1 - r.y0) * S);
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = 2 * dpr; c2.setLineDash([4 * dpr, 3 * dpr]); c2.strokeRect(x - 3 * dpr, y - 3 * dpr, w + 6 * dpr, h + 6 * dpr); c2.setLineDash([]);
+  }
+  if (uc.lasso) {
+    const r = uc.lasso, x = (r.x0 - wx0) * S, y = (r.y0 - wy0) * S, w = (r.x1 - r.x0) * S, h = (r.y1 - r.y0) * S;
+    if (w < 4e4 && h < 4e4) { c2.strokeStyle = "#1747d6"; c2.lineWidth = 1.5 * dpr; c2.setLineDash([6 * dpr, 4 * dpr]); c2.strokeRect(x, y, w, h); c2.setLineDash([]); }
+  }
+}
+
+// ============================================================ oracles hors moteur
+// (1) violations DFM par force brute sur une grille de hachage, sans la trame du moteur
+// geom : liste de panneaux { base, n, x0, y0, w, h, hl, cx, cy, r, params } (le moteur, ou la géométrie attendue de expectedGeometry)
+function oracleViolations(geom = panels) {
+  const out = new Set();
+  for (const pnl of geom) {
+    const P = pnl.params, ids = []; let rM = 0;
+    for (let k = 0; k < pnl.n; k++) if (pnl.r[k] > 0) { ids.push(k); if (pnl.r[k] > rM) rM = pnl.r[k]; }
+    const cell = 2 * rM + 2 * pnl.hl + P.pontMin + 1e-6, grid = new Map(), key = (gx, gy) => gx * 1048576 + gy;
+    for (const k of ids) { const g = key(Math.floor(pnl.cx[k] / cell), Math.floor(pnl.cy[k] / cell)); if (!grid.has(g)) grid.set(g, []); grid.get(g).push(k); }
+    for (const a of ids) {
+      const r = pnl.r[a], ax0 = pnl.cx[a] - pnl.hl, ax1 = pnl.cx[a] + pnl.hl, ay = pnl.cy[a];
+      if (ax0 - r - pnl.x0 < P.margeBord || pnl.x0 + pnl.w - ax1 - r < P.margeBord || ay - r - pnl.y0 < P.margeBord || pnl.y0 + pnl.h - ay - r < P.margeBord) out.add(pnl.base + a);
+      const gx = Math.floor(pnl.cx[a] / cell), gy = Math.floor(pnl.cy[a] / cell);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const list = grid.get(key(gx + dx, gy + dy)); if (!list) continue;
+        for (const b of list) {
+          if (b <= a) continue;
+          const bx0 = pnl.cx[b] - pnl.hl, bx1 = pnl.cx[b] + pnl.hl;          // segments horizontaux [x0, x1] × {y}
+          const gapX = Math.max(0, bx0 - ax1, ax0 - bx1), gapY = pnl.cy[b] - ay;
+          if (Math.sqrt(gapX * gapX + gapY * gapY) - r - pnl.r[b] < P.pontMin) { out.add(pnl.base + a); out.add(pnl.base + b); }
+        }
+      }
+    }
+  }
+  return out;
+}
+function engineViolations() {   // ce que le moteur rend : drapeau de violation dans les données de nœuds
+  const out = new Set(), d = scene.data;
+  for (let id = scene.P + 1; id <= scene.Nb; id++) if (d[id * 12 + 7] > 0 && d[id * 12 + 11] > 0.5) out.add(id);
+  return out;
+}
+function compareViolations(geom = panels) {
+  const e = engineViolations(), o = oracleViolations(geom); let diff = 0;
+  for (const x of e) if (!o.has(x)) diff++;
+  for (const x of o) if (!e.has(x)) diff++;
+  return { engine: e.size, oracle: o.size, diff };
+}
+function oracleDensityRGB(pnl, r, hl) { let a = 0; for (let k = 0; k < r.length; k++) if (r[k] > 0) a += Math.PI * r[k] * r[k] + 4 * hl * r[k]; return mixDensity(pnl.rgb, Math.min(1, a / (pnl.w * pnl.h))); }
+// (2) scène de référence reconstruite HORS MOTEUR (correctif SPEC_ORACLE) : aucun tableau muté par le moteur n'est lu.
+// Géométrie = generatePanel avec les paramètres attendus par le test (+ rayons attendus des trous agrandis) ; seules les
+// constantes de fixture du panneau (rectangle, fenêtre d'image, forme, teinte, plage d'ids) sont reprises.
+function expectedGeometry(prm, grown = null) {   // grown : Map id -> rayon attendu
+  const FIX = ["x0", "y0", "w", "h", "u0", "v0", "u1", "v1", "forme"];
+  return panels.map((pnl) => {
+    const params = {}; for (const k of FIX) params[k] = pnl.params[k]; for (const k of PARAM_KEYS) params[k] = prm[k];
+    const g = generatePanel(params, IMG_SEED), r = Float64Array.from(g.r);
+    if (g.n !== pnl.n) throw new Error(`trame attendue de ${g.n} emplacements, ${pnl.n} dans la scène`);
+    if (grown) for (const [id, nr] of grown) if (id >= pnl.base && id < pnl.base + pnl.n) r[id - pnl.base] = nr;
+    return { base: pnl.base, n: g.n, densId: pnl.densId, rgb: pnl.rgb, x0: params.x0, y0: params.y0, w: params.w, h: params.h, hl: g.hl, cx: g.cx, cy: g.cy, r, params };
+  });
+}
+// nœuds de la scène de référence : mêmes formules d'encodage que la scène (12 floats par nœud), drapeaux = oracle DFM brute force
+function referenceScene(geom) {
+  const ref = new Float32Array((scene.N + 1) * 12), viol = oracleViolations(geom);
+  ref.set([-1e3, -1e3, 1e3, 1e3, ...SCENE_BG, 0, 0, 0, 0], 0);
+  geom.forEach((p, i) => {
+    const rect = [p.x0 * MM, p.y0 * MM, (p.x0 + p.w) * MM, (p.y0 + p.h) * MM];
+    ref.set([...rect, ...p.rgb, 1, 0, 0, 0, 0], (i + 1) * 12);
+    for (let k = 0; k < p.n; k++) {
+      const o = (p.base + k) * 12, r = p.r[k], x = p.cx[k] * MM, y = p.cy[k] * MM, ex = r > 0 ? (p.hl + r) * MM : 0, ey = r * MM;
+      ref.set([x - ex, y - ey, x + ex, y + ey, ...HOLE_RGB, r > 0 ? 1 : 0, p.hl > 0 ? 3 : 1, 0, 0, viol.has(p.base + k) ? 1 : 0], o);
+    }
+    ref.set([...rect, ...oracleDensityRGB(p, p.r, p.hl), 1, 0, 0, 0, 0], p.densId * 12);
+  });
+  return ref;
+}
+// modèle du moteur contre scène de référence, nœud par nœud : géométrie / présence, drapeau de violation, couleur de densité
+function compareModel(ref) {
+  const d = scene.data; let geo = 0, flag = 0, dens = 0, other = 0;
+  for (let id = 0; id <= scene.N; id++) {
+    const o = id * 12; let g = false, c = false;
+    for (let q = 0; q < 4; q++) if (Math.abs(d[o + q] - ref[o + q]) > 1e-7) g = true;
+    if ((d[o + 7] > 0) !== (ref[o + 7] > 0)) g = true;
+    for (let q = 4; q < 7; q++) if (Math.abs(d[o + q] - ref[o + q]) > 1e-4) c = true;
+    const f = d[o + 7] > 0 && ref[o + 7] > 0 && (d[o + 11] > 0.5) !== (ref[o + 11] > 0.5);
+    if (id > scene.Nb) { if (c || g) dens++; } else if (id > scene.P) { if (g) geo++; if (f) flag++; if (c) other++; } else if (g || c) other++;
+  }
+  return { geo, flag, dens, other, total: geo + flag + dens + other };
+}
+// (3) visibles par balayage exhaustif (sans BVH) ; (4) lasso exhaustif
+function exhaustiveVisible() {
+  const [x0, y0, x1, y1] = worldRect(), d = scene.data; let n = 0;
+  for (let id = scene.P + 1; id <= scene.Nb; id++) { const o = id * 12; if (d[o + 7] <= 0) continue; if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue; n++; }
+  return n;
+}
+function lassoOracle(R) {
+  const out = new Set(), X0 = R.x0 / MM, Y0 = R.y0 / MM, X1 = R.x1 / MM, Y1 = R.y1 / MM;
+  for (const pnl of panels) for (let k = 0; k < pnl.n; k++) {
+    const r = pnl.r[k]; if (!(r > 0)) continue;
+    const a0 = pnl.cx[k] - pnl.hl, a1 = pnl.cx[k] + pnl.hl, y = pnl.cy[k];
+    const gx = a1 < X0 ? X0 - a1 : a0 > X1 ? a0 - X1 : 0, gy = y < Y0 ? Y0 - y : y > Y1 ? y - Y1 : 0;
+    if (gx * gx + gy * gy < r * r) out.add(pnl.base + k);
+  }
+  return out;
+}
+// sélection lasso du moteur : BVH puis test géométrique exact (défaut P3 : seulement les trous entièrement couverts)
+function lassoSelect(R) {
+  const buf = new Uint32Array(scene.Nb + 1), e = 1e-6;
+  const n = bvh.query(R.x0 - e, R.y0 - e, R.x1 + e, R.y1 + e, buf, 0, 0, scene.P + 1), sel = new Set(), d = scene.data;
+  for (let i = 0; i < n; i++) {
+    const id = buf[i], pnl = panelOf(id), k = id - pnl.base, o = id * 12;
+    if (injectBug === "p3") { if (d[o] >= R.x0 && d[o + 2] <= R.x1 && d[o + 1] >= R.y0 && d[o + 3] <= R.y1) sel.add(id); continue; }
+    if (capsuleRectHit(pnl, k, R.x0 / MM, R.y0 / MM, R.x1 / MM, R.y1 / MM)) sel.add(id);
+  }
+  return sel;
+}
+
+// ============================================================ oracle : tuilé L0 contre direct à la même caméra
+// rendu direct d'un buffer de nœuds arbitraire SANS le BVH du moteur : balayage linéaire des nœuds de la référence
+function encodeRef(enc, view, fmt, ref, bg) {
+  const [x0, y0, x1, y1] = worldRect(), mg = 1.5 / cam.S, dens = densityAt(octaveFor(cam.S));
+  const lo = dens ? scene.Nb + 1 : 1, hi = dens ? scene.N : scene.Nb;   // mode densité : couleurs moyennes ; sinon tôles et trous
+  let end = 1; G.idxCPU[0] = 0;
+  for (let id = lo; id <= hi && end < IDX_CAP; id++) {
+    const o = id * 12; if (ref[o + 7] <= 0) continue;
+    if (ref[o + 2] < x0 - mg || ref[o] > x1 + mg || ref[o + 3] < y0 - mg || ref[o + 1] > y1 + mg) continue;
+    G.idxCPU[end++] = id;
+  }
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  const u = MAX_JOBS_ENCODED * G.uAlign / 4;
+  G.jobCPU.set([x0, y0, cam.S, 0, cam.W, cam.H, 0, 0], u);
+  device.queue.writeBuffer(G.jobBuf, MAX_JOBS_ENCODED * G.uAlign, G.jobCPU, u, 8);
+  const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, bg, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0); p.end();
+  return end;
+}
+// opts.ref : scène de référence reconstruite hors moteur (referenceScene), rendue sans BVH : oracle de justesse (ratioRef, passRef).
+// Le tuilé contre le direct du moteur (ratio, pass) ne vérifie que la cohérence du cache.
+async function runOracle(opts = {}) {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const mk = () => device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const tA = mk(), tB = mk(), tC = opts.ref ? mk() : null, mkB = () => device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const bA = mkB(), bB = mkB(), bC = opts.ref ? mkB() : null;
+  // amène la vue à l'état stabilisé L0
+  const saved = mode; mode = "l0";
+  await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r));
+  for (let i = 0; i < 240 && !isSettled(); i++) await new Promise((r) => requestAnimationFrame(r));
+  const enc = device.createCommandEncoder();
+  const info = encodeTiled(enc, tA.createView(), "rgba8unorm", performance.now(), false);
+  device.queue.submit([enc.finish()]);
+  const enc2 = device.createCommandEncoder();
+  encodeDirect(enc2, tB.createView(), "rgba8unorm", false);
+  enc2.copyTextureToBuffer({ texture: tA }, { buffer: bA, bytesPerRow: bpr }, [W, H]);
+  enc2.copyTextureToBuffer({ texture: tB }, { buffer: bB, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc2.finish()]);
+  let tmp = null, refNodes = 0;
+  if (opts.ref) {   // soumission séparée : idxBuf et jobBuf sont réécrits pour le rendu de référence
+    tmp = device.createBuffer({ size: opts.ref.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(tmp, 0, opts.ref);
+    const enc3 = device.createCommandEncoder();
+    refNodes = encodeRef(enc3, tC.createView(), "rgba8unorm", opts.ref, makeRasterBG(tmp));
+    enc3.copyTextureToBuffer({ texture: tC }, { buffer: bC, bytesPerRow: bpr }, [W, H]);
+    device.queue.submit([enc3.finish()]);
+  }
+  await Promise.all([bA, bB, bC].filter(Boolean).map((b) => b.mapAsync(GPUMapMode.READ)));
+  const a = new Uint8Array(bA.getMappedRange());
+  const diff = (b) => {
+    let bad = 0, sum = 0;
+    for (let y = 0; y < H; y++) { const row = y * bpr; for (let x = 0; x < W; x++) { const o = row + x * 4; const dd = Math.max(Math.abs(a[o] - b[o]), Math.abs(a[o + 1] - b[o + 1]), Math.abs(a[o + 2] - b[o + 2])); sum += dd; if (dd > 48) bad++; } }
+    return { bad, sum };
+  };
+  const dB = diff(new Uint8Array(bB.getMappedRange())), dC = bC ? diff(new Uint8Array(bC.getMappedRange())) : null;
+  [bA, bB, bC].forEach((x) => { if (x) { x.unmap(); x.destroy(); } }); [tA, tB, tC].forEach((t) => t?.destroy()); tmp?.destroy();
+  mode = saved;
+  const px = W * H, ratio = dB.bad / px, holes = info.areas.aHole, ratioRef = dC ? dC.bad / px : NaN;
+  return { ratio, mean: dB.sum / px, holes, l0: info.areas.aL0, aDensity: info.areas.aDensity, pass: ratio < 0.005 && holes === 0,
+    ratioRef, meanRef: dC ? dC.sum / px : NaN, refNodes, passRef: !!dC && ratioRef < 0.005 && holes === 0 };
+}
+function showOracle(o, el) {
+  const txt = `${(o.ratio * 100).toFixed(3)} % des pixels au-delà de 48/255, écart moyen ${o.mean.toFixed(2)}/255, aire en L0 ${(o.l0 * 100).toFixed(1)} %, trous ${(o.holes * 100).toFixed(1)} %.`;
+  el.className = "verdict " + (o.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${o.pass ? "Conforme" : "Non conforme"}</b> à la tolérance provisoire. ${txt}`;
+}
+
+// ============================================================ tests UC-P1, UC-P2, UC-P3 (scénarios scriptés, repris entre deux frames)
+const uc = { active: false, waiters: [], gesture: false, rasterLog: null, lasso: null };
+const nextFrame = () => new Promise((r) => uc.waiters.push(r));
+function isSettled() {
+  return !!tele.last && !pendingParams && paramRev === snapPrm && snapPrm === dispPrm && queue.size === 0 && inflight.size === 0 && urgent.size === 0
+    && (mode === "direct" || tele.last.aL0 > 0.9999);
+}
+async function settle(max = 900, each) { for (let i = 0; i < max; i++) { await nextFrame(); if (each) each(tele.last); if (isSettled()) return true; } return false; }
+function resetFixture(over = {}) {   // paramètres par défaut, modèle régénéré, cache froid, vue d'ensemble
+  const bug = injectBug; injectBug = null;   // la mise en place de la fixture est saine : le défaut injecté n'agit que pendant le scénario
+  try { resetFixtureClean(over); } finally { injectBug = bug; }
+}
+function resetFixtureClean(over) {
+  const prm = { ...DEFAULTS, ...over };
+  if (REBUILD_KEYS.some((k) => prm[k] !== globalParams[k])) { buildScene(scene.tier, prm); uploadScene(); }
+  else { for (const pnl of panels) { for (const k of PARAM_KEYS) pnl.params[k] = prm[k]; applyGeneration(pnl, generatePanel(pnl.params, IMG_SEED)); } globalParams = prm; paramRev++; beginTransition(); }
+  pendingParams = null; resetCache(); uc.lasso = null; home(); syncSliders();
+}
+const q99 = (arr) => { const a = arr.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(0.99 * (a.length - 1)))] : NaN; };
+const pct = (v) => (v * 100).toFixed(3) + " %";
+const fr = (n) => Number(n).toLocaleString("fr-FR");
+const perfTxt = (label, arr) => `${label} p99 ${fmtMs(q99(arr))} ms pour une cible de ${(0.75 * 1000 / hzEst).toFixed(2)} ms (0,75 T)`;
+
+async function testP1() {
+  resetFixture({ seuil: 0.3 }); setMode("lproto");
+  const ok0 = await settle();
+  const s0 = { ...stats }, f0 = frameNo, cpu = []; let lagMax = 0, gestFrames = 0;
+  uc.gesture = true; const t0 = lastNow;
+  for (;;) {   // réglette scriptée : seuil 0,3 → 0,7 en 2 s, pas de 0,005
+    const el = lastNow - t0, v = 0.3 + 0.4 * Math.min(1, el / 2000);
+    setParams({ seuil: Math.round(v * 200) / 200 }); syncSliders();
+    await nextFrame(); gestFrames++;
+    const r = tele.last; lagMax = Math.max(lagMax, r.paramRev - r.dispPrm); cpu.push(r.cpuMs + r.regenMs);
+    if (el >= 2000) break;
+  }
+  uc.gesture = false;
+  const ok1 = await settle();
+  const mixed = stats.mixedFrames - s0.mixedFrames, staleApplied = stats.staleApplied - s0.staleApplied, staleRejected = stats.stale - s0.stale;
+  const transitions = stats.transitions - s0.transitions, switches = stats.switches - s0.switches, frames = frameNo - f0;
+  // scène de référence hors moteur : paramètres attendus en fin de geste (seuil 0,7), géométrie, drapeaux et densité recalculés
+  const ref = referenceScene(expectedGeometry({ ...DEFAULTS, seuil: 0.7 })), cm = compareModel(ref);
+  const o = await runOracle({ ref });
+  // nombre de trous par panneau : modèle du moteur contre generatePanel recalculé hors moteur
+  let badPanels = 0, hE = 0, hR = 0; const d = scene.data;
+  for (const pnl of panels) {
+    const g = generatePanel({ ...pnl.params }, IMG_SEED); let n = 0, same = true;
+    for (let k = 0; k < pnl.n; k++) {
+      const o2 = (pnl.base + k) * 12, on = d[o2 + 7] > 0; if (on) n++;
+      if (on !== g.r[k] > 0 || (on && Math.abs((d[o2 + 3] - d[o2 + 1]) / 2 / MM - g.r[k]) > 0.01)) same = false;
+    }
+    hE += n; hR += g.holes; if (n !== g.holes || !same) badPanels++;
+  }
+  const checks = [
+    { k: "a", pass: mixed === 0, txt: `${mixed} frame(s) à révision mixte sur ${frames} ; ${transitions} révisions de paramètres, ${switches} bascules atomiques, retard d'affichage max ${lagMax} révision(s)` },
+    { k: "b", pass: staleApplied === 0, txt: `${staleApplied} publication(s) obsolète(s) appliquée(s) ; ${staleRejected} rejetée(s) à la publication${staleRejected === 0 && !injectBug ? " (course non exercée sur ce viewport)" : ""}` },
+    { k: "c", pass: ok0 && ok1 && o.pass && o.passRef && cm.total === 0 && badPanels === 0,
+      txt: `image tuilée contre rendu sans BVH de la scène reconstruite hors moteur (seuil 0,7) ${pct(o.ratioRef)} ; nœuds divergents : ${cm.geo} géométrie, ${cm.flag} drapeau(x) de violation, ${cm.dens} couleur(s) de densité, ${cm.other} autre(s) ; trous ${fr(hE)} moteur contre ${fr(hR)} generatePanel, ${badPanels} panneau(x) divergent(s) ; cohérence du cache tuilé/direct ${pct(o.ratio)} (trous ${pct(o.holes)})${ok1 ? "" : " ; non stabilisé"}` },
+  ];
+  return { checks, frames, perf: perfTxt("CPU + régénération pendant le geste", cpu),
+    m: { mixedFrames: mixed, staleApplied, staleRejected, transitions, switches, lagMax, gestFrames, oracleRatio: o.ratio, oracleHoles: o.holes, oracleRefRatio: o.ratioRef, refNodes: o.refNodes,
+      modelDiff: cm, holesEngine: hE, holesRef: hR, badPanels, ancienCheckC: ok0 && ok1 && o.pass && badPanels === 0 } };
+}
+
+function p2Focus() {   // trou proche de la frontière de la trame (petits trous, voisins conformes), au centre du panneau le plus perforé
+  const pnl = panels.reduce((a, b) => (b.holes > a.holes ? b : a), panels[0]), P = pnl.params;
+  const rT = P.tailleMin + (P.tailleMax - P.tailleMin) * (1 - P.seuil) + 0.3, mx = pnl.x0 + pnl.w / 2, my = pnl.y0 + pnl.h / 2;
+  let best = -1, bs = Infinity;
+  for (let k = 0; k < pnl.n; k++) if (pnl.r[k] > 0) { const s = Math.abs(pnl.r[k] - rT) * 40 + Math.hypot(pnl.cx[k] - mx, pnl.cy[k] - my) * 0.02; if (s < bs) { bs = s; best = k; } }
+  return { x: pnl.cx[best] * MM, y: pnl.cy[best] * MM };
+}
+function pickGrowCandidates(n) {   // n trous visibles sans violation dont l'agrandissement fait basculer au moins un voisin conforme
+  const [x0, y0, x1, y1] = worldRect(), mx = (x1 - x0) * 0.06, my = (y1 - y0) * 0.06;
+  const buf = new Uint32Array(scene.Nb + 1), m = bvh.query(x0 + mx, y0 + my, x1 - mx, y1 - my, buf, 0, 0, scene.P + 1);
+  const ids = Array.from(buf.subarray(0, m)).sort((a, b) => a - b), rnd = mulberry32(4242);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+  const taken = new Set(), out = [];
+  for (const id of ids) {
+    if (out.length >= n) break;
+    const pnl = panelOf(id), k = id - pnl.base, cols = pnl.lat.cols;
+    if (pnl.flags[k] || taken.has(id)) continue;
+    const newR = pnl.r[k] + 0.35 * pnl.params.pas, i = k % cols, j = (k / cols) | 0;
+    let flips = 0;
+    for (let jj = Math.max(0, j - 2); jj <= Math.min(pnl.lat.rows - 1, j + 2); jj++) for (let ii = Math.max(0, i - 2); ii <= Math.min(cols - 1, i + 2); ii++) {
+      const q = jj * cols + ii; if (q === k || !(pnl.r[q] > 0) || pnl.flags[q]) continue;
+      const gx = Math.max(0, Math.abs(pnl.cx[q] - pnl.cx[k]) - 2 * pnl.hl), gy = pnl.cy[q] - pnl.cy[k];
+      if (Math.hypot(gx, gy) - newR - pnl.r[q] < pnl.params.pontMin) flips++;
+    }
+    if (!flips) continue;
+    out.push({ id, newR });
+    for (let jj = j - 3; jj <= j + 3; jj++) for (let ii = i - 3; ii <= i + 3; ii++) if (jj >= 0 && ii >= 0 && jj < pnl.lat.rows && ii < cols) taken.add(pnl.base + jj * cols + ii);
+  }
+  return out;
+}
+async function testP2() {
+  resetFixture({ pontMin: 2 }); setMode("l0");
+  // vue à l'échelle exacte d'une octave (1 texel = 1 pixel) calée sur la grille des texels : l'oracle compare sans rééchantillonnage
+  // les contours rouges fins ; trous d'environ 6 px de rayon
+  const f = p2Focus(); cam.S = tileDensity(octaveFor(6 / (globalParams.tailleMax * MM)));
+  cam.cx = (Math.round(f.x * cam.S - cam.W / 2) + cam.W / 2) / cam.S; cam.cy = (Math.round(f.y * cam.S - cam.H / 2) + cam.H / 2) / cam.S;
+  const ok0 = await settle(), f0 = frameNo, cpu = [];
+  setParams({ pontMin: 4 }); syncSliders();
+  const ok1 = await settle(900, (r) => cpu.push(r.cpuMs + r.regenMs));
+  const prm2 = { ...DEFAULTS, pontMin: 4 }, geom1 = expectedGeometry(prm2);   // géométrie attendue hors moteur
+  const v1 = compareViolations(geom1), v1old = compareViolations();
+  const cands = pickGrowCandidates(50);
+  // rayons attendus des trous agrandis : rayon du générateur + 0,35 × pas (la consigne du scénario), jamais pnl.r
+  const grown = new Map(); for (const c of cands) { const g = geom1.find((p) => c.id >= p.base && c.id < p.base + p.n); grown.set(c.id, g.r[c.id - g.base] + 0.35 * prm2.pas); }
+  uc.rasterLog = []; const closure = []; let reval = 0, flipped = 0;
+  for (let i = 0; i < cands.length; i++) {   // 5 agrandissements par frame
+    const res = growHole(cands[i].id, grown.get(cands[i].id)); closure.push(...res.dirty); reval += res.reval; flipped += res.flipped;
+    if (i % 5 === 4) { await nextFrame(); cpu.push(tele.last.cpuMs); }
+  }
+  const ok2 = await settle(900, (r) => cpu.push(r.cpuMs));
+  const log = uc.rasterLog; uc.rasterLog = null;
+  const geom2 = expectedGeometry(prm2, grown), ref = referenceScene(geom2), cm = compareModel(ref);
+  const v2 = compareViolations(geom2), v2old = compareViolations();
+  const o = await runOracle({ ref });
+  const outside = log.filter((t) => !closure.some((m) => tileHit(t.o, t.tx, t.ty, m))).length;
+  const checks = [
+    { k: "a", pass: v1.diff === 0 && v2.diff === 0 && v2.oracle > 0 && cands.length === 50, txt: `pont 4 mm : ${fr(v1.engine)} violations moteur, ${fr(v1.oracle)} oracle sur la géométrie attendue, écart ${v1.diff} ; après ${cands.length} agrandissements (rayons attendus) : ${fr(v2.engine)} / ${fr(v2.oracle)}, écart ${v2.diff}` },
+    { k: "b", pass: ok2 && o.holes === 0 && o.ratioRef < 1e-4 && cm.total === 0, txt: `${reval} voisins ré-évalués, ${flipped} basculés ; image incrémentale contre rendu sans BVH de la scène reconstruite hors moteur (générateur + rayons attendus), vue calée 1 texel = 1 pixel, tolérance stricte 0,01 % : ${pct(o.ratioRef)} (trous ${pct(o.holes)}) ; nœuds divergents : ${cm.geo} géométrie, ${cm.flag} drapeau(x), ${cm.dens} densité ; cohérence du cache tuilé/direct ${pct(o.ratio)}` },
+    { k: "c", pass: outside === 0 && log.length > 0, txt: `${log.length} tuiles re-rastérisées, ${outside} hors fermeture (${closure.length} rectangles : trous agrandis ∪ voisins touchés ∪ couleur de densité)` },
+  ];
+  if (!ok0 || !ok1) checks[1].pass = false;
+  return { checks, frames: frameNo - f0, perf: perfTxt("CPU par frame", cpu),
+    m: { violEngine1: v1.engine, violOracle1: v1.oracle, diff1: v1.diff, violEngine2: v2.engine, violOracle2: v2.oracle, diff2: v2.diff, grown: cands.length, reval, flipped,
+      oracleRatio: o.ratio, oracleRefRatio: o.ratioRef, refNodes: o.refNodes, modelDiff: cm, rastered: log.length, outsideClosure: outside, closureRects: closure.length,
+      ancienCheckA: v1old.diff === 0 && v2old.diff === 0 && v2old.oracle > 0 && cands.length === 50 } };
+}
+
+function p3Target() {
+  const [ex0, ey0, ex1, ey1] = scene.ext, px = (ex0 + 0.37 * (ex1 - ex0)) / MM, py = (ey0 + 0.41 * (ey1 - ey0)) / MM;
+  let best = null, bd = Infinity;
+  for (const pnl of panels) for (let k = 0; k < pnl.n; k++) if (pnl.r[k] > 0) { const dd = (pnl.cx[k] - px) ** 2 + (pnl.cy[k] - py) ** 2; if (dd < bd) { bd = dd; best = { id: pnl.base + k, x: pnl.cx[k] * MM, y: pnl.cy[k] * MM }; } }
+  return best;
+}
+function lassoRect(h, target) {   // rectangle 3:2 centré sur le trou, ajusté par dichotomie sur ~target trous
+  const cnt = (a) => bvh.query(h.x - 1.5 * a, h.y - a, h.x + 1.5 * a, h.y + a, null, 0, 0, scene.P + 1);
+  let lo = 1e-5, hi = 2;
+  for (let i = 0; i < 40; i++) { const mid = Math.sqrt(lo * hi); if (cnt(mid) < target) lo = mid; else hi = mid; }
+  return { x0: h.x - 1.5 * hi, y0: h.y - hi, x1: h.x + 1.5 * hi, y1: h.y + hi };
+}
+async function testP3() {
+  resetFixture(); setMode("lproto");
+  const ok0 = await settle(), f0 = frameNo, S0 = cam.S, c0 = [cam.cx, cam.cy], h = p3Target(), cpu = [];
+  const ref3 = referenceScene(expectedGeometry(DEFAULTS));   // scène de référence hors moteur (paramètres par défaut, aucune mutation)
+  const visTarget = scene.tier === "facade" ? 20000 : Math.round(0.5 * totalHoles());
+  const lassoTarget = scene.tier === "facade" ? 20000 : Math.round(0.4 * totalHoles());
+  // (a) trajectoire ×1 → ×64 en 2 s vers le trou ; visibles moteur (BVH) contre balayage exhaustif à chaque frame
+  const rows = []; uc.gesture = true; let t0 = lastNow;
+  for (;;) {
+    const el = lastNow - t0, z = 64 ** Math.min(1, el / 2000);
+    cam.S = S0 * z; cam.cx = h.x + (c0[0] - h.x) / z; cam.cy = h.y + (c0[1] - h.y) / z;
+    await nextFrame();
+    rows.push({ z, eng: tele.last.visible, ref: exhaustiveVisible(), contrib: tele.last.contrib }); cpu.push(tele.last.cpuMs);
+    if (el >= 2000) break;
+  }
+  uc.gesture = false;
+  const mism = rows.filter((r) => r.eng !== r.ref).length, iPal = rows.findIndex((r) => r.ref < visTarget);
+  const before = iPal < 0 ? rows : rows.slice(0, iPal), minBefore = before.length ? Math.min(...before.map((r) => r.eng)) : NaN;
+  const palierZ = iPal < 0 ? null : rows[iPal].z;
+  // (b) lasso rectangulaire sur ~lassoTarget trous : sélection du moteur contre oracle exhaustif
+  const R = lassoRect(h, lassoTarget); uc.lasso = R;
+  const sel = lassoSelect(R), ref = lassoOracle(R); let fp = 0, fn = 0;
+  for (const x of sel) if (!ref.has(x)) fp++;
+  for (const x of ref) if (!sel.has(x)) fn++;
+  // (c) dézoom jusqu'au mode densité, maintien, puis retour à ×1
+  const Sd = densityScale(); let densFrames = 0, densMs = 0, densMax = 0;
+  const countD = (r) => { if (r && r.aDensity > 0) { densFrames++; densMs += r.dt; densMax = Math.max(densMax, r.aDensity); } };
+  let od = { pass: false, ratio: NaN, holes: NaN }, ob = od, colorsBad = -1, dAtSd = 0, ok1 = false, ok2 = false;
+  if (Number.isFinite(Sd)) {
+    const Sa = cam.S, ca = [cam.cx, cam.cy]; uc.gesture = true; t0 = lastNow;
+    for (;;) { const el = lastNow - t0, u = Math.min(1, el / 1500); cam.S = Sa * (Sd / Sa) ** u; cam.cx = ca[0] + (c0[0] - ca[0]) * u; cam.cy = ca[1] + (c0[1] - ca[1]) * u; await nextFrame(); countD(tele.last); if (u >= 1) break; }
+    uc.gesture = false;
+    ok1 = await settle(900, countD); dAtSd = tele.last.aDensity;
+    od = await runOracle({ ref: ref3 });
+    colorsBad = 0; const d = scene.data;   // couleur moyenne de chaque panneau contre generatePanel recalculé hors moteur
+    for (const pnl of panels) { const g = generatePanel({ ...pnl.params }, IMG_SEED), e = oracleDensityRGB(pnl, g.r, g.hl), o = pnl.densId * 12; if (Math.max(...e.map((v, c) => Math.abs(v - d[o + 4 + c]))) > 1e-4) colorsBad++; }
+    uc.gesture = true; t0 = lastNow;
+    for (;;) { const el = lastNow - t0, u = Math.min(1, el / 1000); cam.S = Sd * (S0 / Sd) ** u; await nextFrame(); countD(tele.last); if (u >= 1) break; }
+    uc.gesture = false;
+    ok2 = await settle();
+    ob = await runOracle({ ref: ref3 });
+  }
+  const checks = [
+    { k: "a", pass: ok0 && mism === 0 && before.length > 0 && minBefore >= visTarget, txt: `${rows.length} frames, ${mism} écart(s) BVH/exhaustif ; min ${fr(minBefore)} trous visibles avant le palier ${palierZ ? "×" + palierZ.toFixed(1) : "non atteint"} (cible ${fr(visTarget)}), ${fr(rows[rows.length - 1].eng)} à ×64, contributifs ≥ 1 px min ${fr(Math.min(...rows.map((r) => r.contrib)))}` },
+    { k: "b", pass: fp === 0 && fn === 0 && ref.size > 0, txt: `lasso : ${fr(sel.size)} sélectionnés, ${fr(ref.size)} oracle, ${fp} faux positif(s), ${fn} faux négatif(s)` },
+    { k: "c", pass: Number.isFinite(Sd) && densFrames > 0 && dAtSd > 0.99 && ok1 && od.pass && od.passRef && colorsBad === 0 && ok2 && ob.pass && ob.passRef && ob.aDensity === 0 && ob.l0 > 0.9999,
+      txt: Number.isFinite(Sd) ? `mode densité déclaré sur ${densFrames} frames (${Math.round(densMs)} ms), aire max ${pct(densMax)} ; oracle densité contre scène hors moteur ${pct(od.ratioRef)} (cache ${pct(od.ratio)}), ${colorsBad} couleur(s) moyenne(s) divergente(s) ; retour à ×1 : aire densité ${pct(ob.aDensity)}, L0 ${pct(ob.l0)}, oracle hors moteur ${pct(ob.ratioRef)} (cache ${pct(ob.ratio)})` : "taille max trop grande : aucune octave en mode densité" },
+  ];
+  return { checks, frames: frameNo - f0, perf: perfTxt("CPU pendant le zoom", cpu),
+    m: { frames: rows.length, mismatchFrames: mism, minBeforePalier: minBefore, palierZoom: palierZ, visTarget, lassoSel: sel.size, lassoRef: ref.size, fp, fn,
+      densFrames, densMs: Math.round(densMs), densAreaMax: densMax, oracleDensity: od.ratio, oracleDensityRef: od.ratioRef, colorsBad, oracleBack: ob.ratio, oracleBackRef: ob.ratioRef, densityBack: ob.aDensity } };
+}
+const TESTS = { p1: testP1, p2: testP2, p3: testP3 };
+async function runTest(id, bug = false) {
+  if (uc.active) return null;
+  uc.active = true; setTestButtons(true);
+  // bug : true = défaut principal du test, ou clé d'un défaut de DEFECTS (ex. "p2r")
+  const savedMode = mode, t0 = performance.now(); bug = bug === true ? id : (bug || null); injectBug = bug;
+  let res;
+  try { res = await TESTS[id](); res.pass = res.checks.every((c) => c.pass); }
+  catch (e) { res = { pass: false, checks: [], frames: 0, error: String((e && e.stack) || e) }; }
+  finally { injectBug = null; uc.active = false; uc.gesture = false; uc.rasterLog = null; setMode(savedMode); setTestButtons(false); }
+  Object.assign(res, { id, bug, tier: scene.tier, ms: Math.round(performance.now() - t0) });
+  showTest(res);
+  return res;
+}
+function showTest(res) {
+  const name = "UC-" + res.id.toUpperCase(), el = $("v" + res.id.toUpperCase());
+  el.className = "verdict " + (res.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${name} ${res.pass ? "conforme" : "non conforme"}</b> · ${TIERS[res.tier].label}${res.bug ? " · défaut injecté : " + DEFECTS[res.bug] : ""}<br>`
+    + res.checks.map((c) => `(${c.k}) <b>${c.pass ? "ok" : "échec"}</b> : ${c.txt}`).join("<br>")
+    + (res.perf ? `<span class="note">Cible de performance, à calibrer (ne fait pas échouer le test) : ${res.perf}.</span>` : "")
+    + (res.error ? `<br>Erreur : ${res.error}` : "");
+  const tr = document.createElement("tr"), ck = (k) => { const c = res.checks.find((x) => x.k === k); return c ? (c.pass ? "ok" : "échec") : "—"; };
+  tr.innerHTML = [name, TIERS[res.tier].label, res.bug || "non", res.pass ? "conforme" : "non conforme", ck("a"), ck("b"), ck("c"), res.frames, (res.ms / 1000).toFixed(1) + " s"].map((x) => `<td>${x}</td>`).join("");
+  $("ucTable").tBodies[0].appendChild(tr);
+}
+function setTestButtons(busy) { for (const id of ["btnP1", "btnP2", "btnP3", "btnAll", "btnOracle"]) $(id).disabled = busy; }
+
+// ============================================================ panneaux
+const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+const fmtPct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + " %" : "—";
+const MODE_LABEL = { l0: "L0 tuilé", lproto: "L_proto", direct: "Direct" };
+function updatePanels() {
+  $("sceneInfo").textContent = `${fr(totalHoles())} trous · ${scene.P} panneau${scene.P > 1 ? "x" : ""} · ${fr(scene.N)} nœuds · ${scene.buildMs.toFixed(0)} ms`;
+  const r = tele.last; if (!r) return;
+  const chips = [`<b>${MODE_LABEL[mode]}</b>`, `zoom ×${(cam.S / homeScale()).toFixed(2)}`, `${Math.round(1000 / Math.max(1, avgDt()))} ips`, `trous visibles ${fr(r.visible)}`];
+  if (r.aDensity > 0) chips.push(`densité ${fmtPct(r.aDensity)}`);
+  if (r.paramRev !== r.dispPrm) chips.push(`révision affichée ${r.dispPrm} / modèle ${r.paramRev}`);
+  $("hudChips").innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join("");
+  const bars = [["--ok", r.aL0], ["--warn", r.aLproto], ["--fallback", r.aFallback], ["--bad", r.aHole]];
+  $("areaBar").innerHTML = bars.map(([v, a]) => `<span style="width:${(a * 100).toFixed(2)}%;background:var(${v})"></span>`).join("");
+  const T = 1000 / hzEst;
+  const kv = [
+    ["CPU critique", `${fmtMs(r.cpuMs)} ms · cible ${(0.75 * T).toFixed(2)}`],
+    ["Régénération (frame)", `${fmtMs(r.regenMs)} ms`],
+    ["GPU (timestamps)", hasTS ? `${fmtMs(r.gpuMs)} ms` : "not_measured"],
+    ["Octave L0 · tuile", mode === "direct" ? "—" : `o${octaveFor(cam.S)} · ${SLOT} texels`],
+    ["Aire L0 / L_proto / repli / trou", `${fmtPct(r.aL0)} / ${fmtPct(r.aLproto)} / ${fmtPct(r.aFallback)} / ${fmtPct(r.aHole)}`],
+    ["Aire en mode densité", fmtPct(r.aDensity)],
+    ["Tuiles rastérisées (frame)", `${r.tilesRaster} · ${fr(r.instRaster)} instances`],
+    ["File · en vol", `${r.queue} · ${r.inflight} / ${MAX_INFLIGHT}`],
+    ["Slots atlas utilisés", `${cache.size + staging.size} / ${G.slots} · ${((cache.size + staging.size) * SLOT * SLOT * 4 / 1048576).toFixed(0)} Mio`],
+    ["Trous visibles · ≥ 1 px", `${fr(r.visible)} · ${fr(r.contrib)}`],
+  ];
+  $("tele").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const lm = stats.lastMut;
+  const iv = [
+    ["Révision paramètres modèle / GPU / affichée", `${paramRev} / ${snapPrm} / ${dispPrm}`],
+    ["Transitions · bascules atomiques", `${stats.transitions} · ${stats.switches}`],
+    ["Frames à révision mixte", stats.mixedFrames],
+    ["Révision locale (mutations)", revision],
+    ["Dernier agrandissement", lm ? `#${lm.id} · ${lm.reval} voisins, ${lm.flipped} basculés · ${lm.inv} tuiles` : "aucun"],
+    ["Publications rejetées (obsolètes)", stats.stale],
+    ["Publications obsolètes appliquées", stats.staleApplied],
+    ["Résultats supplantés", stats.superseded],
+    ["Demandes annulées", fr(stats.cancelled)],
+    ["Évictions LRU · atlas plein", `${fr(stats.evicted)} · ${stats.atlasFull}`],
+    ["Max file · max en vol", `${stats.queueMax} · ${stats.inflightMax}`],
+  ];
+  $("inval").innerHTML = iv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+const dtHist = []; function avgDt() { return dtHist.length ? dtHist.reduce((a, b) => a + b, 0) / dtHist.length : 16.7; }
+setInterval(() => { if (tele.last) { dtHist.push(tele.last.dt); if (dtHist.length > 30) dtHist.shift(); } }, 100);
+
+const MODE_NOTES = {
+  l0: "Chaque cellule visible est servie par une tuile de l'octave dont la densité est au moins la densité requise. Une tuile absente est remplacée par une tuile valide d'une autre octave, sinon comptée comme trou.",
+  lproto: "Pendant le geste (y compris la réglette de seuil), les nouvelles tuiles sont demandées à l'octave inférieure. Une nouvelle révision de paramètres n'est affichée qu'une fois toute la vue couverte ; d'ici là, l'ancienne reste affichée en entier. 50 ms après le dernier événement, retour en L0.",
+  direct: "Pas de cache : tous les nœuds qui touchent le viewport sont redessinés à chaque frame. Sert de référence pour l'oracle et de comparaison de coût.",
+};
+function setMode(m) {
+  mode = m; for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("modeNote").textContent = MODE_NOTES[m];
+}
+const fmtParam = (k, v) => k === "seuil" ? v.toFixed(3).replace(".", ",") : v.toFixed(1).replace(".", ",") + " mm";
+function syncSliders() {
+  const p = { ...globalParams, ...(pendingParams || {}) };
+  for (const k of PARAM_KEYS) { $("p_" + k).value = String(p[k]); $("o_" + k).textContent = fmtParam(k, p[k]); }
+}
+function drawThumb() {   // vignette de l'image source avec la découpe en panneaux
+  try {
+    const cv = $("thumb"), g = cv.getContext("2d"), L = getImage(IMG_SEED), im = g.createImageData(IMG, IMG);
+    for (let i = 0; i < IMG * IMG; i++) { const v = Math.round(L[i] * 255); im.data[i * 4] = v; im.data[i * 4 + 1] = v; im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    const T = TIERS[scene.tier]; g.strokeStyle = "rgba(196,61,61,.75)"; g.lineWidth = 1;
+    for (let i = 1; i < T.cols; i++) { const x = Math.round(i * IMG / T.cols) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, IMG); g.stroke(); }
+    for (let j = 1; j < T.rows; j++) { const y = Math.round(j * IMG / T.rows) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(IMG, y); g.stroke(); }
+  } catch (e) { /* vignette facultative */ }
+}
+function setTier(t) {
+  for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === t));
+  buildScene(t, globalParams); uploadScene(); resetCache(); home(); drawThumb(); updatePanels();
+}
+
+// ============================================================ redimensionnement et entrée
+function resize() {
+  const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  const keepZoom = cam.W > 1 ? cam.S / homeScale() : 1;
+  cam.dpr = dpr; cam.W = W; cam.H = H;
+  for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
+  cam.S = homeScale() * keepZoom;
+}
+function bindInput() {
+  const el = $("gpu");
+  el.addEventListener("pointerdown", (e) => {
+    if (uc.active) return;
+    el.setPointerCapture(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    input.dragging = true; input.moved = false; input.px = e.clientX; input.py = e.clientY; input.lastEvent = performance.now();
+    if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]); input.lastEvent = performance.now();
+    if (input.pointers.size === 2) {
+      const [a, b] = [...input.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const rc = el.getBoundingClientRect(), mx = ((a[0] + b[0]) / 2 - rc.left) * cam.dpr, my = ((a[1] + b[1]) / 2 - rc.top) * cam.dpr;
+      if (input.pinchDist > 0) zoomAt(d / input.pinchDist, mx, my); input.pinchDist = d; input.moved = true; return;
+    }
+    const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    if (Math.abs(e.clientX - input.px) + Math.abs(e.clientY - input.py) > 3) input.moved = true;
+    cam.cx -= dx * cam.dpr / cam.S; cam.cy -= dy * cam.dpr / cam.S;
+  });
+  const up = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.delete(e.pointerId); input.lastEvent = performance.now();
+    if (input.pointers.size === 0) {
+      input.dragging = false;
+      if (!input.moved && e.type === "pointerup" && !uc.active) {   // clic : agrandir le trou (mutation locale, voisins ré-évalués)
+        const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+        const [wx0, wy0] = worldRect(), id = hitTest(wx0 + sx / cam.S, wy0 + sy / cam.S);
+        if (id) { const pnl = panelOf(id); growHole(id, pnl.r[id - pnl.base] + 0.35 * pnl.params.pas); }
+      }
+    }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (uc.active) return;
+    const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+    const k = e.ctrlKey ? 0.012 : 0.0022; zoomAt(Math.exp(-e.deltaY * k), sx, sy); input.lastEvent = performance.now();
+  }, { passive: false });
+  new ResizeObserver(resize).observe($("stage"));
+}
+function bindUI() {
+  for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!uc.active) setMode(b.dataset.mode); });
+  for (const b of $("tierSeg").children) b.addEventListener("click", () => {
+    if (uc.active || !device || b.dataset.tier === scene.tier) return;
+    $("sceneInfo").textContent = "génération…";
+    setTimeout(() => { try { setTier(b.dataset.tier); } catch (e) { $("sceneInfo").textContent = e.message; } }, 20);
+  });
+  for (const k of PARAM_KEYS) {
+    const inp = $("p_" + k);
+    const apply = () => { if (uc.active) { syncSliders(); return; } setParams({ [k]: Number(inp.value) }); input.lastEvent = performance.now(); $("o_" + k).textContent = fmtParam(k, Number(inp.value)); };
+    // pas et taille max reconstruisent la scène : appliqués au relâchement seulement
+    inp.addEventListener(REBUILD_KEYS.includes(k) ? "change" : "input", apply);
+    if (REBUILD_KEYS.includes(k)) inp.addEventListener("input", () => { $("o_" + k).textContent = fmtParam(k, Number(inp.value)); });
+  }
+  $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
+  $("btnClear").addEventListener("click", () => resetCache());
+  $("btnHome").addEventListener("click", () => home());
+  // défaut choisi : « principal » = celui du test lancé ; un défaut de modèle ne s'applique qu'à son test (les autres tournent sans défaut)
+  const bugFor = (id) => { const v = $("optBug").value; return v === "main" ? true : (v && DEFECT_TEST[v] === id ? v : false); };
+  for (const id of ["p1", "p2", "p3"]) $("btn" + id.toUpperCase()).addEventListener("click", () => runTest(id, bugFor(id)));
+  $("btnAll").addEventListener("click", async () => { for (const id of ["p1", "p2", "p3"]) await runTest(id, bugFor(id)); });
+  $("btnOracle").addEventListener("click", async () => { setTestButtons(true); try { showOracle(await runOracle(), $("oracleVerdict")); } finally { setTestButtons(false); } });
+}
+
+// ============================================================ perte de device : le document survit, les ressources sont recréées
+function onDeviceLost(info) {
+  stopped = true;
+  $("fatalTitle").textContent = "Device GPU perdu";
+  $("fatalMsg").innerHTML = `Raison : ${info.reason || "inconnue"} ${info.message ? "— " + info.message : ""}. Le modèle de scène est intact (${fr(totalHoles())} trous, révision de paramètres ${paramRev}). <br><br><button class="btn primary" id="btnRestore" type="button">Recréer les ressources GPU</button>`;
+  $("fatal").hidden = false;
+  $("btnRestore").addEventListener("click", async () => {
+    const t0 = performance.now();
+    try { await initGPU(); } catch (e) { $("fatalMsg").textContent = e.message; return; }
+    $("fatal").hidden = true; stopped = false; lastNow = 0; requestAnimationFrame(frame);
+    $("oracleVerdict").textContent = `Ressources recréées en ${(performance.now() - t0).toFixed(0)} ms depuis le modèle.`;
+  });
+}
+
+// ============================================================ démarrage
+async function estimateHz() {
+  const ts = []; let prev = 0;
+  await new Promise((res) => { const f = (t) => { if (prev) ts.push(t - prev); prev = t; ts.length < 40 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  ts.sort((a, b) => a - b); const med = ts[Math.floor(ts.length / 2)] || 16.7;
+  const cands = [60, 75, 90, 100, 120, 144, 165, 240]; hzEst = cands.reduce((b, c) => Math.abs(1000 / c - med) < Math.abs(1000 / b - med) ? c : b, 60);
+  $("hzInfo").textContent = `écran ≈ ${hzEst} Hz (rAF) · T = ${(1000 / hzEst).toFixed(2)} ms`;
+}
+(async function main() {
+  setMode("l0"); bindUI(); drawThumb(); syncSliders();
+  try {
+    if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+    buildScene("facade", DEFAULTS);
+    await initGPU();
+  } catch (e) {
+    $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
+  }
+  resize(); bindInput(); home();
+  await estimateHz();
+  requestAnimationFrame(frame);
+})();
+</script>
+<nav id="hubBar" aria-label="Menu des démos"><a id="hubBack" href="../">← Menu</a><span id="hubName">Studio de perforation</span></nav><style>#hubBar{position:fixed;z-index:2147483000;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 34px);padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));box-sizing:border-box;display:flex;align-items:center;gap:12px;background:#1b1e25;color:#c9ccd3;font:500 12.5px/1 "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.02em}#hubBack{color:#f6f7f4;text-decoration:none;padding:6px 10px;margin-left:-10px;border-radius:6px}#hubBack:hover{background:#2a43e0}#hubBack:focus-visible{outline:2px solid #8b9bff;outline-offset:1px}#hubName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><script>document.getElementById("hubBack").addEventListener("click",function(e){try{if(history.length>1&&document.referrer){e.preventDefault();history.back();}}catch(_){}});</script></body></html>

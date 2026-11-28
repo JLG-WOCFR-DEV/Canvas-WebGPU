@@ -1,0 +1,2112 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Canvas GPU CAO</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout : instrument de laboratoire — viewport GPU à gauche, colonne de panneaux à droite (empilés sous le viewport sur téléphone). */
+:root{
+  --bg:#e9ecef; --panel:#f6f7f8; --panel-2:#eef0f2; --line:#d3d8dd; --fg:#1b2026; --muted:#5d6670; --accent:#2a55c8; --accent-ink:#ffffff;
+  --ok:#2f8a57; --warn:#a87a12; --fallback:#8a4fa0; --bad:#c43d3d;
+  --font-ui:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.stage{position:relative;min-width:0;min-height:0;background:#e6e2db}
+#gpu,#chrome{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#chrome{pointer-events:none}
+.stage-hud{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{font-family:var(--font-data);font-size:11.5px;padding:3px 7px;border-radius:3px;background:rgba(18,21,24,.78);color:#e8ecef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:500;color:#9fc0ff}
+.stage-hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#3d4148;background:rgba(246,244,240,.85);padding:4px 8px;border-radius:3px;pointer-events:none}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
+.title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--fg);background:var(--panel-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12.5px;font-weight:500;background:var(--panel-2);color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.bar span{display:block;height:100%}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
+.verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th:first-child,td:first-child{text-align:left}
+select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
+.fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.fatal div{max-width:46ch;line-height:1.5}
+.fatal h2{margin:0 0 8px;font-size:18px}
+/* ajouts du cas CAO : cas de test, liste des calques */
+.tcase{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px dashed var(--line)}
+.tcase.first{border-top:0;padding-top:0}
+.tcase h3{margin:0;font-size:12.5px;font-weight:600}
+.tcase select{max-width:100%;min-width:0;flex:1 1 140px}
+.layers{display:flex;flex-direction:column;gap:2px;max-height:250px;overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:4px;padding:4px 6px;background:var(--panel-2)}
+.lay{display:grid;grid-template-columns:auto 10px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px;cursor:pointer;min-width:0}
+.lay input{margin:0}
+.lay i{display:block;width:10px;height:10px;border-radius:2px}
+.lay span{font-family:var(--font-data);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lay em{font-style:normal;font-family:var(--font-data);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto;height:auto;min-height:100%}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+  .sec,.title{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="gpu" aria-label="Viewport WebGPU : plan d'étage, carte PCB et fixtures d'épaisseur"></canvas>
+    <canvas id="chrome" aria-hidden="true"></canvas>
+    <div class="stage-hud" id="hudChips"></div>
+    <div class="stage-hint" id="hint">Glisser : déplacer · molette ou pincement : zoom · survol : accroche · clic sur une piste : surligner son réseau</div>
+    <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
+  </div>
+
+  <aside class="side" aria-label="Contrôles et télémétrie">
+    <div class="title">
+      <h1>CAO 2D et circuit imprimé</h1>
+      <p>P_VEC étendu d'une primitive trait (segment, arc) d'épaisseur monde ou écran, rendue en SDF. Plan d'étage sur 30 calques et carte PCB avec DRC. Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    </div>
+
+    <section class="sec">
+      <h2>Document <span id="sceneInfo">—</span></h2>
+      <div class="seg" role="group" aria-label="Palier de charge" id="tierSeg">
+        <button type="button" data-tier="r" aria-pressed="true">Réduit 50 k + 20 k</button>
+        <button type="button" data-tier="n">Nominal 1 M + 200 k</button>
+      </div>
+      <div class="seg" role="group" aria-label="Vue" id="viewSeg">
+        <button type="button" data-view="plan" aria-pressed="true">Plan</button>
+        <button type="button" data-view="pcb">Carte PCB</button>
+        <button type="button" data-view="fix">Fixtures</button>
+        <button type="button" data-view="all">Tout</button>
+      </div>
+      <p class="note">Plan d'étage seedé : pièces par partition récursive, murs et cloisons en épaisseur monde, hachures générées par région (tirets à 45°), mobilier, réseaux et symboles en traits d'épaisseur écran. Carte PCB : pistes de cuivre sur deux faces (largeur 0,25 mm, isolement 0,2 mm), 2 000 réseaux, pastilles, sérigraphie avec arcs.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Calques <span id="layerInfo">—</span></h2>
+      <div class="layers" id="layerList" role="group" aria-label="Visibilité des calques"></div>
+      <p class="note">M : traits en épaisseur monde (dans les tuiles) ; É : traits en épaisseur écran (passe directe au-dessus des tuiles).</p>
+    </section>
+
+    <section class="sec">
+      <h2>Piste de rendu</h2>
+      <div class="seg" role="group" aria-label="Piste de rendu" id="modeSeg">
+        <button type="button" data-mode="l0" aria-pressed="true">L0 tuilé</button>
+        <button type="button" data-mode="lproto">L_proto</button>
+        <button type="button" data-mode="direct">Direct</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optOverlay"> Afficher les tuiles</label>
+        <button type="button" class="btn" id="btnClear">Vider le cache</button>
+        <button type="button" class="btn" id="btnHome">Recadrer</button>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--ok)"></i>L0 courante</span>
+        <span><i style="background:var(--warn)"></i>L_proto (octave −1)</span>
+        <span><i style="background:var(--fallback)"></i>Repli autre octave</span>
+        <span><i style="background:var(--bad)"></i>Trou déclaré</span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Télémétrie <span id="hzInfo">—</span></h2>
+      <div class="bar" id="areaBar" aria-label="Répartition de l'aire visible"></div>
+      <dl class="kv" id="tele"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Tests <span>UC-C1 · UC-C2 · UC-C3</span></h2>
+      <div class="tcase first">
+        <h3>UC-C1 Basculer un calque</h3>
+        <p class="note">Masque puis réaffiche le calque le plus chargé, vue ×4 sur le plan. Image tuilée et rendu direct du moteur contre une référence hors moteur (copie du modèle avant l'opération, ids du calque exclus, rendue sans BVH), tuiles invalidées contre les tuiles touchées par le calque (requête indépendante), image restaurée au bit près.</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnC1">Lancer UC-C1</button>
+          <select id="defC1" aria-label="Défaut injecté pour UC-C1"><option value="">Sans défaut</option><option value="invalAll">Défaut : invalider tout le cache</option><option value="nbrScreen">Défaut (modèle) : masque aussi le calque écran voisin</option></select>
+        </div>
+        <div class="verdict" id="vC1">Pas encore lancé.</div>
+      </div>
+      <div class="tcase">
+        <h3>UC-C2 Épaisseur écran exacte</h3>
+        <p class="note">Zoom continu de ×1 à ×256 sur les fixtures, 17 paliers d'une demi-octave. À chaque palier : épaisseur mesurée par intégrale de couverture sur l'image affichée, lignes horizontales et verticales, traits écran 1 et 3 px et traits monde ; image contre le rendu direct ; trous à chaque frame. (d) Netteté à l'arrêt (×1, ×4, ×16, ×64, ×256) : image tuilée contre une référence hors moteur (copie du modèle, rendu direct calé), écart ≤ 8/255 sur toute l'image, et au plus 1 pixel partiel par profil de fixture (0 si l'épaisseur est entière). (e) Pan pur à ×8 sur la carte, 48 pas fractionnaires : 0 frame en octave, seules les tuiles exactes entrantes sont rastérisées, frame du milieu = référence à la caméra d'affichage.</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnC2">Lancer UC-C2</button>
+          <select id="defC2" aria-label="Défaut injecté pour UC-C2"><option value="">Sans défaut</option><option value="frozen">Défaut : épaisseur écran figée à l'octave 0</option><option value="bilinOct">Défaut : composition bilinéaire de l'octave</option><option value="panfrac">Défaut : pan non calé</option></select>
+        </div>
+        <div class="verdict" id="vC2">Pas encore lancé.</div>
+      </div>
+      <div class="tcase">
+        <h3>UC-C3 Surligner un réseau, accroche, DRC</h3>
+        <p class="note">Surligne le plus grand réseau (diff du modèle, tuiles contre les bornes du réseau, image contre la copie initiale recolorée à la couleur attendue) ; accroche sur 2 000 positions contre un oracle exhaustif ; déplacement d'une piste : modèle, image et DRC contre une copie initiale où la piste est décalée de dy hors moteur (oracle force brute par grille sur cette copie).</p>
+        <div class="row">
+          <button type="button" class="btn primary" id="btnC3">Lancer UC-C3</button>
+          <select id="defC3" aria-label="Défaut injecté pour UC-C3"><option value="">Sans défaut</option><option value="snap1">Défaut : accroche limitée aux extrémités d'un calque</option><option value="hlColor">Défaut (modèle) : mauvaise couleur de surlignage</option><option value="dyPlus">Défaut (modèle) : piste déplacée de dy + 0,1 mm</option></select>
+        </div>
+        <div class="verdict" id="vC3">Pas encore lancé.</div>
+      </div>
+      <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Palier</th><th>(a)</th><th>(b)</th><th>(c)</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Les cibles de temps sont affichées « à calibrer » et ne font jamais échouer un test : seuls les invariants et les oracles comptent.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Décision <span>traits d'épaisseur écran</span></h2>
+      <p class="note">Un trait d'épaisseur écran de w px rastérisé dans une tuile d'octave o (densité D) avec w texels est affiché à w·S/D px, or une tuile sert toute l'octave, S ∈ ]D/2, D] : l'erreur atteint w/2. La clé par octave ne rend pas la densité d'affichage constante, seulement celle du raster. Choix retenu : les traits écran ne vont pas dans les tuiles ; ils sont rendus par une passe directe à la caméra exacte, au-dessus du composite, mise en cache tant que caméra et modèle ne changent pas.</p>
+      <div class="verdict" id="decisionNums">La variante « tuiles avec clé d'octave » est mesurée par UC-C2 à chaque palier.</div>
+    </section>
+
+    <section class="sec">
+      <h2>Invalidation et travail</h2>
+      <dl class="kv" id="inval"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Oracle <span>tuilé contre direct</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnOracle">Comparer la vue actuelle</button></div>
+      <div class="verdict" id="oracleVerdict">Rend la vue actuelle en tuilé L0 (avec la passe écran) et en direct à la même caméra, relit les deux images et compte les pixels qui divergent.</div>
+      <p class="note">Tolérance provisoire : moins de 0,5 % des pixels avec un écart de plus de 48/255 sur un canal. Les tuiles sont rastérisées à une densité de 1× à 2× puis réduites en trilinéaire (niveau 1 de l'atlas = moyenne 2×2), d'où de petits écarts sur les arêtes.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Ce que la démo ne prouve pas</h2>
+      <p class="note">Netteté : à l'arrêt, les tuiles visibles sont re-rastérisées à l'échelle exacte de la caméra (grille de 254 px ancrée au coin de la vue, 1 texel = 1 pixel, lecture texel à texel) : l'image tuilée égale le direct. Rects, traits horizontaux et verticaux (monde et écran) sont calés au pixel dans le direct comme dans les tuiles exactes : translation de moins d'½ px qui pose un bord sur une limite de pixel, épaisseur conservée (un seul pixel partiel si elle n'est pas entière). Hachures, arcs et traits obliques restent antialiasés (identiques au direct). Les sommets des quads de traits sont posés sur des pixels entiers, ce qui rend l'interpolation identique entre tuile et direct. Chaque arrêt de zoom rastérise environ 20 tuiles exactes ; les tuiles d'octave (trilinéaire, densité 1× à 2×) servent pendant le zoom. Pendant un pan pur, la composition est calée au pixel entier : seules les bandes entrantes sont rastérisées ; à la fin du pan la caméra est calée (&lt; ½ px) et le niveau gardé. Au début d'un zoom, les traits perdent leur calage (saut ≤ ½ px).</p>
+      <p class="note">La cadence est celle de requestAnimationFrame ; aucun p99 n'est certifié. Sur un rendu logiciel (SwiftShader), les temps ne mesurent pas la performance. Les oracles d'image de UC-C1 et UC-C3 rendent une scène reconstruite hors moteur (copie avant l'opération + effet attendu), sans BVH ni tableaux mutés ; UC-C2 (caméra seule, aucune mutation) compare encore au rendu direct du moteur. Les traits écran sont peints au-dessus du contenu en tuiles (ordre de peinture : monde puis écran), ce qui s'écarte d'un ordre z global. Pas de texte, arcs circulaires seulement, DRC limité à l'isolement segment-segment sur une même face de cuivre. Au plan entier, la passe écran redessine tous les traits écran visibles à chaque changement de caméra : son coût n'est pas borné par le cache.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+// ============================================================ constantes
+const SLOT = 256, INNER = 254;               // texels par slot, texels intérieurs (1 texel de bordure de chaque côté)
+const MAX_TILES_PER_FRAME = 24, MAX_INFLIGHT = 64, MAX_JOBS_ENCODED = 96;
+const IDX_CAP = 1 << 21, MAX_COMPOSITE = 6000, GESTURE_END_MS = 50;
+const SCENE_BG = [0.902, 0.886, 0.859, 1];
+const TAU = Math.PI * 2;
+const TIERS = { r: { plan: 50000, pcb: 20000, label: "réduit" }, n: { plan: 1000000, pcb: 200000, label: "nominal" } };
+// genres de nœuds : 0 rect, 1 ellipse, 2 anneau (P_VEC) ; 3 segment monde, 4 segment écran, 5 arc monde, 6 arc écran (ajouts)
+const K_RECT = 0, K_SEGW = 3, K_SEGS = 4, K_ARCW = 5, K_ARCS = 6;
+const isScreenKind = (k) => k === K_SEGS || k === K_ARCS;
+const BOARD = { x0: 1.15, y0: 0.1, x1: 1.95, y1: 0.9 };   // carte PCB (1 unité = 125 mm)
+const PCB = { pitch: 0.0045, w: 0.002, pad: 0.003, clearance: 0.0016, gapOk: 0.006, gapBad: 0.0028, margin: 0.01 };
+const FIX = { cx: 1.5, cy: 1.75, A: 0.25, W0: 0.005, sets: 9, ink: "#1b2026" };
+const SNAP_PX = 10, PICK_PX = 6;
+const HL = [1, 0.82, 0.25], HL_BAD = [0.25, 0.82, 1];
+const L_SUB = 30, L_CU_BOT = 31, L_CU_TOP = 32, L_SILK = 33, L_EDGE = 34, L_FIX = 35;
+// calques dans l'ordre de peinture (z) : 30 calques de plan, 5 calques PCB, 1 calque de fixtures
+const LAYER_DEFS = [
+  ["A-SOLS", "#e7dfcc"], ["A-REVETEMENTS", "#b7ad9a"], ["A-HACHURES", "#8d97a3"], ["A-PLAFONDS", "#c9c2b2"], ["A-POTEAUX", "#2b2f36"],
+  ["A-MURS", "#2b2f36"], ["A-CLOISONS", "#555b63"], ["E-CHEMINS-CABLES", "#a87a12"], ["A-MENUISERIES", "#3a6ea5"], ["A-PORTES", "#5d6670"],
+  ["A-ESCALIERS", "#6b5d4f"], ["A-ASCENSEURS", "#6b5d4f"], ["A-SANITAIRES", "#3f7f8f"], ["A-MOBILIER", "#6b7480"], ["E-PRISES", "#c7741f"],
+  ["E-ECLAIRAGE", "#b39017"], ["P-EAU-FROIDE", "#2f6db5"], ["P-EAU-CHAUDE", "#c4553b"], ["P-EVACUATION", "#7a5a3a"], ["V-GAINES", "#4f9d69"],
+  ["V-DIFFUSEURS", "#3e8a6b"], ["S-DETECTEURS", "#b8433c"], ["S-SPRINKLERS", "#d0473e"], ["A-AXES", "#b8433c"], ["A-COTATIONS", "#2a55c8"],
+  ["A-NUMEROTATION", "#2b2f36"], ["A-SURFACES", "#5a4f8c"], ["A-PAYSAGE", "#4f9d69"], ["A-CLOTURES", "#7e8c5a"], ["A-CARTOUCHE", "#2b2f36"],
+  ["PCB-SUBSTRAT", "#1f3a2c"], ["PCB-CUIVRE-BAS", "#4a7fc1"], ["PCB-CUIVRE-HAUT", "#d0683f"], ["PCB-SERIGRAPHIE", "#ece8dc"], ["PCB-CONTOUR", "#c9a227"],
+  ["FIX-EPAISSEUR", "#1b2026"],
+];
+const $ = (id) => document.getElementById(id);
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const fr = (v) => Math.round(v).toLocaleString("fr-FR");
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ============================================================ scène (modèle autoritatif, indépendant du GPU)
+// data : par nœud 12 floats = rect(x0,y0,x1,y1) color(r,g,b,a) params(kind, p1, p2, 0) ; index 0 = fond.
+//   P_VEC (genres 0–2) : p1 = rayon relatif, p2 = épaisseur relative d'anneau.
+//   Trait (genres 3–6) : p1 = épaisseur (unités monde si monde, px CSS si écran), p2 = rayon d'arc ; rect = boîte englobante
+//   (élargie de la demi-épaisseur pour un trait monde, géométrique pour un trait écran).
+// geo : par nœud 4 floats, segment (ax, ay, bx, by), arc (cx, cy, a0, balayage). layer : calque. net : réseau PCB (−1 sinon).
+const scene = { N: 0, data: null, geo: null, layer: null, net: null, base: null, tier: "r", buildMs: 0, layers: [], netIds: [], bigNet: 0,
+  copper: null, intervals: [], fixtures: [], rooms: 0, maxScreenW: 3, worldIds: null, screenIds: null };
+const layerVis = new Uint8Array(256).fill(1);
+
+// ------------------------------------------------------------ générateur : écrit séquentiellement dans l'ordre des calques
+const gen = {};
+function genBegin(cap) {
+  gen.cap = cap; gen.N = 0; gen.layer = 0;
+  gen.d = new Float32Array((cap + 1) * 12); gen.g = new Float32Array((cap + 1) * 4);
+  gen.l = new Uint8Array(cap + 1).fill(255); gen.n = new Int32Array(cap + 1).fill(-1);
+}
+function genGrow() {
+  const cap = gen.cap * 2;
+  const d = new Float32Array((cap + 1) * 12); d.set(gen.d); gen.d = d;
+  const g = new Float32Array((cap + 1) * 4); g.set(gen.g); gen.g = g;
+  const l = new Uint8Array(cap + 1).fill(255); l.set(gen.l); gen.l = l;
+  const n = new Int32Array(cap + 1).fill(-1); n.set(gen.n); gen.n = n;
+  gen.cap = cap;
+}
+function emit(x0, y0, x1, y1, col, a, kind, p1, p2, g0, g1, g2, g3, net) {
+  if (gen.N + 1 > gen.cap) genGrow();
+  const id = ++gen.N, o = id * 12, q = id * 4, d = gen.d, g = gen.g;
+  d[o] = x0; d[o + 1] = y0; d[o + 2] = x1; d[o + 3] = y1; d[o + 4] = col[0]; d[o + 5] = col[1]; d[o + 6] = col[2]; d[o + 7] = a;
+  d[o + 8] = kind; d[o + 9] = p1; d[o + 10] = p2; d[o + 11] = 0;
+  g[q] = g0; g[q + 1] = g1; g[q + 2] = g2; g[q + 3] = g3;
+  gen.l[id] = gen.layer; gen.n[id] = net;
+  return id;
+}
+function seg(ax, ay, bx, by, w, screen, col, a = 1, net = -1) {
+  const h = screen ? 0 : w / 2;
+  return emit(Math.min(ax, bx) - h, Math.min(ay, by) - h, Math.max(ax, bx) + h, Math.max(ay, by) + h, col, a, screen ? K_SEGS : K_SEGW, w, 0, ax, ay, bx, by, net);
+}
+function arcBounds(cx, cy, r, a0, sw) {
+  const xs = [cx + r * Math.cos(a0), cx + r * Math.cos(a0 + sw)], ys = [cy + r * Math.sin(a0), cy + r * Math.sin(a0 + sw)];
+  for (let q = 0; q < 4; q++) { const th = q * Math.PI / 2; let t = (th - a0) % TAU; if (t < 0) t += TAU; if (t <= sw) { xs.push(cx + r * Math.cos(th)); ys.push(cy + r * Math.sin(th)); } }
+  const e = 1e-6;   // marge : les sommets recalculés depuis les floats 32 bits restent dans la boîte
+  return [Math.min(...xs) - e, Math.min(...ys) - e, Math.max(...xs) + e, Math.max(...ys) + e];
+}
+function arc(cx, cy, r, a0, sw, w, screen, col, a = 1) {
+  const b = arcBounds(cx, cy, r, a0, sw), h = screen ? 0 : w / 2;
+  return emit(b[0] - h, b[1] - h, b[2] + h, b[3] + h, col, a, screen ? K_ARCS : K_ARCW, w, r, cx, cy, a0, sw, -1);
+}
+function rect(x0, y0, x1, y1, col, a = 1, rad = 0) { return emit(x0, y0, x1, y1, col, a, K_RECT, rad, 0, 0, 0, 0, 0, -1); }
+function box(x0, y0, x1, y1, w, screen, col, a = 1) { seg(x0, y0, x1, y0, w, screen, col, a); seg(x1, y0, x1, y1, w, screen, col, a); seg(x1, y1, x0, y1, w, screen, col, a); seg(x0, y1, x0, y0, w, screen, col, a); }
+// hachures : droites parallèles d'angle ang, espacement perpendiculaire sp, découpées par le rectangle ; tirets (dash, gap) si dash > 0.
+// Phase globale : le motif est continu d'une région à l'autre.
+function hatchRect(x0, y0, x1, y1, sp, ang, dash, gap, w, col, a) {
+  const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+  const ps = [x0 * nx + y0 * ny, x1 * nx + y0 * ny, x0 * nx + y1 * ny, x1 * nx + y1 * ny];
+  const cmin = Math.min(...ps), cmax = Math.max(...ps);
+  for (let i = Math.ceil(cmin / sp); i * sp <= cmax; i++) {
+    const c = i * sp, bx = nx * c, by = ny * c;
+    let t0 = -Infinity, t1 = Infinity;
+    if (Math.abs(ux) > 1e-12) { const a1 = (x0 - bx) / ux, a2 = (x1 - bx) / ux; t0 = Math.max(t0, Math.min(a1, a2)); t1 = Math.min(t1, Math.max(a1, a2)); } else if (bx < x0 || bx > x1) continue;
+    if (Math.abs(uy) > 1e-12) { const a1 = (y0 - by) / uy, a2 = (y1 - by) / uy; t0 = Math.max(t0, Math.min(a1, a2)); t1 = Math.min(t1, Math.max(a1, a2)); } else if (by < y0 || by > y1) continue;
+    if (t1 - t0 < 1e-9) continue;
+    if (!dash) { seg(bx + ux * t0, by + uy * t0, bx + ux * t1, by + uy * t1, w, false, col, a); continue; }
+    const per = dash + gap;
+    for (let t = Math.floor(t0 / per) * per; t < t1; t += per) {
+      const ta = Math.max(t, t0), tb = Math.min(t + dash, t1);
+      if (tb - ta > 1e-9) seg(bx + ux * ta, by + uy * ta, bx + ux * tb, by + uy * tb, w, false, col, a);
+    }
+  }
+}
+
+// ------------------------------------------------------------ plan d'étage (fonction pure seedée)
+function genPlan(rnd, Np) {
+  const F = { x0: 0.04, y0: 0.04, x1: 0.96, y1: 0.96 };
+  const rooms = [];
+  const bsp = (x0, y0, x1, y1, dep) => {
+    const w = x1 - x0, h = y1 - y0;
+    if (dep > 14 || (w < 0.05 && h < 0.05) || (w < 0.11 && h < 0.11 && rnd() < 0.55)) { rooms.push({ x0, y0, x1, y1 }); return; }
+    if (w >= h) { const s = x0 + w * (0.35 + 0.3 * rnd()); bsp(x0, y0, s, y1, dep + 1); bsp(s, y0, x1, y1, dep + 1); }
+    else { const s = y0 + h * (0.35 + 0.3 * rnd()); bsp(x0, y0, x1, s, dep + 1); bsp(x0, s, x1, y1, dep + 1); }
+  };
+  bsp(F.x0, F.y0, F.x1, F.y1, 0);
+  for (const r of rooms) {
+    r.w = r.x1 - r.x0; r.h = r.y1 - r.y0; r.cx = (r.x0 + r.x1) / 2; r.cy = (r.y0 + r.y1) / 2;
+    r.hatch = rnd() < ((r.cx + r.cy) < 0.95 ? 0.8 : 0.1);   // hachures concentrées en haut à gauche : le calque ne touche pas toutes les tuiles
+    r.rev = !r.hatch && rnd() < 0.35;
+  }
+  scene.rooms = rooms.length;
+  const cum = []; let acc = 0; for (const r of rooms) { acc += r.w * r.h; cum.push(acc); }
+  const pickRoom = () => { const v = rnd() * acc; let lo = 0, hi = cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < v) lo = m + 1; else hi = m; } return rooms[lo]; };
+  const inRoom = (r, m) => [r.x0 + m + Math.max(0, r.w - 2 * m) * rnd(), r.y0 + m + Math.max(0, r.h - 2 * m) * rnd()];
+  const budget = (f) => Math.max(1, Math.round(Np * f));
+  const C = (L) => hex(LAYER_DEFS[L][1]);
+  const ins = 0.0008;
+  // 0 A-SOLS : remplissage pâle par pièce (rect P_VEC)
+  gen.layer = 0; const tints = ["#efe9dc", "#e6ece4", "#e9e6ef", "#f1e7e0", "#e4e9ee"].map(hex);
+  for (const r of rooms) rect(r.x0, r.y0, r.x1, r.y1, tints[Math.floor(rnd() * tints.length)], 1);
+  // 1 A-REVETEMENTS : traits continus à 135°, épaisseur monde
+  gen.layer = 1;
+  { const rs = rooms.filter((r) => r.rev), per = rs.reduce((s, r) => s + r.w + r.h, 0), sp = per / (Math.SQRT2 * budget(0.07));
+    for (const r of rs) hatchRect(r.x0 + ins, r.y0 + ins, r.x1 - ins, r.y1 - ins, sp, 3 * Math.PI / 4, 0, 0, sp * 0.06, C(1), 1); }
+  // 2 A-HACHURES : tirets à 45° (motif par région), épaisseur monde — le calque le plus chargé
+  gen.layer = 2;
+  { const rs = rooms.filter((r) => r.hatch), area = rs.reduce((s, r) => s + (r.w - 2 * ins) * (r.h - 2 * ins), 0), sp = Math.sqrt(area / (4 * budget(0.40)));
+    for (const r of rs) hatchRect(r.x0 + ins, r.y0 + ins, r.x1 - ins, r.y1 - ins, sp, Math.PI / 4, 3 * sp, sp, sp * 0.12, C(2), 1); }
+  // 3 A-PLAFONDS : trame de faux plafond, trait monde très fin
+  gen.layer = 3;
+  { const per = rooms.reduce((s, r) => s + r.w + r.h, 0), cell = per / budget(0.08);
+    for (const r of rooms) {
+      for (let x = r.x0 + cell; x < r.x1 - 1e-9; x += cell) seg(x, r.y0 + ins, x, r.y1 - ins, cell * 0.04, false, C(3), 0.8);
+      for (let y = r.y0 + cell; y < r.y1 - 1e-9; y += cell) seg(r.x0 + ins, y, r.x1 - ins, y, cell * 0.04, false, C(3), 0.8);
+    } }
+  // 4 A-POTEAUX : trame structurelle (rect P_VEC)
+  gen.layer = 4;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const x = 0.04 + 0.092 * i, y = 0.04 + 0.092 * j; rect(x - 0.0035, y - 0.0035, x + 0.0035, y + 0.0035, C(4), 1); }
+  // 5 A-MURS : façade épaisse, découpée en travées
+  gen.layer = 5;
+  for (let t = 0; t < 0.92 - 1e-9; t += 0.02) {
+    const a = 0.04 + t, b = Math.min(0.96, a + 0.02);
+    seg(a, F.y0, b, F.y0, 0.006, false, C(5)); seg(a, F.y1, b, F.y1, 0.006, false, C(5)); seg(F.x0, a, F.x0, b, 0.006, false, C(5)); seg(F.x1, a, F.x1, b, 0.006, false, C(5));
+  }
+  // 6 A-CLOISONS
+  gen.layer = 6; for (const r of rooms) box(r.x0, r.y0, r.x1, r.y1, 0.0014, false, C(6));
+  // 7 E-CHEMINS-CABLES : polylignes monde le long des pièces
+  const perimLines = (L, inset, w, screen, frac) => {
+    gen.layer = L; const per = rooms.reduce((s, r) => s + 2 * (r.w + r.h), 0), sl = per / budget(frac), col = C(L);
+    for (const r of rooms) {
+      const x0 = r.x0 + inset, y0 = r.y0 + inset, x1 = r.x1 - inset, y1 = r.y1 - inset;
+      const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+      for (let s = 0; s < 4; s++) {
+        const [ax, ay] = pts[s], [bx, by] = pts[s + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / sl));
+        for (let i = 0; i < n; i++) seg(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, ax + (bx - ax) * (i + 1) / n, ay + (by - ay) * (i + 1) / n, w, screen, col);
+      }
+    }
+  };
+  perimLines(7, 0.0022, 0.0006, false, 0.025);
+  // 8 A-MENUISERIES : fenêtres sur la façade (trois traits écran)
+  gen.layer = 8;
+  for (let t = 0.02; t < 0.9; t += 0.05) {
+    const a = 0.04 + t, b = a + 0.025;
+    for (const o of [-0.003, 0, 0.003]) { seg(a, F.y0 + o, b, F.y0 + o, 1, true, C(8)); seg(a, F.y1 + o, b, F.y1 + o, 1, true, C(8)); seg(F.x0 + o, a, F.x0 + o, b, 1, true, C(8)); seg(F.x1 + o, a, F.x1 + o, b, 1, true, C(8)); }
+  }
+  // 9 A-PORTES : vantail + arc de battant (écran)
+  gen.layer = 9;
+  for (const r of rooms) { const dw = Math.min(0.01, 0.3 * r.w), hx = r.x0 + 0.004, hy = r.y1 - 0.0007; seg(hx, hy, hx, hy - dw, 1, true, C(9)); arc(hx, hy, dw, -Math.PI / 2, Math.PI / 2, 1, true, C(9)); }
+  // 10 A-ESCALIERS, 11 A-ASCENSEURS
+  gen.layer = 10;
+  for (let q = 0; q < 4; q++) { const r = rooms[Math.floor(rnd() * rooms.length)]; for (let y = r.y0 + 0.003; y < r.y1 - 0.002; y += 0.003) seg(r.x0 + 0.002, y, r.x1 - 0.002, y, 1, true, C(10)); }
+  gen.layer = 11;
+  for (let q = 0; q < 2; q++) { const r = rooms[Math.floor(rnd() * rooms.length)], s = Math.min(0.006, r.w / 3, r.h / 3); box(r.cx - s, r.cy - s, r.cx + s, r.cy + s, 1, true, C(11)); seg(r.cx - s, r.cy - s, r.cx + s, r.cy + s, 1, true, C(11)); seg(r.cx + s, r.cy - s, r.cx - s, r.cy + s, 1, true, C(11)); }
+  // 12 A-SANITAIRES : lavabo (demi-cercle) et cuvette (boîte + arc)
+  gen.layer = 12;
+  for (const r of rooms) if (rnd() < 0.12) { const [x, y] = inRoom(r, 0.006); arc(x, y, 0.0025, 0, Math.PI, 1, true, C(12)); seg(x - 0.0025, y, x + 0.0025, y, 1, true, C(12)); box(x + 0.004, y - 0.001, x + 0.007, y + 0.001, 1, true, C(12)); arc(x + 0.0055, y + 0.001, 0.0015, 0, Math.PI, 1, true, C(12)); }
+  // 13 A-MOBILIER : rectangles (4 traits écran)
+  gen.layer = 13;
+  for (let q = 0, n = Math.round(budget(0.10) / 4); q < n; q++) {
+    const r = pickRoom(), fw = r.w * (0.12 + 0.25 * rnd()), fh = r.h * (0.12 + 0.25 * rnd()), [x, y] = inRoom(r, 0.002);
+    const x0 = Math.min(x, r.x1 - 0.002 - fw), y0 = Math.min(y, r.y1 - 0.002 - fh); box(x0, y0, x0 + fw, y0 + fh, 1, true, C(13));
+  }
+  // 14–22 : symboles et réseaux (traits écran), 2,5 % du budget chacun
+  const symbols = (L, prims, draw) => { gen.layer = L; const n = Math.round(budget(0.025) / prims); for (let q = 0; q < n; q++) { const r = pickRoom(), [x, y] = inRoom(r, 0.003); draw(x, y, C(L)); } };
+  symbols(14, 2, (x, y, c) => { arc(x, y, 0.0012, 0, TAU, 1, true, c); seg(x - 0.0012, y, x - 0.0026, y, 1, true, c); });
+  symbols(15, 3, (x, y, c) => { const s = 0.0018 / Math.SQRT2; arc(x, y, 0.0018, 0, TAU, 1, true, c); seg(x - s, y - s, x + s, y + s, 1, true, c); seg(x + s, y - s, x - s, y + s, 1, true, c); });
+  perimLines(16, 0.0028, 1, true, 0.025);
+  perimLines(17, 0.0034, 1, true, 0.025);
+  perimLines(18, 0.0040, 1, true, 0.025);
+  symbols(19, 5, (x, y, c) => { box(x - 0.002, y - 0.0015, x + 0.002, y + 0.0015, 1, true, c); seg(x - 0.002, y - 0.0015, x + 0.002, y + 0.0015, 1, true, c); });
+  symbols(20, 6, (x, y, c) => { const s = 0.0015; box(x - s, y - s, x + s, y + s, 1, true, c); seg(x - s, y - s, x + s, y + s, 1, true, c); seg(x + s, y - s, x - s, y + s, 1, true, c); });
+  symbols(21, 2, (x, y, c) => { arc(x, y, 0.0011, 0, TAU, 1, true, c); arc(x, y, 0.0005, 0, TAU, 1, true, c); });
+  symbols(22, 5, (x, y, c) => { arc(x, y, 0.0008, 0, TAU, 1, true, c); for (let q = 0; q < 4; q++) { const t = q * Math.PI / 2 + Math.PI / 4; seg(x + 0.0008 * Math.cos(t), y + 0.0008 * Math.sin(t), x + 0.0016 * Math.cos(t), y + 0.0016 * Math.sin(t), 1, true, c); } });
+  // 23 A-AXES : axes de la trame, tiretés, bulles aux extrémités
+  gen.layer = 23;
+  for (let i = 0; i <= 10; i++) {
+    const v = 0.04 + 0.092 * i;
+    for (let t = 0.02; t < 0.98; t += 0.025) { const e = Math.min(0.98, t + 0.02); seg(v, t, v, e, 1, true, C(23), 0.85); seg(t, v, e, v, 1, true, C(23), 0.85); }
+    arc(v, 0.012, 0.006, 0, TAU, 1, true, C(23)); arc(0.012, v, 0.006, 0, TAU, 1, true, C(23));
+  }
+  // 24 A-COTATIONS, 25 A-NUMEROTATION, 26 A-SURFACES
+  gen.layer = 24;
+  for (const r of rooms) { const y = r.y0 + 0.004, t = 0.0011; seg(r.x0 + 0.001, y, r.x1 - 0.001, y, 1, true, C(24)); seg(r.x0 + 0.001 - t, y + t, r.x0 + 0.001 + t, y - t, 1, true, C(24)); seg(r.x1 - 0.001 - t, y + t, r.x1 - 0.001 + t, y - t, 1, true, C(24)); }
+  gen.layer = 25; for (const r of rooms) box(r.cx - 0.004, r.cy - 0.002, r.cx + 0.004, r.cy + 0.002, 1, true, C(25));
+  gen.layer = 26; for (const r of rooms) seg(r.cx - 0.003, r.cy + 0.0032, r.cx + 0.003, r.cy + 0.0032, 1, true, C(26));
+  // 27 A-PAYSAGE : arbres (arcs monde) dans la bande extérieure
+  gen.layer = 27;
+  for (let q = 0; q < 90; q++) {
+    const side = q % 4, t = 0.03 + 0.94 * rnd(), d = 0.02 + 0.006 * (rnd() - 0.5), rad = 0.004 + 0.006 * rnd();
+    const [x, y] = side === 0 ? [t, d] : side === 1 ? [t, 1 - d] : side === 2 ? [d, t] : [1 - d, t];
+    arc(x, y, rad, 0, TAU, 0.0004, false, C(27));
+  }
+  // 28 A-CLOTURES : clôture tiretée (monde)
+  gen.layer = 28;
+  { const e0 = 0.008, e1 = 0.992; for (let t = e0; t < e1; t += 0.009) { const b = Math.min(e1, t + 0.006); seg(t, e0, b, e0, 0.0005, false, C(28)); seg(t, e1, b, e1, 0.0005, false, C(28)); seg(e0, t, e0, b, 0.0005, false, C(28)); seg(e1, t, e1, b, 0.0005, false, C(28)); } }
+  // 29 A-CARTOUCHE : cadre et cartouche (écran 1,5 px)
+  gen.layer = 29;
+  box(0.004, 0.004, 0.996, 0.996, 1.5, true, C(29)); box(0.70, 0.966, 0.994, 0.994, 1.5, true, C(29));
+  for (const x of [0.78, 0.86, 0.93]) seg(x, 0.966, x, 0.994, 1, true, C(29));
+  seg(0.70, 0.98, 0.994, 0.98, 1, true, C(29));
+}
+
+// ------------------------------------------------------------ carte PCB (fonction pure seedée)
+// Couloirs de routage au pas PCB.pitch : horizontaux sur la face haut, verticaux sur la face bas. Un couloir sur trois porte le réseau 0
+// (GND) de bout en bout ; les autres sont découpés en intervalles affectés à des réseaux tirés au hasard (1..1999), terminés par des
+// pastilles. Écart normal entre intervalles 6 mm·10⁻³ unités (conforme), 4 % d'écarts trop courts (violations DRC réelles).
+function genPCB(rnd, Np) {
+  const B = BOARD, p = PCB.pitch, m = PCB.margin, lanes = [];
+  for (let k = 0; ; k++) { const v = B.y0 + m + k * p; if (v > B.y1 - m + 1e-9) break; lanes.push(v); }
+  const lo = B.x0 + m, hi = B.x1 - m, len = hi - lo, padsEst = 3700;
+  const Ls = (2 * lanes.length * len) / Math.max(2000, Np - padsEst);
+  gen.layer = L_SUB; rect(B.x0, B.y0, B.x1, B.y1, hex(LAYER_DEFS[L_SUB][1]), 1);
+  const padCol = hex("#e0a24a");
+  for (const [L, vertical] of [[L_CU_BOT, true], [L_CU_TOP, false]]) {
+    gen.layer = L; const col = hex(LAYER_DEFS[L][1]), a = vertical ? 0.88 : 0.95;
+    const P = (t, v) => (vertical ? [v + (B.x0 - B.y0), t - (B.x0 - B.y0)] : [t, v]);   // couloir vertical : x = v décalé dans la carte
+    const interval = (k, v, s, e, net) => {
+      const first = gen.N + 1, [sx, sy] = P(s, v), [ex, ey] = P(e, v);
+      seg(sx, sy, sx, sy, PCB.pad, false, padCol, 1, net);
+      const n = Math.max(1, Math.round((e - s) / Ls));
+      for (let i = 0; i < n; i++) { const [ax, ay] = P(s + (e - s) * i / n, v), [bx, by] = P(s + (e - s) * (i + 1) / n, v); seg(ax, ay, bx, by, PCB.w, false, col, a, net); }
+      seg(ex, ey, ex, ey, PCB.pad, false, padCol, 1, net);
+      scene.intervals.push({ layer: L, vertical, lane: k, v, s, e, net, first, last: gen.N });
+    };
+    lanes.forEach((v, k) => {
+      if (k % 3 === 0) { interval(k, v, lo, hi, 0); return; }
+      let s = lo + rnd() * 0.02;
+      while (s < hi - 0.012) {
+        const e = Math.min(hi, s + 0.03 + rnd() * 0.12);
+        interval(k, v, s, e, 1 + Math.floor(rnd() * 1999));
+        s = e + (rnd() < 0.04 ? PCB.gapBad : PCB.gapOk + rnd() * 0.01);
+      }
+    });
+  }
+  // sérigraphie : boîtiers (contour + encoche en arc), condensateurs (cercle + trait), trous de fixation
+  gen.layer = L_SILK; const sc = hex(LAYER_DEFS[L_SILK][1]), sw = 0.0008;
+  for (let q = 0; q < 60; q++) {
+    const w = 0.02 + 0.04 * rnd(), h = 0.015 + 0.03 * rnd(), x = B.x0 + 0.03 + (B.x1 - B.x0 - 0.06 - w) * rnd(), y = B.y0 + 0.03 + (B.y1 - B.y0 - 0.06 - h) * rnd();
+    box(x, y, x + w, y + h, sw, false, sc); arc(x + w / 2, y, 0.003, 0, Math.PI, sw, false, sc);
+  }
+  for (let q = 0; q < 30; q++) { const x = B.x0 + 0.03 + (B.x1 - B.x0 - 0.06) * rnd(), y = B.y0 + 0.03 + (B.y1 - B.y0 - 0.06) * rnd(); arc(x, y, 0.004, 0, TAU, sw, false, sc); seg(x - 0.002, y - 0.0055, x + 0.002, y - 0.0055, sw, false, sc); }
+  for (const [x, y] of [[B.x0 + 0.015, B.y0 + 0.015], [B.x1 - 0.015, B.y0 + 0.015], [B.x0 + 0.015, B.y1 - 0.015], [B.x1 - 0.015, B.y1 - 0.015]]) arc(x, y, 0.006, 0, TAU, sw, false, sc);
+  gen.layer = L_EDGE; box(B.x0, B.y0, B.x1, B.y1, 1.5, true, hex(LAYER_DEFS[L_EDGE][1]));
+}
+
+// ------------------------------------------------------------ fixtures d'épaisseur (UC-C2)
+// 9 jeux emboîtés autour de C, jeu k de demi-côté a_k = A/2^k, lu aux paliers ×2^k et ×2^(k+½) : il est alors à ~190–270 px du centre.
+// Par jeu : 8 lignes — extérieures en épaisseur écran (1 px en haut et à gauche, 3 px en bas et à droite), intérieures (à 0,15·a_k) en
+// épaisseur monde W0/2^k. Aucune autre géométrie ne croise les fenêtres de mesure.
+function genFixtures() {
+  gen.layer = L_FIX; const ink = hex(FIX.ink), cx = FIX.cx, cy = FIX.cy;
+  for (let k = 0; k < FIX.sets; k++) {
+    const a = FIX.A / 2 ** k, s = 0.15 * a, L = 0.6 * a, wk = FIX.W0 / 2 ** k;
+    const H = (pos, w, screen) => { seg(cx - L, pos, cx + L, pos, w, screen, ink); scene.fixtures.push({ k, dir: "h", pos, c: cx, a, w, screen }); };
+    const V = (pos, w, screen) => { seg(pos, cy - L, pos, cy + L, w, screen, ink); scene.fixtures.push({ k, dir: "v", pos, c: cy, a, w, screen }); };
+    H(cy - a, 1, true); H(cy - a + s, wk, false); H(cy + a, 3, true); H(cy + a - s, wk, false);
+    V(cx - a, 1, true); V(cx - a + s, wk, false); V(cx + a, 3, true); V(cx + a - s, wk, false);
+  }
+}
+
+function buildScene(tierKey) {
+  const t0 = performance.now(), T = TIERS[tierKey];
+  scene.intervals = []; scene.fixtures = [];
+  genBegin(Math.round((T.plan + T.pcb) * 1.2) + 4096);
+  gen.d.set([-1e3, -1e3, 1e3, 1e3, ...SCENE_BG, 0, 0, 0, 0], 0);
+  genPlan(mulberry32(11), T.plan); genPCB(mulberry32(23), T.pcb); genFixtures();
+  const N = gen.N;
+  scene.N = N; scene.tier = tierKey;
+  scene.data = gen.d.slice(0, (N + 1) * 12); scene.geo = gen.g.slice(0, (N + 1) * 4);
+  scene.layer = gen.l.slice(0, N + 1); scene.net = gen.n.slice(0, N + 1);
+  scene.base = new Float32Array((N + 1) * 4); for (let id = 0; id <= N; id++) for (let c = 0; c < 4; c++) scene.base[id * 4 + c] = scene.data[id * 12 + 4 + c];
+  // calques : plages d'ids contiguës (génération dans l'ordre z)
+  scene.layers = LAYER_DEFS.map(([name, color], idx) => ({ idx, name, color, start: 0, end: 0, nWorld: 0, nScreen: 0, visible: true }));
+  for (let id = 1; id <= N; id++) { const L = scene.layers[scene.layer[id]]; if (!L.start) L.start = id; L.end = id + 1; if (isScreenKind(scene.data[id * 12 + 8])) L.nScreen++; else L.nWorld++; }
+  for (const L of scene.layers) { layerVis[L.idx] = 1; if (!L.start) L.start = L.end = 1; }
+  // réseaux : listes de membres (tri par comptage)
+  const cnt = new Int32Array(2000); for (let id = 1; id <= N; id++) if (scene.net[id] >= 0) cnt[scene.net[id]]++;
+  scene.netIds = Array.from(cnt, (c) => new Int32Array(c)); const fill = new Int32Array(2000);
+  for (let id = 1; id <= N; id++) { const n = scene.net[id]; if (n >= 0) scene.netIds[n][fill[n]++] = id; }
+  scene.bigNet = 0; for (let n = 1; n < 2000; n++) if (cnt[n] > cnt[scene.bigNet]) scene.bigNet = n;
+  // index spatiaux : traits écran à part (ils ne vont pas dans les tuiles)
+  const wl = [], sl = [], cu = [];
+  for (let id = 1; id <= N; id++) { (isScreenKind(scene.data[id * 12 + 8]) ? sl : wl).push(id); if (scene.layer[id] === L_CU_TOP || scene.layer[id] === L_CU_BOT) cu.push(id); }
+  scene.worldIds = Uint32Array.from(wl); scene.screenIds = Uint32Array.from(sl); scene.copper = Int32Array.from(cu);
+  bvhW.build(scene.data, scene.worldIds, N); bvhS.build(scene.data, scene.screenIds, N);
+  drcFull();
+  scene.buildMs = performance.now() - t0;
+}
+
+// ============================================================ BVH statique avec refit (index spatial) — P_VEC, généralisé à un sous-ensemble d'ids
+function makeBVH() { return {
+  build(d, items, Nall) {
+    const N = items.length, cap = 2 * N + 16;
+    this.bmin = new Float32Array(cap * 2); this.bmax = new Float32Array(cap * 2);
+    this.left = new Int32Array(cap); this.start = new Int32Array(cap); this.count = new Int32Array(cap); this.parent = new Int32Array(cap);
+    this.items = Uint32Array.from(items);
+    this.leafOf = new Int32Array(Nall + 1).fill(-1); this.d = d; this.n = 0;
+    const cx = new Float32Array(Nall + 1), cy = new Float32Array(Nall + 1);
+    for (const i of items) { cx[i] = (d[i * 12] + d[i * 12 + 2]) * 0.5; cy[i] = (d[i * 12 + 1] + d[i * 12 + 3]) * 0.5; }
+    const stack = [[0, N, -1]];
+    while (stack.length) {
+      const [s, e, par] = stack.pop(); const id = this.n++;
+      this.parent[id] = par; if (par >= 0 && this.left[par] === -2) this.left[par] = id;
+      this.fitRange(id, s, e);
+      if (e - s <= 8) { this.left[id] = -1; this.start[id] = s; this.count[id] = e - s; for (let q = s; q < e; q++) this.leafOf[this.items[q]] = id; continue; }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      for (let q = s; q < e; q++) { const it = this.items[q]; mnx = Math.min(mnx, cx[it]); mxx = Math.max(mxx, cx[it]); mny = Math.min(mny, cy[it]); mxy = Math.max(mxy, cy[it]); }
+      const ax = (mxx - mnx) >= (mxy - mny), c = ax ? cx : cy, mid = ax ? (mnx + mxx) / 2 : (mny + mxy) / 2;
+      let i = s, j = e - 1;
+      while (i <= j) { if (c[this.items[i]] < mid) i++; else { const t = this.items[i]; this.items[i] = this.items[j]; this.items[j] = t; j--; } }
+      if (i === s || i === e) i = (s + e) >> 1;
+      this.left[id] = -2; this.count[id] = 0;
+      stack.push([i, e, id]); stack.push([s, i, id]);  // gauche dépilée en premier : left = premier enfant créé
+    }
+    this.right = new Int32Array(this.n);
+    this.size = new Int32Array(this.n);
+    for (let id = this.n - 1; id >= 0; id--) { this.size[id] += 1; if (this.parent[id] >= 0) this.size[this.parent[id]] += this.size[id]; }
+    for (let id = 0; id < this.n; id++) if (this.left[id] >= 0) this.right[id] = this.left[id] + this.size[this.left[id]];
+  },
+  fitRange(id, s, e) {
+    let a = 1e9, b = 1e9, c = -1e9, dd = -1e9; const d = this.d;
+    for (let q = s; q < e; q++) { const o = this.items[q] * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > dd) dd = d[o + 3]; }
+    this.bmin[id * 2] = a; this.bmin[id * 2 + 1] = b; this.bmax[id * 2] = c; this.bmax[id * 2 + 1] = dd;
+  },
+  refit(item) {   // après mutation géométrique d'un nœud : feuille puis remontée
+    let id = this.leafOf[item]; if (id < 0) return 0;
+    this.fitRange(id, this.start[id], this.start[id] + this.count[id]); let steps = 1;
+    id = this.parent[id];
+    while (id >= 0) {
+      const l = this.left[id], r = this.right[id];
+      this.bmin[id * 2] = Math.min(this.bmin[l * 2], this.bmin[r * 2]); this.bmin[id * 2 + 1] = Math.min(this.bmin[l * 2 + 1], this.bmin[r * 2 + 1]);
+      this.bmax[id * 2] = Math.max(this.bmax[l * 2], this.bmax[r * 2]); this.bmax[id * 2 + 1] = Math.max(this.bmax[l * 2 + 1], this.bmax[r * 2 + 1]);
+      id = this.parent[id]; steps++;
+    }
+    return steps;
+  },
+  // requête rectangle : écrit les items dans out à partir de off, renvoie le nouveau off (compte aussi au-delà de la capacité de out)
+  query(x0, y0, x1, y1, out, off, minSize = 0) {
+    const st = this.stack || (this.stack = new Int32Array(2048)); let sp = 0; st[sp++] = 0; const d = this.d;
+    while (sp) {
+      const id = st[--sp];
+      if (this.bmax[id * 2] < x0 || this.bmin[id * 2] > x1 || this.bmax[id * 2 + 1] < y0 || this.bmin[id * 2 + 1] > y1) continue;
+      if (this.left[id] === -1) {
+        for (let q = this.start[id], e = q + this.count[id]; q < e; q++) {
+          const it = this.items[q], o = it * 12;
+          if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue;
+          if (minSize > 0 && Math.max(d[o + 2] - d[o], d[o + 3] - d[o + 1]) < minSize) continue;
+          if (out) out[off] = it; off++;
+        }
+      } else { st[sp++] = this.left[id]; st[sp++] = this.right[id]; }
+    }
+    return off;
+  },
+}; }
+const bvhW = makeBVH(), bvhS = makeBVH();   // monde (tuiles) et écran (passe directe)
+
+// ============================================================ état caméra et entrée
+const VIEWS = { plan: [0.5, 0.5, 1], pcb: [1.55, 0.5, 1.15], fix: [FIX.cx, FIX.cy, 1], all: [0.98, 0.95, 0.5] };
+let view = "plan";
+const cam = { cx: 0.5, cy: 0.5, S: 1000, W: 1, H: 1, dpr: 1 };
+const input = { lastEvent: -1e9, dragging: false, moved: false, px: 0, py: 0, pointers: new Map(), pinchDist: 0 };
+let mode = "l0", overlay = false, bug = "", screenInTiles = false, highlighted = -1, hover = null, screenRev = 0;
+const homeScale = () => Math.min(cam.W, cam.H) * 0.95;
+function worldRect() { const hw = cam.W / cam.S / 2, hh = cam.H / cam.S / 2; return [cam.cx - hw, cam.cy - hh, cam.cx + hw, cam.cy + hh]; }
+function clampZoom() { const h = homeScale(); cam.S = Math.min(Math.max(cam.S, h * 0.25), h * 256); }
+function setCamera(cx, cy, S) { cam.cx = cx; cam.cy = cy; cam.S = S; }
+function setView(v) { view = v; const [x, y, z] = VIEWS[v]; setCamera(x, y, homeScale() * z); for (const b of $("viewSeg").children) b.setAttribute("aria-pressed", String(b.dataset.view === v)); }
+function zoomAt(factor, sx, sy) {   // sx, sy en pixels physiques
+  const wx = cam.cx + (sx - cam.W / 2) / cam.S, wy = cam.cy + (sy - cam.H / 2) / cam.S;
+  cam.S *= factor; clampZoom();
+  cam.cx = wx - (sx - cam.W / 2) / cam.S; cam.cy = wy - (sy - cam.H / 2) / cam.S;
+}
+let testGesture = false;   // geste déclaré par un test scripté (zoom continu, pan), indépendant de l'horloge des événements
+const gestureActive = (now) => testGesture || input.dragging || input.pointers.size > 1 || (now - input.lastEvent) < GESTURE_END_MS;
+
+// ============================================================ GPU
+let adapter, device, ctx, canvasFormat, hasTS = false, limits;
+const G = {};   // ressources GPU, recréables depuis la scène (INV-1)
+const WGSL_RASTER = /* wgsl */`
+struct Node { rect: vec4f, color: vec4f, params: vec4f };
+// sk : facteur px CSS -> px de la cible pour les traits écran ; minHw : demi-épaisseur minimale tracée (aire conservée par l'alpha)
+// snap : 0 tuile d'octave (densité 1 à 2 fois l'écran, pas de calage) ; 1 cible à l'échelle de l'écran (direct, passe écran,
+// référence) : rects et traits horizontaux/verticaux calés au pixel ; 2 tuile exacte (1 texel = 1 px) : calage puis décalage entier
+// « shift » (px) depuis l'ancre du niveau exact (repris de canvas-gpu-grid.html).
+struct Job { origin: vec2f, density: f32, sk: f32, size: vec2f, minHw: f32, snap: f32, shift: vec2f, pad2: vec2f };
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> idx: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+@group(0) @binding(3) var<storage, read> geo: array<vec4f>;
+struct VOut { @builtin(position) pos: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) hs: vec2f,
+  @location(2) @interpolate(flat) color: vec4f, @location(3) @interpolate(flat) params: vec4f, @location(4) @interpolate(flat) ang: vec2f };
+fn toClip(px: vec2f) -> vec4f { return vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, 0.0, 1.0); }
+// décalage entier des tuiles exactes, appliqué après le calage (mêmes opérations float32 que le direct jusque-là)
+fn sh() -> vec2f { return select(vec2f(0.0), job.shift, job.snap > 1.5); }
+// Les quads sont bornés à la cible (+ marge) : à l'octave 10 le fond (±1e3 unités) ferait ±2,6e8 texels, et SwiftShader
+// abandonne de tels triangles selon la position du viewport dans l'atlas (bug trouvé par le banc, UC-C2).
+fn clampPx(px: vec2f, m: f32) -> vec2f { return clamp(px, vec2f(-m), job.size + vec2f(m)); }
+// découpage paramétrique (Liang–Barsky) du segment [a, b] par la boîte [lo, hi] : renvoie (t0, t1), vide si t0 > t1
+fn clipSeg(a: vec2f, b: vec2f, lo: vec2f, hi: vec2f) -> vec2f {
+  var t0 = 0.0; var t1 = 1.0; let d = b - a;
+  for (var k = 0; k < 2; k++) {
+    if (abs(d[k]) < 1e-9) { if (a[k] < lo[k] || a[k] > hi[k]) { return vec2f(1.0, 0.0); } }
+    else { var u0 = (lo[k] - a[k]) / d[k]; var u1 = (hi[k] - a[k]) / d[k]; if (u0 > u1) { let t = u0; u0 = u1; u1 = t; } t0 = max(t0, u0); t1 = min(t1, u1); }
+  }
+  return vec2f(t0, t1);
+}
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let id = idx[ii];
+  let n = nodes[id];
+  var corners = array<vec2f, 6>(vec2f(-1., -1.), vec2f(1., -1.), vec2f(-1., 1.), vec2f(-1., 1.), vec2f(1., -1.), vec2f(1., 1.));
+  let cn = corners[vi];
+  var o: VOut;
+  o.params = n.params; o.ang = vec2f(0.0);
+  let kind = n.params.x;
+  if (kind < 2.5) {   // primitives P_VEC ; rect calé au pixel à l'échelle de l'écran (bords arrondis, au moins 1 px ; côté < 0,5 px non calé)
+    var p0 = (n.rect.xy - job.origin) * job.density;
+    var p1 = (n.rect.zw - job.origin) * job.density;
+    if (job.snap > 0.5 && kind < 0.5) {
+      let r0 = floor(p0 + vec2f(0.5)); let r1 = max(floor(p1 + vec2f(0.5)), r0 + vec2f(1.0)); let big = (p1 - p0) >= vec2f(0.5);
+      p0 = select(p0, r0, big); p1 = select(p1, r1, big);
+    }
+    p0 = p0 - sh(); p1 = p1 - sh();
+    let c = 0.5 * (p0 + p1);
+    let hsRaw = 0.5 * (p1 - p0);
+    let hs = max(hsRaw, vec2f(0.5));                       // formes sous-pixel : taille 1 px, alpha réduit à l'aire réelle
+    let shrink = min(vec2f(1.0), 2.0 * hsRaw);
+    let px = clampPx(c + cn * (hs + vec2f(1.0)), 2.0);
+    o.pos = toClip(px);
+    o.local = px - c; o.hs = hs; o.color = vec4f(n.color.rgb, n.color.a * shrink.x * shrink.y);
+    return o;
+  }
+  // trait : demi-épaisseur en px de la cible, monde (× densité) ou écran (× sk, indépendante de la densité)
+  let g = geo[id];
+  let scr = (kind > 3.5 && kind < 4.5) || kind > 5.5;
+  let hw = select(0.5 * n.params.y * job.density, 0.5 * n.params.y * job.sk, scr);
+  let hwE = max(hw, job.minHw);
+  o.color = vec4f(n.color.rgb, n.color.a * min(1.0, hw / hwE));   // trait fin : tracé à l'épaisseur minimale, alpha = rapport d'aires
+  if (kind < 4.5) {   // segment : quad orienté, capsule (extrémités arrondies)
+    var a = (g.xy - job.origin) * job.density;
+    var b = (g.zw - job.origin) * job.density;
+    // trait horizontal ou vertical à l'échelle de l'écran : translation (< 0,5 px) qui pose son bord haut/gauche sur une limite de pixel ;
+    // l'épaisseur est conservée (un trait d'épaisseur entière n'a aucun pixel partiel, sinon un seul)
+    if (job.snap > 0.5) {
+      if (g.y == g.w) { let e0 = a.y - hwE; let d = floor(e0 + 0.5) - e0; a.y += d; b.y += d; }
+      else if (g.x == g.z) { let e0 = a.x - hwE; let d = floor(e0 + 0.5) - e0; a.x += d; b.x += d; }
+    }
+    // Repère local identique dans le direct et dans une tuile exacte : tout est calculé dans le repère non décalé (mêmes opérations
+    // float32), puis seule la position du quad est décalée de l'entier sh(). Origine locale = pied de la perpendiculaire abaissée de
+    // l'origine du repère sur la droite (proche de la vue, donc précis) ; extrémités ea, eb le long de u (exactes quand elles sont
+    // proches). Avant : relatif au milieu du segment entier (~10⁵ px aux forts zooms) → écart de 12/255 entre tuile exacte et direct
+    // sur les hachures longues (check (d) de UC-C2).
+    let dv = b - a;
+    let L = length(dv);
+    var u = vec2f(1.0, 0.0);
+    if (L > 1e-6) { u = dv / L; }
+    let nv = vec2f(-u.y, u.x);
+    let foot = a - u * dot(a, u);
+    let s = sh(); let as_ = a - s; let bs_ = b - s;
+    // quad autour de la partie du segment qui touche la cible
+    let m = hwE + 2.0;
+    let tt = clipSeg(as_, bs_, vec2f(-m), job.size + vec2f(m));
+    var px = 0.5 * (as_ + bs_);
+    if (tt.x <= tt.y) {
+      let ca = as_ + dv * tt.x; let cb = as_ + dv * tt.y;
+      px = 0.5 * (ca + cb) + u * (cn.x * (0.5 * L * (tt.y - tt.x) + hwE + 2.0)) + nv * (cn.y * (hwE + 2.0));
+    }
+    // à l'échelle de l'écran : sommets posés sur des pixels entiers (marge de 2 px, l'arrondi en retire au plus 0,71). Le rastériseur
+    // cale les sommets sur sa grille sous-pixel ; avec des sommets fractionnaires différents (quad découpé à la tuile ou à la vue), les
+    // coordonnées locales interpolées différaient de ~0,05 px entre tuile exacte et direct (12/255 sur un bout arrondi, UC-C2 (d)).
+    if (job.snap > 0.5) { px = floor(px + vec2f(0.5)); }
+    o.pos = toClip(px);
+    let q = px + s - foot;
+    o.local = vec2f(dot(q, u), dot(q, nv)); o.hs = vec2f(0.5 * L, hwE); o.ang = vec2f(dot(a - foot, u), dot(b - foot, u));
+  } else {            // arc : quad = boîte englobante de l'arc + marge (bornée à la cible), distance calculée au fragment
+    let c = (g.xy - job.origin) * job.density - sh();
+    let p0 = (n.rect.xy - job.origin) * job.density - vec2f(hwE + 1.0) - sh();
+    let p1 = (n.rect.zw - job.origin) * job.density + vec2f(hwE + 1.0) - sh();
+    let px = clampPx(mix(p0, p1, cn * 0.5 + vec2f(0.5)), hwE + 2.0);
+    o.pos = toClip(px);
+    o.local = px - c; o.hs = vec2f(n.params.z * job.density, hwE); o.ang = g.zw;
+  }
+  return o;
+}
+fn sdBox(p: vec2f, b: vec2f, r: f32) -> f32 { let q = abs(p) - b + vec2f(r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn sdEll(p: vec2f, ab: vec2f) -> f32 { let k0 = length(p / ab); let k1 = length(p / (ab * ab)); return select(k0 * (k0 - 1.0) / k1, -min(ab.x, ab.y), k1 < 1e-6); }
+// distance à la ligne médiane d'un arc (centre à l'origine, rayon r, de a0 sur sw radians), extrémités comprises
+fn sdArc(p: vec2f, r: f32, a0: f32, sw: f32) -> f32 {
+  var t = atan2(p.y, p.x) - a0;
+  t = t - 6.283185307179586 * floor(t / 6.283185307179586);
+  if (t <= sw) { return abs(length(p) - r); }
+  let e0 = r * vec2f(cos(a0), sin(a0));
+  let e1 = r * vec2f(cos(a0 + sw), sin(a0 + sw));
+  return min(length(p - e0), length(p - e1));
+}
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  var d: f32;
+  let k = i.params.x;
+  if (k < 2.5) {
+    let m = min(i.hs.x, i.hs.y);
+    if (k < 0.5) { d = sdBox(i.local, i.hs, i.params.y * m); }
+    else if (k < 1.5) { d = sdEll(i.local, i.hs); }
+    else { let t = max(i.params.z * m, 0.5); d = abs(sdEll(i.local, i.hs) + t * 0.5) - t * 0.5; }
+  } else if (k < 4.5) {
+    d = length(vec2f(max(max(i.ang.x - i.local.x, i.local.x - i.ang.y), 0.0), i.local.y)) - i.hs.y;   // capsule [ea, eb] × demi-épaisseur
+  } else {
+    d = sdArc(i.local, i.hs.x, i.ang.x, i.ang.y) - i.hs.y;
+  }
+  let a = i.color.a * clamp(0.5 - d, 0.0, 1.0);
+  return vec4f(i.color.rgb * a, a);
+}`;
+const WGSL_COMPOSITE = /* wgsl */`
+struct Inst { dst: vec4f, uv: vec4f, misc: vec4f };
+@group(0) @binding(0) var<storage, read> insts: array<Inst>;
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
+@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var<uniform> scr: vec4f;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) lod: f32, @location(3) @interpolate(flat) ex: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = insts[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let p = mix(s.dst.xy, s.dst.zw, k);
+  var o: VOut;
+  o.pos = vec4f(p.x / scr.x * 2.0 - 1.0, 1.0 - p.y / scr.y * 2.0, 0.0, 1.0);
+  o.uv = mix(s.uv.xy, s.uv.zw, k); o.layer = i32(s.misc.x); o.lod = s.misc.z; o.ex = s.misc.w;
+  return o;
+}
+// trilinéaire entre le niveau 0 (densité D) et le niveau 1 (moyenne 2×2) : lod = log2(D / S) ∈ [0, 1] ;
+// tuile exacte (misc.w = 1) : lecture texel à texel du niveau 0 (1:1, sans filtrage)
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  if (i.ex > 0.5) { return textureLoad(atlas, vec2i(floor(i.uv * vec2f(textureDimensions(atlas, 0)))), i.layer, 0); }
+  return textureSampleLevel(atlas, samp, i.uv, i.layer, i.lod);
+}`;
+const WGSL_DOWN = /* wgsl */`
+@group(0) @binding(0) var src: texture_2d<f32>;
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1., -1.), vec2f(3., -1.), vec2f(-1., 3.));
+  return vec4f(p[vi], 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let q = vec2i(floor(pos.xy)) * 2;
+  return 0.25 * (textureLoad(src, q, 0) + textureLoad(src, q + vec2i(1, 0), 0) + textureLoad(src, q + vec2i(0, 1), 0) + textureLoad(src, q + vec2i(1, 1), 0));
+}`;
+const WGSL_BLIT = /* wgsl */`
+@group(0) @binding(0) var ov: texture_2d<f32>;
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1., -1.), vec2f(3., -1.), vec2f(-1., 3.));
+  return vec4f(p[vi], 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f { return textureLoad(ov, vec2i(floor(pos.xy)), 0); }`;
+
+async function initGPU() {
+  if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+  adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("Aucun adaptateur WebGPU disponible sur cette machine.");
+  hasTS = adapter.features.has("timestamp-query");
+  device = await adapter.requestDevice({ requiredFeatures: hasTS ? ["timestamp-query"] : [] });
+  limits = device.limits;
+  device.lost.then((info) => { if (info.reason !== "destroyed") onDeviceLost(info); });
+  ctx = $("gpu").getContext("webgpu");
+  canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: canvasFormat, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  createResources();
+}
+
+function createResources() {
+  const A = Math.min(4096, limits.maxTextureDimension2D), layers = Math.min(A >= 4096 ? 2 : 8, limits.maxTextureArrayLayers);
+  G.A = A; G.layers = layers; G.perRow = A / SLOT; G.slots = G.perRow * G.perRow * layers;
+  // atlas à 2 niveaux : niveau 1 = moyenne 2×2 de chaque slot, pour la réduction (S/D ∈ ]1/2, 1]) sans scintillement des traits fins
+  G.atlas = device.createTexture({ size: [A, A, layers], mipLevelCount: 2, format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
+  G.layerViews = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 }));
+  G.layerViews1 = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1, baseMipLevel: 1, mipLevelCount: 1 }));
+  G.atlasView = G.atlas.createView({ dimension: "2d-array" });
+  G.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  G.uAlign = Math.max(256, limits.minUniformBufferOffsetAlignment);
+  G.jobBuf = device.createBuffer({ size: G.uAlign * (MAX_JOBS_ENCODED + 2), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.jobCPU = new Float32Array(G.uAlign / 4 * (MAX_JOBS_ENCODED + 2));
+  G.idxBuf = device.createBuffer({ size: IDX_CAP * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.idxCPU = new Uint32Array(IDX_CAP);
+  G.instBuf = device.createBuffer({ size: MAX_COMPOSITE * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.instCPU = new Float32Array(MAX_COMPOSITE * 12);
+  G.scrBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const rasterMod = device.createShaderModule({ code: WGSL_RASTER }), compMod = device.createShaderModule({ code: WGSL_COMPOSITE });
+  const downMod = device.createShaderModule({ code: WGSL_DOWN }), blitMod = device.createShaderModule({ code: WGSL_BLIT });
+  G.rasterBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 48 } },
+    { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } }] });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  const fmts = new Set(["rgba8unorm", canvasFormat]);
+  G.rasterPipe = {}; G.compPipe = {}; G.blitPipe = {};
+  for (const fmt of fmts) {
+    G.rasterPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }),
+      vertex: { module: rasterMod, entryPoint: "vs" }, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+    G.compPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: compMod, entryPoint: "vs" },
+      fragment: { module: compMod, entryPoint: "fs", targets: [{ format: fmt }] }, primitive: { topology: "triangle-list" } });
+    G.blitPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: blitMod, entryPoint: "vs" },
+      fragment: { module: blitMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+  }
+  G.compBG = {};
+  for (const fmt in G.compPipe) G.compBG[fmt] = device.createBindGroup({ layout: G.compPipe[fmt].getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: G.instBuf } }, { binding: 1, resource: G.atlasView }, { binding: 2, resource: G.sampler }, { binding: 3, resource: { buffer: G.scrBuf } }] });
+  G.downPipe = device.createRenderPipeline({ layout: "auto", vertex: { module: downMod, entryPoint: "vs" },
+    fragment: { module: downMod, entryPoint: "fs", targets: [{ format: "rgba8unorm" }] }, primitive: { topology: "triangle-list" } });
+  G.downBG = G.layerViews.map((v) => device.createBindGroup({ layout: G.downPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: v }] }));
+  G.ovTex = null; G.ovKey = "";
+  if (hasTS) {
+    G.qs = device.createQuerySet({ type: "timestamp", count: 2 });
+    G.qResolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    G.qRead = [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false }));
+  }
+  uploadScene();
+  resetCache();
+}
+function uploadScene() {
+  G.nodeBuf?.destroy(); G.geoBuf?.destroy(); G.ovIdxBuf?.destroy();
+  G.nodeBuf = device.createBuffer({ size: scene.data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  G.geoBuf = device.createBuffer({ size: scene.geo.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.geoBuf, 0, scene.geo);
+  const nOv = scene.screenIds.length + 4;
+  G.ovIdxBuf = device.createBuffer({ size: nOv * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.ovIdxCPU = new Uint32Array(nOv);
+  const bg = (ib) => device.createBindGroup({ layout: G.rasterBGL, entries: [
+    { binding: 0, resource: { buffer: G.nodeBuf } }, { binding: 1, resource: { buffer: ib } }, { binding: 2, resource: { buffer: G.jobBuf, size: 48 } }, { binding: 3, resource: { buffer: G.geoBuf } }] });
+  G.rasterBG = bg(G.idxBuf); G.rasterBGov = bg(G.ovIdxBuf);
+  G.ovKey = "";
+}
+// écrit dans les buffers GPU les nœuds modifiés du modèle (plages contiguës fusionnées)
+function writeNodes(ids) {
+  const s = Int32Array.from(ids).sort(); let i = 0;
+  while (i < s.length) {
+    let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    const a = s[i], n = s[j] - a + 1;
+    device.queue.writeBuffer(G.nodeBuf, a * 48, scene.data, a * 12, n * 12);
+    device.queue.writeBuffer(G.geoBuf, a * 16, scene.geo, a * 4, n * 4);
+    i = j + 1;
+  }
+}
+
+// ============================================================ cache de tuiles, files, révisions
+const cache = new Map();        // clé "o:tx:ty" -> { o, tx, ty, slot, rev, lastUsed }
+let freeSlots = [], revision = 0, frameNo = 0;
+const queue = new Map();        // demandes : clé -> { o, tx, ty, prio }
+const inflight = new Map();     // clé -> job { key, o, tx, ty, slot, rev, done, stale }
+const stats = { stale: 0, superseded: 0, cancelled: 0, evicted: 0, dupKeys: 0, queueMax: 0, inflightMax: 0, lastMut: null, invalidatedTotal: 0, atlasFull: 0, idxDeferred: 0, compositeOverflow: 0, snapOverflow: 0,
+  exactLevels: 0, exactFreed: 0, exactRastered: 0, octRastered: 0, panFrames: 0, panSnapped: 0, panEndSnaps: 0 };
+const work = { tiles_rastered: 0, overlay_renders: 0, overlay_nodes: 0, snap_queries: 0, drc_checks: 0 };
+let urgent = new Set();         // tuiles invalidées affichées : re-rastérisées dans la même frame
+let lastDisplayed = new Set();
+function resetCache() {
+  cache.clear(); queue.clear(); inflight.clear(); urgent = new Set(); EX.clear(); exSeq = EXB; lastPan = null;
+  freeSlots = []; for (let s = G.slots - 1; s >= 0; s--) freeSlots.push(s);
+}
+// Niveaux exacts (repris de canvas-gpu-grid.html, 2026-10-30) : id ≥ EXB dans la clé de tuile, échelle exacte de la caméra à l'arrêt,
+// grille de INNER pixels ancrée sur le coin de la vue (ax, ay), 1 texel = 1 pixel, lus texel à texel. Un déplacement d'un nombre entier
+// de pixels à échelle égale garde le niveau ; tout autre changement en crée un à l'arrêt suivant et libère l'ancien (un seul vivant).
+// Les niveaux morts restent dans EX (géométrie relue par les oracles) ; leurs tuiles ne sont plus affichées.
+const EXB = 1000, MAX_SYNC_EXACT = 24, ZOOM_HOLD = 150;
+const EX = new Map(); let exSeq = EXB;
+const isExact = (o) => o >= EXB;
+const tileWorld = (o) => isExact(o) ? INNER / EX.get(o).S : 2 ** -o;
+const tileDensity = (o) => isExact(o) ? EX.get(o).S : INNER * 2 ** o;
+const tileOx = (o) => isExact(o) ? EX.get(o).ax : 0, tileOy = (o) => isExact(o) ? EX.get(o).ay : 0;
+const levelDead = (o) => isExact(o) && (!EX.has(o) || EX.get(o).dead);
+const exactUsable = () => bug !== "bilinOct";   // défaut injectable : composition bilinéaire (trilinéaire) de l'octave, sans tuiles exactes
+function exactLevel(create) {   // niveau exact de la caméra courante (même échelle, phase entière à 10⁻³ px près) ; créé si demandé
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  for (const L of EX.values()) {
+    if (L.dead || L.S !== S) continue;
+    const fx = (L.ax - wx0) * S, fy = (L.ay - wy0) * S;
+    if (Math.abs(fx - Math.round(fx)) < 1e-3 && Math.abs(fy - Math.round(fy)) < 1e-3) return L;
+  }
+  if (!create) return null;
+  for (const L of EX.values()) if (!L.dead) {
+    L.dead = true;
+    for (const [k, t] of cache) if (t.o === L.id) { cache.delete(k); freeSlots.push(t.slot); stats.exactFreed++; }
+    for (const k of queue.keys()) if (k.startsWith(L.id + ":")) queue.delete(k);
+    for (const k of urgent) if (k.startsWith(L.id + ":")) urgent.delete(k);
+  }
+  const L = { id: ++exSeq, S, ax: wx0, ay: wy0, dead: false };
+  EX.set(L.id, L); stats.exactLevels++;
+  return L;
+}
+// Pan pur (repris de UC-O6 de canvas-gpu-oxy.html) : geste en cours, échelle inchangée à cette frame, niveau exact de cette échelle
+// présent (ou échelle stable depuis ZOOM_HOLD ms). La caméra d'affichage est décalée de moins d'un demi-pixel pour que le niveau tombe
+// sur la grille des pixels ; à la fin du pan, la caméra vraie est calée de même (niveau gardé, 0 tuile exacte re-rastérisée).
+// Défaut « pan non calé » (panfrac) : pas de calage, le pan compose les tuiles d'octave.
+let lastPan = null, prevS = 0, zoomFrame = -1, zoomT = -1e9;
+const levelAtS = () => { for (const x of EX.values()) if (!x.dead && x.S === cam.S) return true; return false; };
+const purePan = () => mode !== "direct" && exactUsable() && gestureActive(performance.now()) && zoomFrame !== frameNo && (levelAtS() || performance.now() - zoomT >= ZOOM_HOLD);
+function panDisplayCam(create) {
+  if (bug === "panfrac" || !exactUsable()) return null;
+  let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S) { L = x; break; }
+  if (!L && create) L = exactLevel(true);
+  if (!L) return null;
+  const [wx0, wy0] = worldRect(), fx = (L.ax - wx0) * cam.S, fy = (L.ay - wy0) * cam.S;
+  return [cam.cx + (fx - Math.round(fx)) / cam.S, cam.cy + (fy - Math.round(fy)) / cam.S, L.id];
+}
+const octaveOf = (S) => Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9));
+const keyOf = (o, tx, ty) => o + ":" + tx + ":" + ty;
+const parseKey = (k) => k.split(":").map(Number);
+function slotRect(s) { const perLayer = G.perRow * G.perRow, l = Math.floor(s / perLayer), r = s % perLayer; return { l, x: (r % G.perRow) * SLOT, y: Math.floor(r / G.perRow) * SLOT }; }
+function tileIntersects(o, tx, ty, m) {
+  const T = tileWorld(o), mg = 2 / tileDensity(o), bx = tileOx(o) + tx * T, by = tileOy(o) + ty * T;
+  return !(m.x1 < bx - mg || m.x0 > bx + T + mg || m.y1 < by - mg || m.y0 > by + T + mg);
+}
+const rectOf = (id) => { const d = scene.data, o = id * 12; return { x0: d[o], y0: d[o + 1], x1: d[o + 2], y1: d[o + 3] }; };
+const inTiles = (id) => screenInTiles || !isScreenKind(scene.data[id * 12 + 8]);
+const screenK = (density) => cam.dpr * (bug === "frozen" ? density / tileDensity(0) : 1);
+function allocSlot() {
+  if (freeSlots.length) return freeSlots.pop();
+  let best = null, bk = null;
+  for (const [k, t] of cache) if (t.lastUsed < frameNo && (!best || t.lastUsed < best.lastUsed)) { best = t; bk = k; }
+  if (!best) { stats.atlasFull++; return -1; }
+  cache.delete(bk); stats.evicted++; return best.slot;
+}
+
+// ============================================================ mutations (modèle) et invalidation
+// Invalide les tuiles en cache dont le carré (marge AA de 2 texels) intersecte l'un des rectangles monde, et marque obsolètes les jobs
+// en vol concernés (rejetés à la publication). Renvoie les clés invalidées. Parcours par plage de tuiles, ou par tuile en cache quand
+// la plage est plus grande que le cache de cette octave.
+function invalidateRects(rects, n) {
+  const hits = [];
+  const hit = (k) => {
+    const t = cache.get(k);
+    if (t) { cache.delete(k); freeSlots.push(t.slot); hits.push(k); if (lastDisplayed.has(k)) urgent.add(k); }
+    const j = inflight.get(k); if (j) j.stale = true;
+  };
+  if (bug === "invalAll") {   // défaut injecté UC-C1 : tout le cache est invalidé
+    for (const k of [...cache.keys()]) hit(k); for (const j of inflight.values()) j.stale = true;
+    stats.invalidatedTotal += hits.length; return hits;
+  }
+  const byOct = new Map();
+  for (const [k, t] of cache) { if (!byOct.has(t.o)) byOct.set(t.o, []); byOct.get(t.o).push([k, t.tx, t.ty]); }
+  for (const [k, j] of inflight) { if (!byOct.has(j.o)) byOct.set(j.o, []); byOct.get(j.o).push([k, j.tx, j.ty]); }
+  const m = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  for (const [o, list] of byOct) {
+    if (levelDead(o)) continue;
+    const T = tileWorld(o), mg = 2 / tileDensity(o), bx = tileOx(o), by = tileOy(o), present = new Set(list.map((e) => e[0]));
+    for (let i = 0; i < n; i++) {
+      m.x0 = rects[i * 4]; m.y0 = rects[i * 4 + 1]; m.x1 = rects[i * 4 + 2]; m.y1 = rects[i * 4 + 3];
+      const tx0 = Math.ceil((m.x0 - bx - mg) / T - 1), tx1 = Math.floor((m.x1 - bx + mg) / T), ty0 = Math.ceil((m.y0 - by - mg) / T - 1), ty1 = Math.floor((m.y1 - by + mg) / T);
+      if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= list.length * 2) {
+        for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const k = keyOf(o, tx, ty); if (present.has(k) && tileIntersects(o, tx, ty, m)) { present.delete(k); hit(k); } }
+      } else {
+        for (const [k, tx, ty] of list) if (present.has(k) && tileIntersects(o, tx, ty, m)) { present.delete(k); hit(k); }
+      }
+    }
+  }
+  stats.invalidatedTotal += hits.length;
+  return hits;
+}
+function rectsOf(ids, filter) {
+  const r = new Float64Array(ids.length * 4); let n = 0;
+  for (const id of ids) { if (filter && !filter(id)) continue; const o = id * 12; r[n * 4] = scene.data[o]; r[n * 4 + 1] = scene.data[o + 1]; r[n * 4 + 2] = scene.data[o + 2]; r[n * 4 + 3] = scene.data[o + 3]; n++; }
+  return [r, n];
+}
+function idRange(a, b) { const r = new Int32Array(Math.max(0, b - a)); for (let i = 0; i < r.length; i++) r[i] = a + i; return r; }
+
+// Masquer / réafficher un calque : une transaction de modèle ; seules les tuiles touchées par les traits monde du calque sont invalidées,
+// les traits écran du calque relancent la passe écran (révision écran).
+function setLayerVisible(l, v) {
+  const L = scene.layers[l]; if (L.visible === v) return [];
+  const t0 = performance.now();
+  L.visible = v; layerVis[l] = v ? 1 : 0; revision++;
+  const [r, n] = rectsOf(idRange(L.start, L.end), inTiles);
+  const inv = invalidateRects(r, n);
+  if (L.nScreen) screenRev++;
+  if (bug === "nbrScreen") {   // défaut injecté UC-C1 (modèle) : le calque voisin à traits écran présent dans la vue suit le même état
+    const j = neighbourScreenLayer(l); if (j >= 0) { scene.layers[j].visible = v; layerVis[j] = v ? 1 : 0; screenRev++; }
+  }
+  stats.lastMut = { what: `${L.name} ${v ? "réaffiché" : "masqué"}`, inv: inv.length, urgent: urgent.size, rev: revision, ms: performance.now() - t0, t: performance.now() };
+  renderLayerList();
+  return inv;
+}
+// premier calque de plan après l, uniquement en traits écran (hors tuiles), dont un nœud touche la vue courante
+function neighbourScreenLayer(l) {
+  const [x0, y0, x1, y1] = worldRect(), d = scene.data;
+  for (let j = l + 1; j < 30; j++) {
+    const L = scene.layers[j]; if (L.nWorld || !L.nScreen) continue;
+    for (let id = L.start; id < L.end; id++) { const o = id * 12; if (d[o + 2] >= x0 && d[o] <= x1 && d[o + 3] >= y0 && d[o + 1] <= y1) return j; }
+  }
+  return -1;
+}
+// Surligner un réseau : seule la couleur des segments du réseau change (aucune géométrie) ; tuiles invalidées par leurs bornes.
+function setNetHighlight(net, on) {
+  const ids = scene.netIds[net]; if (!ids || !ids.length) return [];
+  const t0 = performance.now(), d = scene.data;
+  const hl = bug === "hlColor" ? HL_BAD : HL;   // défaut injecté UC-C3 (modèle) : mauvaise couleur de surlignage
+  for (const id of ids) { const o = id * 12, b = id * 4; if (on) { d[o + 4] = hl[0]; d[o + 5] = hl[1]; d[o + 6] = hl[2]; d[o + 7] = 1; } else for (let c = 0; c < 4; c++) d[o + 4 + c] = scene.base[b + c]; }
+  writeNodes(ids); revision++;
+  const [r, n] = rectsOf(ids, inTiles);
+  const inv = invalidateRects(r, n);
+  highlighted = on ? net : -1;
+  stats.lastMut = { what: `réseau ${net === 0 ? "GND" : "N" + net} ${on ? "surligné" : "rétabli"} (${fr(ids.length)} segments)`, inv: inv.length, urgent: urgent.size, rev: revision, ms: performance.now() - t0, t: performance.now() };
+  return inv;
+}
+// Déplacer une piste (intervalle de segments + pastilles) : géométrie, refit BVH, invalidation ancien ∪ nouveau, DRC incrémental.
+function moveTrack(iv, dx, dy) {
+  const ids = idRange(iv.first, iv.last + 1), d = scene.data, g = scene.geo;
+  if (bug === "dyPlus") dy += Math.sign(dy) * 0.0008;   // défaut injecté UC-C3 (modèle) : déplacement de dy + 0,1 mm (1 unité = 125 mm)
+  const [rOld, nOld] = rectsOf(ids, inTiles);
+  for (const id of ids) { const o = id * 12, q = id * 4; d[o] += dx; d[o + 2] += dx; d[o + 1] += dy; d[o + 3] += dy; g[q] += dx; g[q + 2] += dx; g[q + 1] += dy; g[q + 3] += dy; bvhW.refit(id); }
+  writeNodes(ids); revision++;
+  const [rNew, nNew] = rectsOf(ids, inTiles);
+  const all = new Float64Array((nOld + nNew) * 4); all.set(rOld.subarray(0, nOld * 4)); all.set(rNew.subarray(0, nNew * 4), nOld * 4);
+  const inv = invalidateRects(all, nOld + nNew);
+  if (iv.layer === L_CU_TOP || iv.layer === L_CU_BOT) drcUpdate(ids);
+  stats.lastMut = { what: `piste N${iv.net} déplacée`, inv: inv.length, urgent: urgent.size, rev: revision, ms: 0, t: performance.now() };
+  return inv;
+}
+
+// ============================================================ accroche et sélection
+const snapBuf = new Uint32Array(65536);
+// sommets d'accroche : extrémités des segments, extrémités et centre des arcs
+function forEachVertex(id, f) {
+  const k = scene.data[id * 12 + 8], g = scene.geo, q = id * 4;
+  if (k === K_SEGW || k === K_SEGS) { f(g[q], g[q + 1]); f(g[q + 2], g[q + 3]); }
+  else if (k === K_ARCW || k === K_ARCS) {
+    const r = scene.data[id * 12 + 10], a0 = g[q + 2], a1 = a0 + g[q + 3];
+    f(g[q], g[q + 1]); f(g[q] + r * Math.cos(a0), g[q + 1] + r * Math.sin(a0)); f(g[q] + r * Math.cos(a1), g[q + 1] + r * Math.sin(a1));
+  }
+}
+// moteur : requête BVH (monde + écran) dans le carré du rayon, plus proche sommet à distance ≤ r parmi les calques visibles
+function snapAt(wx, wy, rw) {
+  work.snap_queries++;
+  const e = rw + 1e-6;
+  let n = bvhW.query(wx - e, wy - e, wx + e, wy + e, snapBuf, 0); n = bvhS.query(wx - e, wy - e, wx + e, wy + e, snapBuf, n);
+  if (n > snapBuf.length) { stats.snapOverflow++; n = snapBuf.length; }
+  const r2 = rw * rw; let bd = Infinity, bx = 0, by = 0, bid = 0;
+  for (let i = 0; i < n; i++) {
+    const id = snapBuf[i], k = scene.data[id * 12 + 8];
+    if (k < 2.5 || !layerVis[scene.layer[id]]) continue;
+    if (bug === "snap1" && (k > 4.5 || scene.layer[id] !== L_CU_TOP)) continue;   // défaut injecté UC-C3
+    forEachVertex(id, (x, y) => { const d2 = (x - wx) * (x - wx) + (y - wy) * (y - wy); if (d2 <= r2 && d2 < bd) { bd = d2; bx = x; by = y; bid = id; } });
+  }
+  return bd < Infinity ? { x: bx, y: by, d2: bd, id: bid } : null;
+}
+function ptSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = ax + t * dx - px, ey = ay + t * dy - py; return Math.sqrt(ex * ex + ey * ey);
+}
+// trait le plus proche du pointeur (distance au bord du trait ≤ r px) : sélection au clic
+function pickTrait(wx, wy, rpx) {
+  const rw = rpx * cam.dpr / cam.S, e = rw + (scene.maxScreenW * cam.dpr) / cam.S;
+  let n = bvhW.query(wx - e, wy - e, wx + e, wy + e, snapBuf, 0); n = Math.min(bvhS.query(wx - e, wy - e, wx + e, wy + e, snapBuf, n), snapBuf.length);
+  let best = 0, bd = rw;
+  for (let i = 0; i < n; i++) {
+    const id = snapBuf[i], o = id * 12, k = scene.data[o + 8], q = id * 4, g = scene.geo;
+    if ((k !== K_SEGW && k !== K_SEGS) || !layerVis[scene.layer[id]]) continue;
+    const hw = k === K_SEGW ? scene.data[o + 9] / 2 : scene.data[o + 9] * cam.dpr / 2 / cam.S;
+    const dd = ptSeg(wx, wy, g[q], g[q + 1], g[q + 2], g[q + 3]) - hw;
+    if (dd <= bd) { bd = dd; best = id; }
+  }
+  return best;
+}
+
+// ============================================================ DRC : isolement entre pistes de réseaux différents (même face)
+const drc = { pairs: new Set(), ms: 0 };
+const PK = 2097152;   // clé de paire i·2^21 + j (i < j), exacte en double
+const pairKey = (i, j) => (i < j ? i * PK + j : j * PK + i);
+function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
+  const o1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), o2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const o3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx), o4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  if (o1 * o2 < 0 && o3 * o4 < 0) return 0;
+  return Math.min(ptSeg(ax, ay, cx, cy, dx, dy), ptSeg(bx, by, cx, cy, dx, dy), ptSeg(cx, cy, ax, ay, bx, by), ptSeg(dx, dy, ax, ay, bx, by));
+}
+function drcViolates(i, j) { return drcViolOn(scene.data, scene.geo, i, j); }
+function drcViolOn(d, g, i, j) {
+  const a = i * 4, b = j * 4;
+  return segSeg(g[a], g[a + 1], g[a + 2], g[a + 3], g[b], g[b + 1], g[b + 2], g[b + 3]) - (d[i * 12 + 9] + d[j * 12 + 9]) / 2 < PCB.clearance;
+}
+const drcBuf = new Uint32Array(65536);
+function drcNode(i, out) {
+  const d = scene.data, o = i * 12, c = PCB.clearance, L = scene.layer[i], net = scene.net[i];
+  const n = Math.min(bvhW.query(d[o] - c, d[o + 1] - c, d[o + 2] + c, d[o + 3] + c, drcBuf, 0), drcBuf.length);
+  for (let q = 0; q < n; q++) { const j = drcBuf[q]; if (j === i || scene.layer[j] !== L || scene.net[j] === net || scene.net[j] < 0) continue; work.drc_checks++; if (drcViolates(i, j)) out.add(pairKey(i, j)); }
+}
+function drcFull() { const t0 = performance.now(); drc.pairs = new Set(); for (const id of scene.copper) drcNode(id, drc.pairs); drc.ms = performance.now() - t0; }
+function drcUpdate(ids) {
+  const S = new Set(ids);
+  for (const k of drc.pairs) { const i = Math.floor(k / PK), j = k - i * PK; if (S.has(i) || S.has(j)) drc.pairs.delete(k); }
+  for (const id of ids) drcNode(id, drc.pairs);
+}
+
+// ============================================================ boucle de frame
+const tele = { frames: [], last: null };
+let lastNow = 0, gpuMsLast = NaN, hzEst = 60, stopped = false, frameHook = null, rasterLog = null;
+function frame(now) {
+  if (stopped) return;
+  const dt = lastNow ? now - lastNow : 16.7; lastNow = now; frameNo++;
+  publishCompleted();
+  if (cam.S !== prevS) { prevS = cam.S; zoomFrame = frameNo; zoomT = performance.now(); }
+  // pan pur : caméra d'affichage calée au pixel du niveau exact pour cette frame (caméra vraie restaurée en fin de frame)
+  const pan = purePan(), trueC = [cam.cx, cam.cy], dc = pan ? panDisplayCam(true) : null;
+  if (pan) stats.panFrames++;
+  if (dc) { cam.cx = dc[0]; cam.cy = dc[1]; lastPan = { S: cam.S }; stats.panSnapped++; }
+  else if (!pan && lastPan && !gestureActive(performance.now())) {   // fin d'un pan calé : caméra vraie calée (< 0,5 px), niveau gardé
+    if (cam.S === lastPan.S) { const d2 = panDisplayCam(false); if (d2) { cam.cx = d2[0]; cam.cy = d2[1]; trueC[0] = cam.cx; trueC[1] = cam.cy; stats.panEndSnaps++; } }
+    lastPan = null;
+  }
+  try { frameBody(now, dt, pan, dc, trueC); } finally { cam.cx = trueC[0]; cam.cy = trueC[1]; }
+  requestAnimationFrame(frame);
+}
+function frameBody(now, dt, pan, dc, trueC) {
+  const t0 = performance.now();
+  const enc = device.createCommandEncoder();
+  const tex = ctx.getCurrentTexture(), view = tex.createView();
+  let info;
+  if (mode === "direct") info = encodeDirect(enc, view, canvasFormat, true);
+  else { info = encodeTiled(enc, view, canvasFormat, now, true, { pan }); if (!screenInTiles) encodeOverlay(enc, view, canvasFormat); }
+  info.areas.pan = pan ? 1 : 0; info.areas.panSnap = dc ? 1 : 0; info.areas.cx = trueC[0]; info.areas.cy = trueC[1]; info.areas.dcx = cam.cx; info.areas.dcy = cam.cy;
+  let cap = null;
+  if (captureReq) {   // test : copie de l'image réellement présentée par cette frame
+    cap = captureReq; captureReq = null; cap.W = cam.W; cap.H = cam.H; cap.bpr = Math.ceil(cam.W * 4 / 256) * 256; cap.view = worldRect(); cap.fmt = canvasFormat;
+    cap.buf = device.createBuffer({ size: cap.bpr * cam.H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyTextureToBuffer({ texture: tex }, { buffer: cap.buf, bytesPerRow: cap.bpr }, [cam.W, cam.H]);
+  }
+  if (hasTS && info.tsUsed) {
+    enc.resolveQuerySet(G.qs, 0, 2, G.qResolve, 0);
+    const slot = G.qRead.find((q) => !q.busy);
+    if (slot) { enc.copyBufferToBuffer(G.qResolve, 0, slot.buf, 0, 16); info.tsSlot = slot; }
+  }
+  device.queue.submit([enc.finish()]);
+  if (info.asyncBatch.length) { const b = info.asyncBatch; device.queue.onSubmittedWorkDone().then(() => { for (const j of b) j.done = true; }); }
+  if (info.tsSlot) readTimestamp(info.tsSlot);
+  if (cap) { const c = cap; c.buf.mapAsync(GPUMapMode.READ).then(() => { const px = new Uint8Array(c.buf.getMappedRange()).slice(); c.buf.unmap(); c.buf.destroy(); c.resolve(c, px); }); }
+  const cpuMs = performance.now() - t0;
+  const vis = frameNo % 10 === 0 ? countVisible() : (tele.last ? tele.last.visible : 0);
+  const rec = { dt, cpuMs, gpuMs: gpuMsLast, visible: vis, ...info.areas, tilesRaster: info.tilesRaster, instRaster: info.instRaster, queue: queue.size, inflight: inflight.size, mode, frameNo };
+  tele.last = rec;
+  if (frameHook) frameHook(rec);
+  stats.queueMax = Math.max(stats.queueMax, queue.size); stats.inflightMax = Math.max(stats.inflightMax, inflight.size);
+  drawChrome(info);
+  if (frameNo % 8 === 0) updatePanels();
+}
+function readTimestamp(slot) {
+  slot.busy = true;
+  slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+    const t = new BigUint64Array(slot.buf.getMappedRange()); const ns = Number(t[1] - t[0]);
+    slot.buf.unmap(); slot.busy = false; if (ns > 0 && ns < 1e9) gpuMsLast = ns / 1e6;
+  }).catch(() => { slot.busy = false; });
+}
+function countVisible() {
+  const [x0, y0, x1, y1] = worldRect();
+  return bvhW.query(x0, y0, x1, y1, null, 0, 1 / cam.S) + bvhS.query(x0, y0, x1, y1, null, 0, 1 / cam.S);
+}
+
+// publication des résultats asynchrones : un job touché par une mutation après son dispatch est marqué obsolète et rejeté (INV-3)
+function publishCompleted() {
+  for (const [k, j] of inflight) {
+    if (!j.done) continue;
+    inflight.delete(k);
+    if (levelDead(j.o)) { freeSlots.push(j.slot); continue; }   // tuile d'un niveau exact abandonné
+    if (j.stale) { stats.stale++; freeSlots.push(j.slot); continue; }
+    const cur = cache.get(k);
+    if (cur && cur.rev >= j.rev) { stats.superseded++; freeSlots.push(j.slot); continue; }
+    if (cur) freeSlots.push(cur.slot);
+    cache.set(k, { o: j.o, tx: j.tx, ty: j.ty, slot: j.slot, rev: j.rev, lastUsed: frameNo });
+  }
+}
+
+// ------------------------------------------------------------ collecte des nœuds d'une région (filtre de visibilité des calques, ordre z)
+function collect(bvh, x0, y0, x1, y1, buf, off) {
+  const end = bvh.query(x0, y0, x1, y1, buf, off);
+  if (end > buf.length) return -1;   // débordement : l'appelant diffère le travail
+  let w = off;
+  for (let q = off; q < end; q++) { const id = buf[q]; if (layerVis[scene.layer[id]]) buf[w++] = id; }
+  return w;
+}
+function tileRegion(o, tx, ty) {
+  const T = tileWorld(o), dens = tileDensity(o), ox = tileOx(o) + tx * T - 1 / dens, oy = tileOy(o) + ty * T - 1 / dens, ext = SLOT / dens;
+  const mg = (1.5 + (screenInTiles ? scene.maxScreenW * cam.dpr / 2 : 0)) / dens;
+  return { ox, oy, dens, x0: ox - mg, y0: oy - mg, x1: ox + ext + mg, y1: oy + ext + mg };
+}
+// borne supérieure du nombre d'index d'une tuile (pour le budget d'index par frame)
+function tileCount(o, tx, ty) {
+  const r = tileRegion(o, tx, ty);
+  return 1 + bvhW.query(r.x0, r.y0, r.x1, r.y1, null, 0) + (screenInTiles ? bvhS.query(r.x0, r.y0, r.x1, r.y1, null, 0) : 0);
+}
+
+// ------------------------------------------------------------ raster d'un lot de tuiles (+ niveau 1 de l'atlas)
+function rasterJobs(enc, jobs, ts) {
+  let idxOff = 0, inst = 0; const byLayer = new Map();
+  jobs.forEach((j, n) => {
+    const r = tileRegion(j.o, j.tx, j.ty);
+    G.idxCPU[idxOff] = 0;   // fond
+    let end = collect(bvhW, r.x0, r.y0, r.x1, r.y1, G.idxCPU, idxOff + 1);
+    if (screenInTiles && end >= 0) end = collect(bvhS, r.x0, r.y0, r.x1, r.y1, G.idxCPU, end);
+    if (end < 0) { end = idxOff + 1; stats.idxDeferred++; }   // ne doit pas arriver : le budget est vérifié au dispatch
+    G.idxCPU.subarray(idxOff + 1, end).sort();
+    j.first = idxOff; j.count = end - idxOff; idxOff = end; inst += j.count;
+    const u = n * G.uAlign / 4; j.u = n; G.jobCPU.fill(0, u, u + 12);
+    if (isExact(j.o)) {   // tuile exacte : origine = ancre du niveau (mêmes opérations float32 que le direct), calage, décalage entier
+      const L = EX.get(j.o); G.jobCPU.set([L.ax, L.ay, L.S, screenK(L.S), SLOT, SLOT, 0.5, 2, j.tx * INNER - 1, j.ty * INNER - 1], u); stats.exactRastered++;
+    } else { G.jobCPU.set([r.ox, r.oy, r.dens, screenK(r.dens), SLOT, SLOT, 0.5, 0], u); stats.octRastered++; }
+    const sr = slotRect(j.slot); j.sr = sr;
+    if (!byLayer.has(sr.l)) byLayer.set(sr.l, []); byLayer.get(sr.l).push(j);
+  });
+  if (!jobs.length) return { inst: 0, idxOff: 0 };
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, idxOff);
+  device.queue.writeBuffer(G.jobBuf, 0, G.jobCPU, 0, jobs.length * G.uAlign / 4);
+  let first = true;
+  for (const [l, list] of byLayer) {
+    const desc = { colorAttachments: [{ view: G.layerViews[l], loadOp: "load", storeOp: "store" }] };
+    if (ts && first) { desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0 }; ts.begun = true; }
+    first = false;
+    const p = enc.beginRenderPass(desc);
+    p.setPipeline(G.rasterPipe["rgba8unorm"]);
+    for (const j of list) {
+      p.setBindGroup(0, G.rasterBG, [j.u * G.uAlign]);
+      p.setViewport(j.sr.x, j.sr.y, SLOT, SLOT, 0, 1); p.setScissorRect(j.sr.x, j.sr.y, SLOT, SLOT);
+      p.draw(6, j.count, 0, j.first);
+    }
+    p.end();
+  }
+  // niveau 1 : moyenne 2×2 de chaque slot d'octave rastérisé (lecture niveau 0, écriture niveau 1 : sous-ressources distinctes) ;
+  // les tuiles exactes sont lues à 1:1, sans niveau 1
+  for (const [l, all] of byLayer) {
+    const list = all.filter((j) => !isExact(j.o)); if (!list.length) continue;
+    const p = enc.beginRenderPass({ colorAttachments: [{ view: G.layerViews1[l], loadOp: "load", storeOp: "store" }] });
+    p.setPipeline(G.downPipe); p.setBindGroup(0, G.downBG[l]);
+    for (const j of list) { const h = SLOT / 2; p.setViewport(j.sr.x / 2, j.sr.y / 2, h, h, 0, 1); p.setScissorRect(j.sr.x / 2, j.sr.y / 2, h, h); p.draw(3); }
+    p.end();
+  }
+  work.tiles_rastered += jobs.length;
+  if (rasterLog) for (const j of jobs) rasterLog.push(j.key);
+  return { inst, idxOff };
+}
+
+// ------------------------------------------------------------ chemin tuilé (L0 ou L_proto ; tuiles exactes à l'arrêt)
+// opt.pan : frame de pan pur, caméra d'affichage calée au pixel du niveau exact (panDisplayCam) ; les tuiles exactes entrantes sont
+// rastérisées dans la frame (au plus MAX_SYNC_EXACT) : ni L_proto ni octave.
+function encodeTiled(enc, view, fmt, now, live, opt = {}) {
+  const S = cam.S, [wx0, wy0, wx1, wy1] = worldRect();
+  const o0 = octaveOf(S), panMode = !!opt.pan;
+  const T = tileWorld(o0), moving = (live && gestureActive(performance.now())) || panMode, gest = moving && mode === "lproto" && !panMode;
+  const tx0 = Math.floor(wx0 / T), tx1 = Math.floor((wx1 - 1e-12) / T), ty0 = Math.floor(wy0 / T), ty1 = Math.floor((wy1 - 1e-12) / T);
+  const ccx = (tx0 + tx1) / 2, ccy = (ty0 + ty1) / 2;
+  const wanted = new Map(), displayed = new Set(), cells = [];
+  const areas = { aL0: 0, aLproto: 0, aFallback: 0, aHole: 0, aExact: 0 };
+  let nInst = 0; const I = G.instCPU;
+  const toScr = (x, y) => [(x - wx0) * S, (y - wy0) * S];
+  const clipArea = (x0, y0, x1, y1) => Math.max(0, Math.min(x1, wx1) - Math.max(x0, wx0)) * Math.max(0, Math.min(y1, wy1) - Math.max(y0, wy0));
+  function pushInst(t, cx0, cy0, cx1, cy1, state) {   // portion [c*] (monde) de la tuile t
+    if (nInst >= MAX_COMPOSITE) { stats.compositeOverflow++; return; }
+    const Tt = tileWorld(t.o), bx = tileOx(t.o) + t.tx * Tt, by = tileOy(t.o) + t.ty * Tt, sr = slotRect(t.slot);
+    const u0 = (sr.x + 1 + (cx0 - bx) / Tt * INNER) / G.A, v0 = (sr.y + 1 + (cy0 - by) / Tt * INNER) / G.A;
+    const u1 = (sr.x + 1 + (cx1 - bx) / Tt * INNER) / G.A, v1 = (sr.y + 1 + (cy1 - by) / Tt * INNER) / G.A;
+    const [a, b] = toScr(cx0, cy0), [c, d] = toScr(cx1, cy1), ex = isExact(t.o);
+    const lod = ex ? 0 : Math.min(1, Math.max(0, Math.log2(tileDensity(t.o) / S)));
+    I.set([a, b, c, d, u0, v0, u1, v1, sr.l, state, lod, ex ? 1 : 0], nInst * 12); nInst++;
+    t.lastUsed = frameNo; displayed.add(keyOf(t.o, t.tx, t.ty));
+  }
+  let idxBudget = IDX_CAP;
+  // urgences : tuiles invalidées par une mutation et affichées à la frame précédente, re-rastérisées dans cette frame (budget d'index vérifié)
+  const syncJobs = [], syncKeys = new Set();
+  if (live && urgent.size) {
+    for (const k of lastDisplayed) { const t = cache.get(k); if (t) t.lastUsed = frameNo; }
+    const left = new Set();
+    for (const k of urgent) {
+      const [o, tx, ty] = parseKey(k);
+      if (inflight.has(k) || levelDead(o)) continue;   // le job en vol est marqué obsolète ; la file prendra le relais
+      if (syncJobs.length >= MAX_JOBS_ENCODED - MAX_TILES_PER_FRAME) { left.add(k); continue; }
+      const c = tileCount(o, tx, ty); if (c > idxBudget) { left.add(k); stats.idxDeferred++; continue; }
+      const slot = allocSlot(); if (slot < 0) { left.add(k); continue; }
+      idxBudget -= c;
+      syncJobs.push({ key: k, o, tx, ty, slot, rev: revision, sync: true }); syncKeys.add(k);
+      cache.set(k, { o, tx, ty, slot, rev: revision, lastUsed: frameNo });
+    }
+    urgent = left;
+  }
+  const want = (o, tx, ty, prio) => { const k = keyOf(o, tx, ty); const w = wanted.get(k); if (!w || w.prio > prio) wanted.set(k, { o, tx, ty, prio }); };
+  // couverture d'une zone K (monde, incluse dans la vue) par les tuiles d'octave, chaque portion découpée à K
+  function coverOct(K, request) {
+    const a0 = Math.floor(K[0] / T), a1 = Math.floor((K[2] - 1e-12) / T), b0 = Math.floor(K[1] / T), b1 = Math.floor((K[3] - 1e-12) / T);
+    for (let ty = b0; ty <= b1; ty++) for (let tx = a0; tx <= a1; tx++) {
+      const prio = Math.hypot(tx - ccx, ty - ccy);
+      const x0 = Math.max(tx * T, K[0]), y0 = Math.max(ty * T, K[1]), x1 = Math.min((tx + 1) * T, K[2]), y1 = Math.min((ty + 1) * T, K[3]);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const ax = clipArea(x0, y0, x1, y1);
+      const t0 = cache.get(keyOf(o0, tx, ty));
+      const cell = { tx, ty, x0, y0, x1, y1, state: 0 };
+      if (t0) { pushInst(t0, x0, y0, x1, y1, 0); areas.aL0 += ax; cells.push(cell); continue; }
+      if (request) { if (gest) want(o0 - 1, tx >> 1, ty >> 1, prio); else want(o0, tx, ty, prio); }
+      let done = false;
+      for (let up = 1; up <= 3 && !done; up++) {
+        const p = cache.get(keyOf(o0 - up, tx >> up, ty >> up));
+        if (p) { const st = (up === 1 && mode === "lproto") ? 1 : 2; pushInst(p, x0, y0, x1, y1, st); if (st === 1) areas.aLproto += ax; else areas.aFallback += ax; cell.state = st; done = true; }
+      }
+      if (!done) {   // enfants : aire comptée quart par quart (découpée par la zone)
+        let got = 0; const Tc = T / 2;
+        for (let q = 0; q < 4; q++) {
+          const cx = tx * 2 + (q & 1), cy = ty * 2 + (q >> 1);
+          const qa = Math.max(cx * Tc, x0), qb = Math.max(cy * Tc, y0), qc = Math.min((cx + 1) * Tc, x1), qd = Math.min((cy + 1) * Tc, y1);
+          if (qc <= qa || qd <= qb) continue;
+          const aq = clipArea(qa, qb, qc, qd), c = cache.get(keyOf(o0 + 1, cx, cy));
+          if (c) { pushInst(c, qa, qb, qc, qd, 2); areas.aFallback += aq; got++; } else areas.aHole += aq;
+        }
+        cell.state = got ? 2 : 3;
+      }
+      cells.push(cell);
+    }
+  }
+  // À l'arrêt : niveau exact (créé si besoin), tuiles exactes composées texel à texel ; une tuile exacte absente est demandée et sa zone
+  // couverte par les tuiles d'octave. Pendant un geste, un niveau exact de même échelle et même phase (déplacement entier ou pan pur calé)
+  // reste utilisé là où ses tuiles sont en cache.
+  const L = exactUsable() ? exactLevel(live && !moving) : null;
+  let syncExact = 0;
+  if (L) {
+    const TE = INNER / L.S, e0 = Math.floor((wx0 - L.ax) * L.S / INNER + 1e-6), e1 = Math.floor((wx1 - L.ax) * L.S / INNER - 1e-6);
+    const f0 = Math.floor((wy0 - L.ay) * L.S / INNER + 1e-6), f1 = Math.floor((wy1 - L.ay) * L.S / INNER - 1e-6), ecx = (e0 + e1) / 2, ecy = (f0 + f1) / 2;
+    for (let ey = f0; ey <= f1; ey++) for (let ex = e0; ex <= e1; ex++) {
+      const x0 = L.ax + ex * TE, y0 = L.ay + ey * TE, x1 = L.ax + (ex + 1) * TE, y1 = L.ay + (ey + 1) * TE;
+      const K = [Math.max(x0, wx0), Math.max(y0, wy0), Math.min(x1, wx1), Math.min(y1, wy1)];
+      if (K[2] <= K[0] || K[3] <= K[1]) continue;
+      const k = keyOf(L.id, ex, ey); let t = cache.get(k);
+      if (!t && panMode && live && syncExact < MAX_SYNC_EXACT && syncJobs.length < MAX_JOBS_ENCODED - 1 && !inflight.has(k) && !syncKeys.has(k)) {
+        const c = tileCount(L.id, ex, ey), slot = c <= idxBudget ? allocSlot() : -1;   // bande entrante d'un pan pur : tuile exacte dans la frame
+        if (slot >= 0) {
+          idxBudget -= c; syncExact++; queue.delete(k);
+          syncJobs.push({ key: k, o: L.id, tx: ex, ty: ey, slot, rev: revision, sync: true }); syncKeys.add(k);
+          t = { o: L.id, tx: ex, ty: ey, slot, rev: revision, lastUsed: frameNo }; cache.set(k, t);
+        }
+      }
+      if (t) { pushInst(t, K[0], K[1], K[2], K[3], 4); const a = clipArea(...K); areas.aExact += a; areas.aL0 += a; cells.push({ x0: K[0], y0: K[1], x1: K[2], y1: K[3], state: 4 }); continue; }
+      if (!moving) want(L.id, ex, ey, Math.hypot(ex - ecx, ey - ecy));
+      coverOct(K, moving);
+    }
+    // tuiles d'octave gardées pour le prochain geste : demandées après les exactes (priorité basse)
+    if (!moving) for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!cache.has(keyOf(o0, tx, ty))) want(o0, tx, ty, 1e3 + Math.hypot(tx - ccx, ty - ccy));
+  } else coverOct([wx0, wy0, wx1, wy1], true);
+  // file : annule les demandes plus visibles, ajoute les nouvelles, puis dispatch borné (tuiles, en vol, index)
+  if (live) {
+    for (const k of queue.keys()) if (!wanted.has(k)) { queue.delete(k); stats.cancelled++; }
+    for (const [k, w] of wanted) if (!queue.has(k)) queue.set(k, w); else queue.get(k).prio = w.prio;
+  }
+  const asyncJobs = [];
+  if (live) {
+    const pend = [...queue.entries()].filter(([k]) => !inflight.has(k) && !syncKeys.has(k) && !levelDead(parseKey(k)[0])).sort((a, b) => a[1].prio - b[1].prio);
+    for (const [k, w] of pend) {
+      if (asyncJobs.length + syncJobs.length >= MAX_TILES_PER_FRAME || inflight.size >= MAX_INFLIGHT) break;
+      const c = tileCount(w.o, w.tx, w.ty); if (c > idxBudget) { stats.idxDeferred++; break; }
+      const slot = allocSlot(); if (slot < 0) break;
+      idxBudget -= c;
+      const j = { key: k, o: w.o, tx: w.tx, ty: w.ty, slot, rev: revision, done: false, stale: false };
+      if (inflight.has(k)) stats.dupKeys++;
+      inflight.set(k, j); queue.delete(k); asyncJobs.push(j);
+    }
+  }
+  const ts = live && hasTS ? {} : null;
+  const r = rasterJobs(enc, [...syncJobs, ...asyncJobs], ts);
+  // composite
+  if (nInst) device.queue.writeBuffer(G.instBuf, 0, G.instCPU, 0, nInst * 12);
+  device.queue.writeBuffer(G.scrBuf, 0, new Float32Array([cam.W, cam.H, 0, 0]));
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: SCENE_BG[0], g: SCENE_BG[1], b: SCENE_BG[2], a: 1 }, storeOp: "store" }] };
+  if (ts) { desc.timestampWrites = ts.begun ? { querySet: G.qs, endOfPassWriteIndex: 1 } : { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }; }
+  const p = enc.beginRenderPass(desc);
+  if (nInst) { p.setPipeline(G.compPipe[fmt]); p.setBindGroup(0, G.compBG[fmt]); p.draw(6, nInst); }
+  p.end();
+  if (live) lastDisplayed = displayed;
+  const tot = Math.max(1e-30, (wx1 - wx0) * (wy1 - wy0));
+  for (const a in areas) areas[a] /= tot;
+  return { asyncBatch: asyncJobs, tilesRaster: syncJobs.length + asyncJobs.length, instRaster: r.inst, areas, cells, o0, T, tsUsed: !!ts,
+           settled: areas.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 };
+}
+
+// ------------------------------------------------------------ passe écran : traits d'épaisseur écran à la caméra exacte
+// Cible : texture de surcouche (prémultipliée) mise en cache tant que caméra, révision écran et défaut ne changent pas ; puis
+// fusion au-dessus du composite. Les traits écran ne sont donc jamais figés à la densité d'une octave.
+function collectScreen(x0, y0, x1, y1) {
+  const mg = (scene.maxScreenW * cam.dpr / 2 + 1.5) / cam.S;
+  const n = collect(bvhS, x0 - mg, y0 - mg, x1 + mg, y1 + mg, G.ovIdxCPU, 0);
+  G.ovIdxCPU.subarray(0, n).sort();
+  device.queue.writeBuffer(G.ovIdxBuf, 0, G.ovIdxCPU, 0, Math.max(1, n));
+  return n;
+}
+function writeJob(slot, vals) { const u = slot * G.uAlign / 4; G.jobCPU.fill(0, u, u + 12); G.jobCPU.set(vals, u); device.queue.writeBuffer(G.jobBuf, slot * G.uAlign, G.jobCPU, u, 12); }
+function encodeOverlay(enc, view, fmt) {
+  const W = cam.W, H = cam.H;
+  if (!G.ovTex || G.ovW !== W || G.ovH !== H) {
+    G.ovTex?.destroy();
+    G.ovTex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    G.ovW = W; G.ovH = H; G.ovKey = ""; G.ovView = G.ovTex.createView();
+    G.blitBG = {}; for (const f in G.blitPipe) G.blitBG[f] = device.createBindGroup({ layout: G.blitPipe[f].getBindGroupLayout(0), entries: [{ binding: 0, resource: G.ovView }] });
+  }
+  const key = [cam.cx, cam.cy, cam.S, W, H, cam.dpr, screenRev, bug].join("|");
+  if (key !== G.ovKey) {
+    const [x0, y0, x1, y1] = worldRect();
+    const n = collectScreen(x0, y0, x1, y1);
+    writeJob(MAX_JOBS_ENCODED + 1, [x0, y0, cam.S, screenK(cam.S), W, H, 0.5, 1]);
+    const p = enc.beginRenderPass({ colorAttachments: [{ view: G.ovView, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 0 }, storeOp: "store" }] });
+    if (n) { p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, G.rasterBGov, [(MAX_JOBS_ENCODED + 1) * G.uAlign]); p.draw(6, n); }
+    p.end();
+    G.ovKey = key; work.overlay_renders++; work.overlay_nodes += n;
+  }
+  const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "load", storeOp: "store" }] });
+  p.setPipeline(G.blitPipe[fmt]); p.setBindGroup(0, G.blitBG[fmt]); p.draw(3); p.end();
+}
+
+// ------------------------------------------------------------ chemin direct (référence) : monde dans l'ordre z, puis traits écran
+function encodeDirect(enc, view, fmt, live) {
+  const [x0, y0, x1, y1] = worldRect(), S = cam.S, mg = 1.5 / S;
+  G.idxCPU[0] = 0;
+  let end = collect(bvhW, x0 - mg, y0 - mg, x1 + mg, y1 + mg, G.idxCPU, 1); if (end < 0) { end = 1; stats.idxDeferred++; }
+  G.idxCPU.subarray(1, end).sort();
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  writeJob(MAX_JOBS_ENCODED, [x0, y0, S, screenK(S), cam.W, cam.H, 0.5, 1]);   // calé au pixel, comme les tuiles exactes
+  const nS = collectScreen(x0, y0, x1, y1);
+  writeJob(MAX_JOBS_ENCODED + 1, [x0, y0, S, screenK(S), cam.W, cam.H, 0.5, 1]);
+  const ts = live && hasTS;
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] };
+  if (ts) desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+  const p = enc.beginRenderPass(desc);
+  p.setPipeline(G.rasterPipe[fmt]);
+  p.setBindGroup(0, G.rasterBG, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0);
+  if (nS) { p.setBindGroup(0, G.rasterBGov, [(MAX_JOBS_ENCODED + 1) * G.uAlign]); p.draw(6, nS, 0, 0); }
+  p.end();
+  if (live) G.ovKey = "";   // la surcouche n'est plus à jour pour la piste tuilée
+  return { asyncBatch: [], tilesRaster: 0, instRaster: end + nS, areas: { aL0: 1, aLproto: 0, aFallback: 0, aHole: 0 }, cells: null, tsUsed: ts, settled: true };
+}
+
+// ============================================================ couche outils (chrome) : canvas 2D séparé
+const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad"];
+function drawChrome(info) {
+  const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
+  const [wx0, wy0, wx1, wy1] = worldRect(), S = cam.S;
+  if (overlay && info.cells) {
+    const cs = getComputedStyle(document.documentElement);
+    c2.lineWidth = Math.max(1, dpr);
+    for (const c of info.cells) {
+      const col = cs.getPropertyValue(STATE_VAR[c.state]).trim();
+      const x = (c.x0 - wx0) * S, y = (c.y0 - wy0) * S, w = (c.x1 - c.x0) * S, h = (c.y1 - c.y0) * S;
+      c2.strokeStyle = col; c2.globalAlpha = 0.9; c2.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (c.state) { c2.fillStyle = col; c2.globalAlpha = 0.16; c2.fillRect(x, y, w, h); }
+    }
+    c2.globalAlpha = 1;
+  }
+  // violations DRC visibles (marqueurs), quand la carte est dans la vue et à un zoom où elles se distinguent
+  if (wx1 > BOARD.x0 && wx0 < BOARD.x1 && wy1 > BOARD.y0 && wy0 < BOARD.y1 && S > homeScale() * 0.9) {
+    c2.strokeStyle = "#ff3b30"; c2.lineWidth = 1.5 * dpr; let drawn = 0;
+    for (const k of drc.pairs) {
+      if (drawn > 600) break;
+      const i = Math.floor(k / PK), j = k - i * PK, a = rectOf(i), b = rectOf(j);
+      const x = ((a.x0 + a.x1 + b.x0 + b.x1) / 4 - wx0) * S, y = ((a.y0 + a.y1 + b.y0 + b.y1) / 4 - wy0) * S;
+      if (x < -10 || y < -10 || x > cam.W + 10 || y > cam.H + 10) continue;
+      c2.beginPath(); c2.arc(x, y, 5 * dpr, 0, TAU); c2.stroke(); drawn++;
+    }
+  }
+  if (hover && hover.snap) {
+    const x = (hover.snap.x - wx0) * S, y = (hover.snap.y - wy0) * S, r = 6 * dpr;
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = 2 * dpr; c2.strokeRect(x - r, y - r, 2 * r, 2 * r);
+  }
+}
+
+// ============================================================ captures et oracle image
+// Capture « tuilé » = image affichée (composite L0 + passe écran en cache) ; « direct » = référence (rendu direct du modèle).
+async function capture(kind) {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const buf = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder(); let info;
+  if (kind === "tiled") { info = encodeTiled(enc, tex.createView(), "rgba8unorm", performance.now(), false); if (!screenInTiles) encodeOverlay(enc, tex.createView(), "rgba8unorm"); }
+  else { info = encodeDirect(enc, tex.createView(), "rgba8unorm", false); }
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const data = new Uint8Array(buf.getMappedRange()).slice();
+  buf.unmap(); buf.destroy(); tex.destroy();
+  return { data, W, H, bpr, info };
+}
+// capture de la prochaine frame présentée (canal BGRA éventuel remis en RGBA) et de sa vue monde
+let captureReq = null;
+const captureNext = () => new Promise((resolve) => { captureReq = { resolve: (c, px) => {
+  if (c.fmt.startsWith("bgra")) for (let i = 0; i < px.length; i += 4) { const t = px[i]; px[i] = px[i + 2]; px[i + 2] = t; }
+  resolve({ data: px, W: c.W, H: c.H, bpr: c.bpr, view: c.view }); } }; });
+function diffImages(A, B) {
+  let bad = 0, sum = 0, maxd = 0, ndiff = 0; const W = A.W, H = A.H;
+  for (let y = 0; y < H; y++) { const row = y * A.bpr; for (let x = 0; x < W; x++) { const o = row + x * 4;
+    const d = Math.max(Math.abs(A.data[o] - B.data[o]), Math.abs(A.data[o + 1] - B.data[o + 1]), Math.abs(A.data[o + 2] - B.data[o + 2]));
+    sum += d; if (d) ndiff++; if (d > 48) bad++; if (d > maxd) maxd = d; } }
+  return { ratio: bad / (W * H), mean: sum / (W * H), maxd, ndiff };
+}
+// Référence hors moteur : rendu direct d'un buffer de nœuds arbitraire (état cloné + effet attendu calculé par l'oracle), sans BVH
+// ni tableaux du moteur. keep(id) décide de la visibilité. Culling linéaire sur les boîtes du buffer de référence, ordre de peinture
+// identique au chemin direct : fond, traits monde dans l'ordre des ids, puis traits écran à la caméra exacte (sk = dpr).
+async function renderData(data, geo, keep) {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256, N = data.length / 12 - 1, [x0, y0, x1, y1] = worldRect();
+  const mw = 1.5 / cam.S, ms = (scene.maxScreenW * cam.dpr / 2 + 1.5) / cam.S, wl = [0], sl = [];
+  for (let id = 1; id <= N; id++) {
+    if (!keep(id)) continue; const o = id * 12, scr = isScreenKind(data[o + 8]), m = scr ? ms : mw;
+    if (data[o + 2] < x0 - m || data[o] > x1 + m || data[o + 3] < y0 - m || data[o + 1] > y1 + m) continue;
+    (scr ? sl : wl).push(id);
+  }
+  const idx = Uint32Array.from([...wl, ...sl]);
+  const mk = (arr, usage) => { const b = device.createBuffer({ size: Math.max(16, arr.byteLength), usage: usage | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(b, 0, arr); return b; };
+  const nb = mk(data, GPUBufferUsage.STORAGE), gb = mk(geo, GPUBufferUsage.STORAGE), ib = mk(idx, GPUBufferUsage.STORAGE);
+  const ub = mk(new Float32Array([x0, y0, cam.S, cam.dpr, W, H, 0.5, 1, 0, 0, 0, 0, 0, 0, 0, 0]), GPUBufferUsage.UNIFORM);   // calé au pixel
+  const bg = device.createBindGroup({ layout: G.rasterBGL, entries: [{ binding: 0, resource: { buffer: nb } }, { binding: 1, resource: { buffer: ib } },
+    { binding: 2, resource: { buffer: ub, size: 48 } }, { binding: 3, resource: { buffer: gb } }] });
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const out = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder();
+  const p = enc.beginRenderPass({ colorAttachments: [{ view: tex.createView(), loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+  p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, bg, [0]); p.draw(6, idx.length); p.end();
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: out, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await out.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(out.getMappedRange()).slice(); out.unmap();
+  [nb, gb, ib, ub, out].forEach((b) => b.destroy()); tex.destroy();
+  return { data: px, W, H, bpr, n: idx.length };
+}
+// Écart strict entre deux rendus directs (moteur avec BVH contre référence sans BVH) : même rastériseur, pas de réduction de tuiles,
+// donc aucun pixel au-delà de 48/255 n'est attendu ; tolérance 0,01 % (≈ 96 px) pour l'ordre des fragments.
+const REF_STRICT = 1e-4;
+// nœuds dont les 12 floats ou la géométrie diffèrent entre le modèle du moteur et le modèle de référence
+function modelDiff(dRef, gRef) {
+  const d = scene.data, g = scene.geo; let n = 0;
+  for (let id = 1; id <= scene.N; id++) {
+    let bad = false; const o = id * 12, q = id * 4;
+    for (let c = 0; c < 12 && !bad; c++) if (d[o + c] !== dRef[o + c]) bad = true;
+    for (let c = 0; c < 4 && !bad; c++) if (g[q + c] !== gRef[q + c]) bad = true;
+    if (bad) n++;
+  }
+  return n;
+}
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+async function frames(n) { for (let i = 0; i < n; i++) await nextFrame(); }
+function isSettled() { return !!tele.last && (mode === "direct" || (tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 && urgent.size === 0)); }
+async function settle(max = 1200) { let ok = 0; for (let i = 0; i < max; i++) { await nextFrame(); if (isSettled()) { if (++ok >= 2) return true; } else ok = 0; } return false; }
+async function runOracle() {
+  const saved = mode; setMode("l0"); await settle();
+  const A = await capture("tiled"), B = await capture("direct"); setMode(saved);
+  const d = diffImages(A, B);
+  return { ...d, holes: A.info.areas.aHole, l0: A.info.areas.aL0, pass: d.ratio < 0.005 && A.info.areas.aHole === 0 };
+}
+function showOracle(o, el) {
+  el.className = "verdict " + (o.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${o.pass ? "Conforme" : "Non conforme"}</b> à la tolérance provisoire. ${(o.ratio * 100).toFixed(3)} % des pixels au-delà de 48/255, écart moyen ${o.mean.toFixed(2)}/255, max ${o.maxd}/255, aire en L0 ${(o.l0 * 100).toFixed(1)} %, trous ${(o.holes * 100).toFixed(1)} %.`;
+}
+
+// ============================================================ tests UC-C1..C3
+let testBusy = false;
+const DEF_LABEL = { "": "aucun", invalAll: "invalider tout le cache", nbrScreen: "masque aussi le calque écran voisin", frozen: "épaisseur écran figée à l'octave 0",
+  snap1: "accroche : extrémités d'un seul calque", bilinOct: "composition bilinéaire de l'octave", panfrac: "pan non calé", hlColor: "mauvaise couleur de surlignage", dyPlus: "piste déplacée de dy + 0,1 mm" };
+const pct = (v) => (v * 100).toFixed(3) + " %";
+async function prepareTest() {
+  screenInTiles = false;
+  if (highlighted >= 0) setNetHighlight(highlighted, false);
+  for (const L of scene.layers) if (!L.visible) setLayerVisible(L.idx, true);
+  setMode("l0"); resetCache(); G.ovKey = "";
+  await frames(1);
+}
+function mostLoadedLayer() { let b = 0; for (const L of scene.layers) if (L.idx < 30 && L.end - L.start > scene.layers[b].end - scene.layers[b].start) b = L.idx; return b; }
+// centre de la vue ×4 qui mêle le plus de tuiles touchées et non touchées par le calque (pour que (b) soit discriminant)
+function pickC1Center(l) {
+  const L = scene.layers[l], S = homeScale() * 4, o = octaveOf(S), T = tileWorld(o), occ = new Set(), d = scene.data;
+  for (let id = L.start; id < L.end; id++) {
+    if (!inTiles(id)) continue; const q = id * 12;
+    const ax = Math.floor(d[q] / T), bx = Math.floor(d[q + 2] / T), ay = Math.floor(d[q + 1] / T), by = Math.floor(d[q + 3] / T);
+    if ((bx - ax + 1) * (by - ay + 1) > 64) continue;
+    for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) occ.add(x + ":" + y);
+  }
+  let best = [0.5, 0.5], bs = -1; const hw = cam.W / S / 2, hh = cam.H / S / 2;
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const cx = 0.2 + 0.6 * i / 8, cy = 0.2 + 0.6 * j / 8; let t = 0, u = 0;
+    for (let y = Math.floor((cy - hh) / T); y <= Math.floor((cy + hh) / T); y++) for (let x = Math.floor((cx - hw) / T); x <= Math.floor((cx + hw) / T); x++) (occ.has(x + ":" + y) ? t++ : u++);
+    if (Math.min(t, u) > bs) { bs = Math.min(t, u); best = [cx, cy]; }
+  }
+  return best;
+}
+// oracle (b) : une tuile est touchée par le calque si un nœud du calque (rendu dans les tuiles) a une boîte qui intersecte le carré
+// de la tuile avec la marge AA. Requête BVH sur la tuile, indépendante du parcours des nœuds du calque fait par l'invalidation.
+function tileTouchedByLayer(k, l) {
+  const [o, tx, ty] = parseKey(k), T = tileWorld(o), mg = 2 / tileDensity(o), L = scene.layers[l], bx = tileOx(o) + tx * T, by = tileOy(o) + ty * T;
+  const buf = new Uint32Array(Math.max(16, bvhW.query(bx - mg, by - mg, bx + T + mg, by + T + mg, null, 0)));
+  const n = bvhW.query(bx - mg, by - mg, bx + T + mg, by + T + mg, buf, 0);
+  for (let i = 0; i < n; i++) { const id = buf[i]; if (id >= L.start && id < L.end && tileIntersects(o, tx, ty, rectOf(id))) return true; }
+  return false;
+}
+async function testC1() {
+  const checks = [], num = {};
+  const l = mostLoadedLayer(), L = scene.layers[l];
+  num.layer = L.name; num.layerNodes = L.end - L.start;
+  const [cx, cy] = pickC1Center(l); setCamera(cx, cy, homeScale() * 4);
+  resetCache(); const s0 = await settle();
+  const I0 = await capture("tiled");
+  const keys0 = [...cache.keys()];
+  const D0 = scene.data.slice(), G0 = scene.geo.slice(), vis0 = layerVis.slice();   // état cloné avant l'opération
+  const t0 = performance.now();
+  const inv = setLayerVisible(l, false);
+  num.hideMs = performance.now() - t0;
+  const s1 = await settle();
+  const A = await capture("tiled"), B = await capture("direct");
+  const dAB = diffImages(A, B), d0A = diffImages(I0, A);
+  // référence hors moteur : copie initiale, ids du calque exclus, visibilité des autres calques figée avant l'opération
+  const R = await renderData(D0, G0, (id) => vis0[scene.layer[id]] && (id < L.start || id >= L.end)), dAR = diffImages(A, R), dBR = diffImages(B, R);
+  let visBad = 0; for (const M of scene.layers) if (layerVis[M.idx] !== (M.idx === l ? 0 : vis0[M.idx])) visBad++;
+  checks.push({ k: "a", ok: s0 && s1 && dAR.ratio < 0.005 && dBR.ratio < REF_STRICT && dAB.ratio < 0.005 && A.info.areas.aHole === 0 && d0A.ndiff > 0 && visBad === 0,
+    txt: `calque ${L.name} (${fr(num.layerNodes)} nœuds) masqué : contre la référence hors moteur (copie initiale sans le calque), image tuilée ${pct(dAR.ratio)} de pixels > 48/255 (max ${dAR.maxd}), rendu direct du moteur ${pct(dBR.ratio)} (tolérance 0,01 %) ; cohérence tuilé/direct ${pct(dAB.ratio)} ; calques à visibilité inattendue ${visBad} ; trous ${pct(A.info.areas.aHole)}, ${fr(d0A.ndiff)} pixels changés par le masquage` });
+  num.refRatio = dAR.ratio; num.refDirectRatio = dBR.ratio; num.refBadPx = Math.round(dAR.ratio * A.W * A.H); num.visBad = visBad;
+  const touched = new Set(keys0.filter((k) => tileTouchedByLayer(k, l))), invSet = new Set(inv);
+  const extra = inv.filter((k) => !touched.has(k)).length, missed = [...touched].filter((k) => !invSet.has(k)).length, untouched = keys0.length - touched.size;
+  checks.push({ k: "b", ok: inv.length > 0 && extra === 0 && untouched > 0,
+    txt: `${inv.length} tuiles invalidées sur ${keys0.length} en cache ; ${touched.size} touchées par le calque (oracle), ${untouched} non touchées ; invalidées hors oracle : ${extra} ; touchées non invalidées : ${missed}` });
+  const t1 = performance.now();
+  setLayerVisible(l, true); num.showMs = performance.now() - t1;
+  const s2 = await settle();
+  const I2 = await capture("tiled"), d02 = diffImages(I0, I2);
+  checks.push({ k: "c", ok: s2 && d02.ndiff === 0, txt: `réaffiché : ${fr(d02.ndiff)} pixels différents de l'image initiale (écart max ${d02.maxd}/255)` });
+  Object.assign(num, { invalidated: inv.length, cached: keys0.length, touched: touched.size, untouched, extra, missed, oracleRatio: dAB.ratio, diffRestore: d02.ndiff });
+  return { checks, numbers: num, perf: `masquage ${num.hideMs.toFixed(1)} ms, réaffichage ${num.showMs.toFixed(1)} ms (cible 16 ms, à calibrer)` };
+}
+// mesure d'épaisseur : intégrale de couverture sur un profil perpendiculaire de 25 px, fond estimé aux bords du profil
+function profileWidth(img, sx, sy, horiz, ink) {
+  const HW = 12, W = img.W, H = img.H, v = [];
+  const px = (x, y) => { x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y)); const o = y * img.bpr + x * 4; return img.data[o] + img.data[o + 1] + img.data[o + 2]; };
+  if (horiz) { const x = Math.floor(sx), yc = Math.floor(sy); for (let y = yc - HW; y <= yc + HW; y++) v.push(px(x, y)); }
+  else { const y = Math.floor(sy), xc = Math.floor(sx); for (let x = xc - HW; x <= xc + HW; x++) v.push(px(x, y)); }
+  const bg = (v[0] + v[1] + v[v.length - 1] + v[v.length - 2]) / 4, fg = ink;
+  if (bg - fg < 60) return Infinity;   // trait plus large que la fenêtre de 25 px : épaisseur saturée, écart infini
+  let s = 0; for (const x of v) s += (bg - x) / (bg - fg);
+  return s;
+}
+function measureFixtures(img, z) {
+  const k = Math.max(0, Math.min(FIX.sets - 1, Math.floor(Math.log2(z) + 1e-9)));
+  const [wx0, wy0] = worldRect(), S = cam.S, ink = hex(FIX.ink).reduce((a, c) => a + Math.round(c * 255), 0), out = [];
+  for (const f of scene.fixtures) {
+    if (f.k !== k) continue;
+    const exp = f.screen ? f.w * cam.dpr : f.w * S; let errMax = 0, sum = 0;
+    for (const t of [-0.4, -0.2, 0, 0.2, 0.4]) {
+      const along = f.c + t * f.a;
+      const m = f.dir === "h" ? profileWidth(img, (along - wx0) * S, (f.pos - wy0) * S, true, ink) : profileWidth(img, (f.pos - wx0) * S, (along - wy0) * S, false, ink);
+      sum += m; errMax = Math.max(errMax, Math.abs(m - exp));
+    }
+    out.push({ k, dir: f.dir, screen: f.screen, w: f.w, exp, meas: sum / 5, errMax });
+  }
+  return out;
+}
+// ------------------------------------------------------------ netteté des traits (repris du check UC-S3 (e) de canvas-gpu-grid.html)
+// Fixtures d'épaisseur du palier (traits horizontaux et verticaux, monde et écran), 5 profils de 25 px chacune : pixels « partiels »
+// = à plus de EDGE_PURE/255 du fond (bouts du profil) et de l'encre. Un trait calé au pixel d'épaisseur entière n'en a aucun, sinon un
+// seul ; la réduction d'une octave en donne 2 à 4. Écart max contre la référence hors moteur sur toute l'image (traits monde,
+// hachures, arcs, traits écran) : ≤ EDGE_TOL/255.
+const EDGE_TOL = 8, EDGE_PURE = 4;
+function edgeFixtures(img, ref, z) {
+  const k = Math.max(0, Math.min(FIX.sets - 1, Math.floor(Math.log2(z) + 1e-9))), [wx0, wy0] = worldRect(), S = cam.S, ink = hex(FIX.ink).map((c) => Math.round(c * 255));
+  const st = { n: 0, part: 0, partMax: 0, refPart: 0, refPartMax: 0, worldPartMax: 0, devMax: 0 };
+  const prof = (im, sx, sy, horiz) => {
+    const v = []; for (let q = -12; q <= 12; q++) { const x = horiz ? Math.floor(sx) : Math.floor(sx) + q, y = horiz ? Math.floor(sy) + q : Math.floor(sy); if (x < 0 || y < 0 || x >= im.W || y >= im.H) return null; const o = y * im.bpr + x * 4; v.push([im.data[o], im.data[o + 1], im.data[o + 2]]); }
+    return v;
+  };
+  const dd = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+  const partial = (v) => { const bg = v[0]; let n = 0; for (const p of v) if (dd(p, bg) > EDGE_PURE && dd(p, ink) > EDGE_PURE) n++; return n; };
+  for (const f of scene.fixtures) {
+    if (f.k !== k) continue;
+    for (const t of [-0.4, -0.2, 0, 0.2, 0.4]) {
+      const along = f.c + t * f.a, sx = f.dir === "h" ? (along - wx0) * S : (f.pos - wx0) * S, sy = f.dir === "h" ? (f.pos - wy0) * S : (along - wy0) * S;
+      const a = prof(img, sx, sy, f.dir === "h"), b = prof(ref, sx, sy, f.dir === "h"); if (!a || !b || dd(b[0], b[24]) > EDGE_PURE) continue;
+      const pa = partial(a), pb = partial(b); st.n++; st.part += pa; st.refPart += pb; st.partMax = Math.max(st.partMax, pa); st.refPartMax = Math.max(st.refPartMax, pb);
+      if (!f.screen) st.worldPartMax = Math.max(st.worldPartMax, pa);
+    }
+  }
+  for (let y = 0; y < img.H; y++) for (let x = 0; x < img.W; x++) {
+    const o = y * img.bpr + x * 4, e = Math.max(Math.abs(img.data[o] - ref.data[o]), Math.abs(img.data[o + 1] - ref.data[o + 1]), Math.abs(img.data[o + 2] - ref.data[o + 2]));
+    if (e > st.devMax) { st.devMax = e; st.devAt = [x, y, Array.from(img.data.subarray(o, o + 3)), Array.from(ref.data.subarray(o, o + 3))]; }
+    if (e > EDGE_TOL) st.devN = (st.devN || 0) + 1;
+  }
+  st.partMean = st.part / Math.max(1, st.n); st.refPartMean = st.refPart / Math.max(1, st.n);
+  st.ok = st.n >= 20 && st.devMax <= EDGE_TOL && st.partMax <= st.refPartMax && st.partMean <= st.refPartMean + 0.05 && st.refPartMax <= 1;
+  return st;
+}
+const sharpTxt = (e) => `×${e.z.toFixed(0)} (D/S ${e.DsurS.toFixed(2)}) : ${e.n} profils, pixels partiels moy. ${e.partMean.toFixed(2)} / max ${e.partMax} (traits monde ${e.worldPartMax} ; réf. ${e.refPartMean.toFixed(2)} / ${e.refPartMax}), écart max image ${e.devMax}/255 (tolérance ${EDGE_TOL}), aire exacte ${(e.exact * 100).toFixed(1)} %, arrêt : ${e.cost.exact} tuiles exactes, ${e.cost.oct} d'octave`;
+// (e) pan pur : vue ×8 sur la carte PCB (traits fins, pastilles), 48 pas fractionnaires (−7,37 ; +2,91 px) à zoom constant, comme un
+// glisser. Toutes les frames : 0 L_proto, 0 repli, 0 trou, 100 % tuiles exactes ; tuiles rastérisées = tuiles exactes entrantes (oracle) ;
+// frame présentée au milieu = référence hors moteur à la caméra d'affichage ; fin du pan : caméra calée, niveau gardé, 0 tuile exacte.
+async function panCheck() {
+  const S0 = homeScale() * 8; setCamera((BOARD.x0 + BOARD.x1) / 2 + 0.37 / S0, (BOARD.y0 + BOARD.y1) / 2 + 0.23 / S0, S0);
+  const s0 = await settle();
+  let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S) L = x;
+  const keys0 = new Set([...cache.keys()].filter((k) => L && k.startsWith(L.id + ":")));
+  const recs = []; frameHook = (r) => recs.push(r); rasterLog = [];
+  const N = 48, mid = 24, ex0 = stats.panEndSnaps, dpr = cam.dpr; let mid1 = null, phase = NaN, nPan = 0;
+  try {
+    testGesture = true;
+    for (let k = 1; k <= N; k++) {
+      cam.cx += 7.37 * dpr / cam.S; cam.cy -= 2.91 * dpr / cam.S;
+      if (k === mid) {
+        const cap = await captureNext(), sv = [cam.cx, cam.cy], [vx0, vy0, vx1, vy1] = cap.view;
+        if (L) { const fx0 = (L.ax - vx0) * cam.S, fy0 = (L.ay - vy0) * cam.S; phase = Math.max(Math.abs(fx0 - Math.round(fx0)), Math.abs(fy0 - Math.round(fy0))); }
+        cam.cx = (vx0 + vx1) / 2; cam.cy = (vy0 + vy1) / 2;   // référence à la caméra d'affichage (lue avant le premier await)
+        const pr = renderData(scene.data.slice(), scene.geo.slice(), (id) => layerVis[scene.layer[id]]);
+        cam.cx = sv[0]; cam.cy = sv[1]; const R = await pr; mid1 = diffImages(cap, R);
+      } else await nextFrame();
+    }
+    testGesture = false; nPan = rasterLog.length;
+    const s1 = await settle(), after = rasterLog.slice(nPan), pan = recs.filter((r) => r.pan);
+    const exp = new Set(); let fracMax = 0;
+    if (L) for (const r of pan) {
+      const wx0 = r.dcx - cam.W / 2 / cam.S, wy0 = r.dcy - cam.H / 2 / cam.S, fxx = (L.ax - wx0) * cam.S, fyy = (L.ay - wy0) * cam.S, sx = Math.round(fxx), sy = Math.round(fyy);
+      fracMax = Math.max(fracMax, Math.abs(fxx - sx), Math.abs(fyy - sy));
+      for (let ey = Math.floor(-sy / INNER); ey <= Math.floor((cam.H - 1 - sy) / INNER); ey++) for (let ex = Math.floor(-sx / INNER); ex <= Math.floor((cam.W - 1 - sx) / INNER); ex++) { const k = keyOf(L.id, ex, ey); if (!keys0.has(k)) exp.add(k); }
+    }
+    const during = rasterLog.slice(0, nPan), got = new Set(during), octave = during.filter((k) => !L || !k.startsWith(L.id + ":")).length;
+    let missing = 0, extra = 0; for (const k of exp) if (!got.has(k)) missing++; for (const k of got) if (!exp.has(k)) extra++;
+    const bad = pan.filter((r) => r.aLproto > 0 || r.aFallback > 0 || r.aHole > 0 || !(r.aExact > 0.999)).length;
+    const afterExact = after.filter((k) => parseKey(k)[0] >= EXB).length, lvl = exactLevel(false), kept = !!(lvl && L && lvl.id === L.id);
+    const q = { frames: pan.length, all: recs.length, bad, lproto: pan.filter((r) => r.aLproto > 0).length, exact: pan.filter((r) => r.aExact > 0.999).length,
+      rastered: during.length, entering: exp.size, missing, extra, octave, fracMax, phase, mid: mid1, endSnaps: stats.panEndSnaps - ex0, kept, afterExact, afterOct: after.length - afterExact, s0, s1 };
+    q.ok = s0 && s1 && !!L && pan.length >= N - 2 && bad === 0 && missing === 0 && extra === 0 && octave === 0 && exp.size > 0 && fracMax < 1e-6 && !!mid1 && mid1.ratio < REF_STRICT && phase < 1e-6 && kept && afterExact === 0;
+    return q;
+  } finally { testGesture = false; frameHook = null; rasterLog = null; }
+}
+const panTxt = (q) => `pan pur : ${q.frames} frames sur ${q.all}, ${q.lproto} en L_proto, ${q.exact} entièrement en tuiles exactes, ${q.bad} avec L_proto, repli, trou ou octave ; décalage de composition entier (écart max ${q.fracMax.toExponential(1)} px) ; ${q.rastered} tuiles rastérisées = ${q.entering} tuiles exactes entrantes de l'oracle (manquantes ${q.missing}, en trop ${q.extra}, d'octave ${q.octave}) ; milieu du pan contre la référence hors moteur à la caméra d'affichage ${q.mid ? pct(q.mid.ratio) + " (max " + q.mid.maxd + "/255)" : "—"} (tolérance 0,01 %) ; fin : caméra ${q.endSnaps ? "calée" : "NON calée"}, niveau ${q.kept ? "gardé" : "NON gardé"}, ${q.afterExact} tuile(s) exacte(s) et ${q.afterOct} d'octave rastérisées à l'arrêt`;
+async function testC2() {
+  const checks = [], num = { paliers: [] }, sharpRes = [];
+  const home = homeScale(), pal = Array.from({ length: 17 }, (_, i) => 2 ** (i / 2));
+  setCamera(FIX.cx, FIX.cy, home); resetCache(); await settle();
+  let holeMax = 0, nFrames = 0, eScr = 0, eWld = 0, oracleBad = 0, holeSettled = 0, unsettled = 0, oracleMax = 0;
+  frameHook = (rec) => { holeMax = Math.max(holeMax, rec.aHole); nFrames++; };
+  for (let i = 0; i < pal.length; i++) {
+    if (i > 0) { testGesture = true; for (let f = 1; f <= 6; f++) { cam.S = home * pal[i - 1] * (pal[i] / pal[i - 1]) ** (f / 6); await nextFrame(); } testGesture = false; }
+    const ex0 = stats.exactRastered, oc0 = stats.octRastered;
+    if (!(await settle())) unsettled++;
+    const A = await capture("tiled"), B = await capture("direct"), d = diffImages(A, B), m = measureFixtures(A, pal[i]);
+    if (i % 4 === 0) {   // (d) netteté à l'arrêt : image tuilée contre la référence hors moteur (copie du modèle, rendu direct calé)
+      const R = await renderData(scene.data.slice(), scene.geo.slice(), (id) => layerVis[scene.layer[id]]);
+      const e = edgeFixtures(A, R, pal[i]); e.cost = { exact: stats.exactRastered - ex0, oct: stats.octRastered - oc0 }; e.exact = A.info.areas.aExact; e.z = pal[i];
+      e.DsurS = tileDensity(octaveOf(cam.S)) / cam.S; sharpRes.push(e);
+    }
+    const es = Math.max(...m.filter((x) => x.screen).map((x) => x.errMax)), ew = Math.max(...m.filter((x) => !x.screen).map((x) => x.errMax));
+    eScr = Math.max(eScr, es); eWld = Math.max(eWld, ew); oracleMax = Math.max(oracleMax, d.ratio);
+    if (d.ratio >= 0.005) oracleBad++; if (A.info.areas.aHole > 0) holeSettled++;
+    const sd = tileDensity(octaveOf(cam.S)) / cam.S;
+    num.paliers.push({ z: +pal[i].toFixed(3), o: octaveOf(cam.S), DsurS: +sd.toFixed(3), errEcran: +es.toFixed(3), errMonde: +ew.toFixed(3),
+      mesures: m.map((x) => `${x.dir}${x.screen ? "É" : "M"} ${x.exp.toFixed(2)}→${x.meas.toFixed(2)}`).join(" "), oracle: +d.ratio.toFixed(5) });
+  }
+  frameHook = null;
+  // variante écartée, mesurée : traits écran rastérisés dans les tuiles à w texels (clé = octave), sans passe écran
+  screenInTiles = true; setCamera(FIX.cx, FIX.cy, home); resetCache(); await settle();
+  let vMax1 = 0, vMax3 = 0; const variant = [];
+  for (let i = 0; i < pal.length; i++) {
+    cam.S = home * pal[i]; await settle();
+    const A = await capture("tiled"), m = measureFixtures(A, pal[i]).filter((x) => x.screen);
+    const e1 = Math.max(...m.filter((x) => x.w === 1).map((x) => x.errMax)), e3 = Math.max(...m.filter((x) => x.w === 3).map((x) => x.errMax));
+    vMax1 = Math.max(vMax1, e1); vMax3 = Math.max(vMax3, e3); variant.push({ z: +pal[i].toFixed(3), err1: +e1.toFixed(3), err3: +e3.toFixed(3) });
+  }
+  screenInTiles = false; resetCache(); G.ovKey = "";
+  const pn = await panCheck();
+  num.sharp = sharpRes; num.pan = pn;
+  num.variant = variant; num.variantErr1 = vMax1; num.variantErr3 = vMax3; num.errScreen = eScr; num.errWorld = eWld;
+  $("decisionNums").className = "verdict " + (vMax3 > 0.5 && eScr <= 0.5 ? "ok" : "warn");
+  $("decisionNums").innerHTML = `Mesuré sur ${pal.length} paliers : variante « tuiles + clé d'octave » erreur max <b>${vMax1.toFixed(2)} px</b> (trait 1 px) et <b>${vMax3.toFixed(2)} px</b> (trait 3 px) ; passe directe retenue erreur max <b>${eScr.toFixed(2)} px</b>.`;
+  checks.push({ k: "a", ok: eScr <= 0.5 && eWld <= 0.5 && unsettled === 0,
+    txt: `écart max sur ${pal.length} paliers ×1 → ×256 : traits écran ${eScr.toFixed(3)} px, traits monde ${eWld.toFixed(3)} px (tolérance 0,5 px physique ; au palier ×1 : écran ${num.paliers[0].errEcran} px) ; ${unsettled} palier(s) non stabilisé(s)` });
+  checks.push({ k: "b", ok: oracleBad === 0, txt: `image stabilisée contre direct : ${oracleBad} palier(s) hors tolérance, pire ${pct(oracleMax)}` });
+  checks.push({ k: "c", ok: holeMax === 0 && holeSettled === 0, txt: `aire de trou max ${pct(holeMax)} sur ${nFrames} frames de zoom continu, ${holeSettled} palier(s) stabilisé(s) avec trou` });
+  checks.push({ k: "d", ok: sharpRes.length === 5 && sharpRes.every((e) => e.ok), txt: "netteté à l'arrêt : " + sharpRes.map(sharpTxt).join(" ; ") });
+  checks.push({ k: "e", ok: pn.ok, txt: panTxt(pn) });
+  return { checks, numbers: num, perf: `variante écartée : ${vMax3.toFixed(2)} px d'erreur sur un trait de 3 px` };
+}
+async function testC3() {
+  const checks = [], num = {}, d = scene.data, N = scene.N;
+  // (a) surligner le plus grand réseau. Caméra alignée sur la grille des texels (S = D, origine entière) : le composite copie les
+  // texels sans rééchantillonnage, l'écart avec le rendu direct ne mesure donc que la justesse des tuiles (pas le flou de réduction
+  // de pistes de 1,7 px très contrastées, qui dépasse la tolérance provisoire à D/S ≈ 1,2 même avec un cache neuf).
+  { const S = tileDensity(octaveOf(homeScale() * 1.15)), ax = (v, half) => (Math.round((v - half / S) * S) + half) / S;
+    setCamera(ax((BOARD.x0 + BOARD.x1) / 2, cam.W / 2), ax((BOARD.y0 + BOARD.y1) / 2, cam.H / 2), S); }
+  resetCache(); const s0 = await settle();
+  const net = scene.bigNet, ids = scene.netIds[net], D0 = d.slice(), G0 = scene.geo.slice();
+  const t0 = performance.now(); const inv = setNetHighlight(net, true); num.highlightMs = performance.now() - t0;
+  let changed = 0, geomChanged = 0, outsideNet = 0; const netSet = new Set(ids);
+  for (let id = 1; id <= N; id++) {
+    const o = id * 12, q = id * 4; let col = false, geom = false;
+    for (let c = 0; c < 12; c++) if (d[o + c] !== D0[o + c]) { if (c >= 4 && c < 8) col = true; else geom = true; }
+    for (let c = 0; c < 4; c++) if (scene.geo[q + c] !== G0[q + c]) geom = true;
+    if (col || geom) { changed++; if (!netSet.has(id)) outsideNet++; } if (geom) geomChanged++;
+  }
+  let tilesOutside = 0;
+  for (const k of inv) { const [o, tx, ty] = parseKey(k); let hit = false; for (const id of ids) if (tileIntersects(o, tx, ty, rectOf(id))) { hit = true; break; } if (!hit) tilesOutside++; }
+  const s1 = await settle();
+  const A = await capture("tiled"), B = await capture("direct"), dAB = diffImages(A, B);
+  // référence hors moteur : copie initiale, segments du réseau à la couleur de surlignage attendue (HL, opaque)
+  const Dh = D0.slice(); for (const id of ids) { const o = id * 12; Dh[o + 4] = HL[0]; Dh[o + 5] = HL[1]; Dh[o + 6] = HL[2]; Dh[o + 7] = 1; }
+  const vis0 = layerVis.slice(), R = await renderData(Dh, G0, (id) => vis0[scene.layer[id]]), dAR = diffImages(A, R), dBR = diffImages(B, R), mBad = modelDiff(Dh, G0);
+  num.hlRefRatio = dAR.ratio; num.hlRefDirectRatio = dBR.ratio; num.hlModelBad = mBad;
+  checks.push({ k: "a", ok: s0 && s1 && ids.length >= 5000 && changed === ids.length && outsideNet === 0 && geomChanged === 0 && inv.length > 0 && tilesOutside === 0 && dAR.ratio < 0.005 && dBR.ratio < REF_STRICT && dAB.ratio < 0.005 && mBad === 0 && A.info.areas.aHole === 0,
+    txt: `réseau ${net === 0 ? "GND" : net} (${fr(ids.length)} segments) : ${fr(changed)} nœuds changés dont ${outsideNet} hors réseau, ${geomChanged} changements géométriques ; ${inv.length} tuiles invalidées dont ${tilesOutside} hors des bornes du réseau ; contre la référence hors moteur (couleur attendue, S = D) image tuilée ${pct(dAR.ratio)} (max ${dAR.maxd}/255), rendu direct du moteur ${pct(dBR.ratio)} ; ${mBad} nœuds du modèle ≠ référence ; cohérence tuilé/direct ${pct(dAB.ratio)}` });
+  setNetHighlight(net, false); await settle();
+  // (b) accroche sur 2 000 positions contre oracle exhaustif
+  const comps = []; for (let id = scene.layers[L_SILK].start; id < scene.layers[L_SILK].end; id++) if (d[id * 12 + 8] === K_ARCW) comps.push(id);
+  const cid = comps[Math.floor(comps.length / 3)], cgx = scene.geo[cid * 4], cgy = scene.geo[cid * 4 + 1];
+  setCamera(cgx, cgy, homeScale() * 6); await settle();
+  const rw = SNAP_PX * cam.dpr / cam.S, rnd = mulberry32(99), [vx0, vy0, vx1, vy1] = worldRect();
+  const cand = new Map();   // catégorie (calque, arc ou non) -> sommets visibles
+  { const n0 = bvhW.query(vx0, vy0, vx1, vy1, null, 0) + bvhS.query(vx0, vy0, vx1, vy1, null, 0), buf = new Uint32Array(n0);
+    const n = bvhS.query(vx0, vy0, vx1, vy1, buf, bvhW.query(vx0, vy0, vx1, vy1, buf, 0));
+    for (let i = 0; i < n; i++) { const id = buf[i], k = d[id * 12 + 8]; if (k < 2.5) continue; const cat = scene.layer[id] + (k > 4.5 ? ":arc" : ":seg");
+      if (!cand.has(cat)) cand.set(cat, []); forEachVertex(id, (x, y) => { if (x > vx0 && x < vx1 && y > vy0 && y < vy1) cand.get(cat).push([x, y]); }); } }
+  const cats = [...cand.values()].filter((v) => v.length), pts = [];
+  for (let i = 0; i < 2000; i++) {
+    if (i % 2 === 0 && cats.length) { const c = cats[Math.floor(rnd() * cats.length)], [x, y] = c[Math.floor(rnd() * c.length)], a = rnd() * TAU, r = 0.85 * rw * rnd(); pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+    else pts.push([vx0 + (vx1 - vx0) * rnd(), vy0 + (vy1 - vy0) * rnd()]);
+  }
+  const t1 = performance.now(); const eng = pts.map(([x, y]) => snapAt(x, y, rw)); num.snapMsPer = (performance.now() - t1) / pts.length;
+  // oracle exhaustif : tous les sommets de tous les traits des calques visibles, sans index spatial
+  const VX = [], VY = [], VL = [], VA = [];
+  for (let id = 1; id <= N; id++) { const k = d[id * 12 + 8]; if (k < 2.5 || !layerVis[scene.layer[id]]) continue; forEachVertex(id, (x, y) => { VX.push(x); VY.push(y); VL.push(scene.layer[id]); VA.push(k > 4.5 ? 1 : 0); }); }
+  const r2 = rw * rw; let mism = 0, hits = 0, arcHits = 0; const layersHit = new Set();
+  for (let i = 0; i < pts.length; i++) {
+    const [px, py] = pts[i]; let bd = Infinity, bi = -1;
+    for (let v = 0; v < VX.length; v++) { const d2 = (VX[v] - px) * (VX[v] - px) + (VY[v] - py) * (VY[v] - py); if (d2 <= r2 && d2 < bd) { bd = d2; bi = v; } }
+    const e = eng[i];
+    if (bi < 0) { if (e) mism++; continue; }
+    hits++; layersHit.add(VL[bi]); if (VA[bi]) arcHits++;
+    if (!e || e.d2 !== bd) mism++;
+  }
+  num.snap = { points: pts.length, vertices: VX.length, hits, mismatches: mism, layers: layersHit.size, arcHits };
+  checks.push({ k: "b", ok: mism === 0 && hits >= 500 && layersHit.size >= 3 && arcHits > 0,
+    txt: `${pts.length} positions, rayon ${SNAP_PX} px : ${fr(hits)} avec sommet (sur ${layersHit.size} calques, ${arcHits} sommets d'arc) ; ${mism} désaccords avec l'oracle exhaustif (${fr(VX.length)} sommets)` });
+  // (c) DRC : déplacement d'une piste, violations = oracle force brute (grille uniforme, indépendante du BVH)
+  const Dm = d.slice(), Gm = scene.geo.slice(), visM = layerVis.slice();   // état cloné avant le déplacement
+  const o1 = drcOracle(Dm, Gm), eq1 = setsEqual(o1, drc.pairs), before = new Set(drc.pairs);
+  const iv = pickTrackToMove(); const dy = 0.6 * PCB.pitch;
+  // effet attendu calculé hors moteur : la piste (segments + pastilles) décalée de dy, rien d'autre
+  const Dr = Dm.slice(), Gr = Gm.slice();
+  for (let id = iv.first; id <= iv.last; id++) { const o = id * 12, q = id * 4; Dr[o + 1] += dy; Dr[o + 3] += dy; Gr[q + 1] += dy; Gr[q + 3] += dy; }
+  setCamera(iv.e * 0.5 + iv.s * 0.5, iv.v, homeScale() * 8);
+  const t2 = performance.now(); moveTrack(iv, 0, dy); num.drcUpdateMs = performance.now() - t2;
+  const o2 = drcOracle(Dr, Gr), eq2 = setsEqual(o2, drc.pairs), mBadM = modelDiff(Dr, Gr), engAfter = drc.pairs.size;
+  let delta = 0; for (const k of drc.pairs) if (!before.has(k)) delta++; for (const k of before) if (!drc.pairs.has(k)) delta++;
+  const s3 = await settle(); const A2 = await capture("tiled"), B2 = await capture("direct"), dMove = diffImages(A2, B2);
+  const R2 = await renderData(Dr, Gr, (id) => visM[scene.layer[id]]), dRef = diffImages(A2, R2), dRefB = diffImages(B2, R2);
+  moveTrack(iv, 0, -dy); const eq3 = setsEqual(drcOracle(Dm, Gm), drc.pairs) && setsEqual(drc.pairs, before);
+  await settle();
+  num.drc = { initial: before.size, afterMove: o2.size, engineAfterMove: engAfter, delta, moved: iv.last - iv.first + 1, modelBad: mBadM, oracleMoveImage: dMove.ratio, refMoveImage: dRef.ratio, refMoveDirect: dRefB.ratio };
+  checks.push({ k: "c", ok: eq1 && eq2 && eq3 && delta > 0 && s3 && mBadM === 0 && dRef.ratio < 0.005 && dRefB.ratio < REF_STRICT && dMove.ratio < 0.005,
+    txt: `violations initiales ${before.size} = oracle : ${eq1 ? "oui" : "non"} ; piste N${iv.net} (${iv.last - iv.first + 1} nœuds) déplacée de 0,6 pas : oracle sur la copie décalée hors moteur ${o2.size} violations, moteur ${engAfter}, égaux : ${eq2 ? "oui" : "non"} (${delta} paires changées) ; ${mBadM} nœuds du modèle ≠ référence ; contre la référence hors moteur image tuilée ${pct(dRef.ratio)} (max ${dRef.maxd}/255), rendu direct du moteur ${pct(dRefB.ratio)}, cohérence tuilé/direct ${pct(dMove.ratio)} ; retour = état initial : ${eq3 ? "oui" : "non"}` });
+  return { checks, numbers: num, perf: `surlignage ${num.highlightMs.toFixed(1)} ms, accroche ${(num.snapMsPer * 1000).toFixed(0)} µs/requête, DRC incrémental ${num.drcUpdateMs.toFixed(1)} ms (à calibrer)` };
+}
+function setsEqual(a, b) { if (a.size !== b.size) return false; for (const k of a) if (!b.has(k)) return false; return true; }
+// oracle DRC : toutes les paires de segments de cuivre d'une même face qui partagent une cellule d'une grille uniforme (boîtes élargies
+// de la moitié de l'isolement), testées exactement. Aucune structure partagée avec le moteur (BVH, paires maintenues).
+function drcOracle(d, g) {
+  const cs = 0.01, half = PCB.clearance / 2 + 1e-9, out = new Set();
+  for (const lay of [L_CU_BOT, L_CU_TOP]) {
+    const cells = new Map();
+    for (const id of scene.copper) {
+      if (scene.layer[id] !== lay) continue; const o = id * 12;
+      for (let cx = Math.floor((d[o] - half) / cs); cx <= Math.floor((d[o + 2] + half) / cs); cx++) for (let cy = Math.floor((d[o + 1] - half) / cs); cy <= Math.floor((d[o + 3] + half) / cs); cy++) {
+        const k = cx * 100000 + cy; let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(id);
+      }
+    }
+    for (const l of cells.values()) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
+      const i = l[a], j = l[b]; if (scene.net[i] === scene.net[j]) continue;
+      const k = pairKey(i, j); if (!out.has(k) && drcViolOn(d, g, i, j)) out.add(k);
+    }
+  }
+  return out;
+}
+// piste à déplacer : intervalle de la face haut, hors GND, le plus proche du centre de la carte, avec un couloir voisin en dessous
+function pickTrackToMove() {
+  const mx = (BOARD.x0 + BOARD.x1) / 2, my = (BOARD.y0 + BOARD.y1) / 2, maxLane = Math.max(...scene.intervals.map((v) => v.lane));
+  let best = null, bd = Infinity;
+  for (const v of scene.intervals) { if (v.layer !== L_CU_TOP || v.net === 0 || v.lane >= maxLane) continue; const dd = Math.hypot((v.s + v.e) / 2 - mx, v.v - my); if (dd < bd) { bd = dd; best = v; } }
+  return best;
+}
+const TESTS = { C1: testC1, C2: testC2, C3: testC3 };
+async function runTest(id, defect) {
+  if (testBusy) return null;
+  const def = defect !== undefined ? defect : ($("def" + id).value || "");
+  testBusy = true; setTestButtons(true);
+  $("v" + id).className = "verdict"; $("v" + id).textContent = "En cours…";
+  const t0 = performance.now(); let res;
+  const saved = { cx: cam.cx, cy: cam.cy, S: cam.S, mode };
+  bug = "";
+  try { await prepareTest(); bug = def; G.ovKey = ""; res = await TESTS[id](); }
+  catch (e) { res = { checks: [{ k: "x", ok: false, txt: "exception : " + e.message + " " + (e.stack || "").split("\n")[1] }], perf: "", numbers: {} }; }
+  finally { bug = ""; frameHook = null; screenInTiles = false; testBusy = false; setTestButtons(false); G.ovKey = ""; }
+  // remise en état : défaut retiré, cache vidé (aucune tuile produite sous défaut ne survit au test)
+  resetCache(); setCamera(saved.cx, saved.cy, saved.S); setMode(saved.mode);
+  res.id = id; res.defect = def; res.tier = scene.tier; res.pass = res.checks.every((c) => c.ok); res.ms = performance.now() - t0;
+  const el = $("v" + id);
+  el.className = "verdict " + (res.pass ? "ok" : "bad");
+  el.innerHTML = `<b>UC-${id} ${res.pass ? "conforme" : "non conforme"}</b>${def ? ` · défaut injecté : ${DEF_LABEL[def]}` : ""}<br>` +
+    res.checks.map((c) => `(${c.k}) ${c.ok ? "ok" : "<b>échec</b>"} : ${c.txt}`).join("<br>") + `<br><small>${res.perf}</small>`;
+  const tr = document.createElement("tr"), ok = (k) => { const c = res.checks.find((x) => x.k === k); return c ? (c.ok ? "ok" : "échec") : "—"; };
+  tr.innerHTML = [`UC-${id}`, DEF_LABEL[def], TIERS[scene.tier].label, ok("a"), ok("b"), ok("c"), res.pass ? "conforme" : "non conforme"].map((x) => `<td>${x}</td>`).join("");
+  $("testTable").tBodies[0].appendChild(tr);
+  return res;
+}
+function setTestButtons(busy) { for (const id of ["btnC1", "btnC2", "btnC3", "btnOracle"]) $(id).disabled = busy; }
+
+// ============================================================ panneaux
+const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+const fmtPct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + " %" : "—";
+const MODE_LABEL = { l0: "L0 tuilé", lproto: "L_proto", direct: "Direct" };
+function renderLayerList() {
+  if (!scene.layers.length) return;
+  $("layerList").innerHTML = scene.layers.map((L) => {
+    const n = L.end - L.start, tag = L.nWorld && L.nScreen ? "M+É" : L.nScreen ? "É" : "M";
+    return `<label class="lay"><input type="checkbox" data-layer="${L.idx}"${L.visible ? " checked" : ""}><i style="background:${L.color}"></i><span title="${L.name}">${L.name}</span><em>${fr(n)} ${tag}</em></label>`;
+  }).join("");
+  const hidden = scene.layers.filter((L) => !L.visible).length;
+  $("layerInfo").textContent = `${scene.layers.length} calques${hidden ? ` · ${hidden} masqué(s)` : ""}`;
+}
+function updatePanels() {
+  const r = tele.last; if (!r) return;
+  const o0 = octaveOf(cam.S);
+  const chips = [`<b>${MODE_LABEL[mode]}</b>`, `zoom ×${(cam.S / homeScale()).toFixed(2)}`, mode === "direct" ? "direct" : `o${o0} · D/S ${(tileDensity(o0) / cam.S).toFixed(2)}`, `${Math.round(1000 / Math.max(1, avgDt()))} ips`];
+  if (hover && hover.snap) chips.push(`accroche ${hover.snap.x.toFixed(4)}, ${hover.snap.y.toFixed(4)}`);
+  $("hudChips").innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join("");
+  const bars = [["--ok", r.aL0], ["--warn", r.aLproto], ["--fallback", r.aFallback], ["--bad", r.aHole]];
+  $("areaBar").innerHTML = bars.map(([v, a]) => `<span style="width:${(a * 100).toFixed(2)}%;background:var(${v})"></span>`).join("");
+  const T = 1000 / hzEst;
+  const kv = [
+    ["CPU critique", `${fmtMs(r.cpuMs)} ms · cible ${(0.75 * T).toFixed(2)}`],
+    ["GPU (timestamps)", hasTS ? `${fmtMs(r.gpuMs)} ms` : "not_measured"],
+    ["Octave L0 · tuile", mode === "direct" ? "—" : `o${o0} · ${SLOT} texels · lod ${Math.min(1, Math.log2(tileDensity(o0) / cam.S)).toFixed(2)}`],
+    ["Aire L0 / L_proto / repli / trou", `${fmtPct(r.aL0)} / ${fmtPct(r.aLproto)} / ${fmtPct(r.aFallback)} / ${fmtPct(r.aHole)}`],
+    ["Aire en tuiles exactes · niveaux", `${fmtPct(r.aExact)} · ${stats.exactLevels} créés · ${fr(stats.exactRastered)} tuiles exactes, ${fr(stats.octRastered)} d'octave`],
+    ["Pan pur : frames · calées · fins calées", `${fr(stats.panFrames)} · ${fr(stats.panSnapped)} · ${stats.panEndSnaps}${r.pan ? " (en cours)" : ""}`],
+    ["Tuiles rastérisées (frame)", `${r.tilesRaster} · ${fr(r.instRaster)} instances`],
+    ["Passe écran", `${fr(work.overlay_renders)} rendus · ${fr(work.overlay_nodes)} traits cumulés`],
+    ["File · en vol", `${r.queue} · ${r.inflight} / ${MAX_INFLIGHT}`],
+    ["Slots atlas utilisés", `${cache.size} / ${G.slots} · ${(cache.size * SLOT * SLOT * 4 * 1.25 / 1048576).toFixed(0)} Mio`],
+    ["Nœuds visibles (≥ 1 px)", fr(r.visible)],
+  ];
+  $("tele").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const lm = stats.lastMut;
+  const iv = [
+    ["Révision du modèle · écran", `${revision} · ${screenRev}`],
+    ["Dernière mutation", lm ? `${lm.what} · ${lm.inv} tuiles` : "aucune"],
+    ["Re-raster même frame", lm ? `${lm.urgent} tuiles affichées` : "—"],
+    ["Violations DRC", `${fr(drc.pairs.size)} paires · calcul initial ${fmtMs(drc.ms)} ms`],
+    ["Réseau surligné", highlighted >= 0 ? (highlighted === 0 ? "GND" : "N" + highlighted) : "aucun"],
+    ["Publications rejetées (obsolètes)", stats.stale],
+    ["Supplantées · annulées", `${stats.superseded} · ${fr(stats.cancelled)}`],
+    ["Évictions LRU · atlas plein", `${fr(stats.evicted)} · ${stats.atlasFull}`],
+    ["Différés index · composite saturé", `${stats.idxDeferred} · ${stats.compositeOverflow}`],
+  ];
+  $("inval").innerHTML = iv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("sceneInfo").textContent = `${fr(scene.N)} nœuds · ${scene.rooms} pièces · ${scene.buildMs.toFixed(0)} ms`;
+}
+const dtHist = []; function avgDt() { return dtHist.length ? dtHist.reduce((a, b) => a + b, 0) / dtHist.length : 16.7; }
+setInterval(() => { if (tele.last) { dtHist.push(tele.last.dt); if (dtHist.length > 30) dtHist.shift(); } }, 100);
+
+const MODE_NOTES = {
+  l0: "Chaque cellule visible est servie par une tuile de l'octave dont la densité est au moins la densité requise ; les traits écran passent par la passe directe au-dessus. Une tuile absente est remplacée par une tuile valide d'une autre octave, sinon comptée comme trou.",
+  lproto: "Pendant le geste, les nouvelles tuiles sont demandées à l'octave inférieure (0,5× la densité de la tuile évitée). Les tuiles L0 déjà présentes ne sont jamais dégradées. 50 ms après le dernier événement, retour en L0.",
+  direct: "Pas de cache : tous les nœuds qui touchent le viewport sont redessinés à chaque frame, monde puis écran. Sert de référence pour l'oracle et de comparaison de coût.",
+};
+function setMode(m) {
+  mode = m; for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("modeNote").textContent = MODE_NOTES[m];
+}
+
+// ============================================================ redimensionnement et entrée
+function resize() {
+  const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  const keepZoom = cam.W > 1 ? cam.S / homeScale() : 1;
+  cam.dpr = dpr; cam.W = W; cam.H = H;
+  for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
+  cam.S = homeScale() * keepZoom;
+}
+function bindInput() {
+  const el = $("gpu");
+  const toWorld = (e) => { const rc = el.getBoundingClientRect(), [wx0, wy0] = worldRect(); return [wx0 + (e.clientX - rc.left) * cam.dpr / cam.S, wy0 + (e.clientY - rc.top) * cam.dpr / cam.S]; };
+  el.addEventListener("pointerdown", (e) => {
+    if (testBusy) return;
+    el.setPointerCapture(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    input.dragging = true; input.moved = false; input.px = e.clientX; input.py = e.clientY; input.lastEvent = performance.now();
+    if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!input.pointers.has(e.pointerId)) {   // survol : accroche au plus proche sommet
+      if (e.pointerType === "mouse" && !testBusy) { const [wx, wy] = toWorld(e); hover = { snap: snapAt(wx, wy, SNAP_PX * cam.dpr / cam.S) }; }
+      return;
+    }
+    const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [e.clientX, e.clientY]); input.lastEvent = performance.now();
+    if (input.pointers.size === 2) {
+      const [a, b] = [...input.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const rc = el.getBoundingClientRect(), mx = ((a[0] + b[0]) / 2 - rc.left) * cam.dpr, my = ((a[1] + b[1]) / 2 - rc.top) * cam.dpr;
+      if (input.pinchDist > 0) zoomAt(d / input.pinchDist, mx, my); input.pinchDist = d; input.moved = true; return;
+    }
+    const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    if (Math.abs(e.clientX - input.px) + Math.abs(e.clientY - input.py) > 3) input.moved = true;
+    cam.cx -= dx * cam.dpr / cam.S; cam.cy -= dy * cam.dpr / cam.S;
+  });
+  el.addEventListener("pointerleave", () => { hover = null; });
+  const up = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.delete(e.pointerId); input.lastEvent = performance.now();
+    if (input.pointers.size === 0) {
+      input.dragging = false;
+      if (!input.moved && e.type === "pointerup" && !testBusy) {   // clic sur une piste : (dé)surligner son réseau
+        const [wx, wy] = toWorld(e), id = pickTrait(wx, wy, PICK_PX), net = id ? scene.net[id] : -1;
+        if (net >= 0) { const was = highlighted; if (was >= 0) setNetHighlight(was, false); if (was !== net) setNetHighlight(net, true); }
+        else if (highlighted >= 0) setNetHighlight(highlighted, false);
+      }
+    }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (testBusy) return;
+    const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+    const k = e.ctrlKey ? 0.012 : 0.0022; zoomAt(Math.exp(-e.deltaY * k), sx, sy); input.lastEvent = performance.now();
+  }, { passive: false });
+  new ResizeObserver(resize).observe($("stage"));
+}
+function bindUI() {
+  for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!testBusy) setMode(b.dataset.mode); });
+  for (const b of $("viewSeg").children) b.addEventListener("click", () => { if (!testBusy) setView(b.dataset.view); });
+  for (const b of $("tierSeg").children) b.addEventListener("click", () => {
+    if (testBusy || b.dataset.tier === scene.tier || !device) return;
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x === b));
+    $("sceneInfo").textContent = "génération…";
+    setTimeout(() => { highlighted = -1; buildScene(b.dataset.tier); uploadScene(); resetCache(); revision++; screenRev++; renderLayerList(); }, 20);
+  });
+  $("layerList").addEventListener("change", (e) => { const l = Number(e.target.dataset && e.target.dataset.layer); if (Number.isInteger(l) && !testBusy) setLayerVisible(l, !!e.target.checked); });
+  $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
+  $("btnClear").addEventListener("click", () => { resetCache(); G.ovKey = ""; });
+  $("btnHome").addEventListener("click", () => setView(view));
+  for (const id of ["C1", "C2", "C3"]) $("btn" + id).addEventListener("click", () => runTest(id));
+  $("btnOracle").addEventListener("click", async () => { setTestButtons(true); testBusy = true; try { showOracle(await runOracle(), $("oracleVerdict")); } finally { testBusy = false; setTestButtons(false); } });
+}
+
+// ============================================================ perte de device : le document survit, les ressources sont recréées
+function onDeviceLost(info) {
+  stopped = true;
+  $("fatalTitle").textContent = "Device GPU perdu";
+  $("fatalMsg").innerHTML = `Raison : ${info.reason || "inconnue"} ${info.message ? "— " + info.message : ""}. Le modèle est intact (${fr(scene.N)} nœuds, révision ${revision}). <br><br><button class="btn primary" id="btnRestore" type="button">Recréer les ressources GPU</button>`;
+  $("fatal").hidden = false;
+  $("btnRestore").addEventListener("click", async () => {
+    const t0 = performance.now();
+    try { await initGPU(); } catch (e) { $("fatalMsg").textContent = e.message; return; }
+    $("fatal").hidden = true; stopped = false; lastNow = 0; requestAnimationFrame(frame);
+    $("oracleVerdict").textContent = `Ressources recréées en ${(performance.now() - t0).toFixed(0)} ms depuis le modèle.`;
+  });
+}
+
+// ============================================================ démarrage
+async function estimateHz() {
+  const ts = []; let prev = 0;
+  await new Promise((res) => { const f = (t) => { if (prev) ts.push(t - prev); prev = t; ts.length < 40 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  ts.sort((a, b) => a - b); const med = ts[Math.floor(ts.length / 2)] || 16.7;
+  const cands = [60, 75, 90, 100, 120, 144, 165, 240]; hzEst = cands.reduce((b, c) => Math.abs(1000 / c - med) < Math.abs(1000 / b - med) ? c : b, 60);
+  $("hzInfo").textContent = `écran ≈ ${hzEst} Hz (rAF) · T = ${(1000 / hzEst).toFixed(2)} ms`;
+}
+(async function main() {
+  setMode("l0"); bindUI();
+  const tier = (typeof __TIER !== "undefined" && TIERS[__TIER]) ? __TIER : "r";
+  for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === tier));
+  try {
+    if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+    buildScene(tier);
+    renderLayerList();
+    await initGPU();
+  } catch (e) {
+    $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
+  }
+  resize(); bindInput();
+  setView("plan");
+  await estimateHz();
+  requestAnimationFrame(frame);
+})();
+</script>
+<nav id="hubBar" aria-label="Menu des démos"><a id="hubBack" href="../">← Menu</a><span id="hubName">Canvas GPU CAO</span></nav><style>#hubBar{position:fixed;z-index:2147483000;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 34px);padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));box-sizing:border-box;display:flex;align-items:center;gap:12px;background:#1b1e25;color:#c9ccd3;font:500 12.5px/1 "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.02em}#hubBack{color:#f6f7f4;text-decoration:none;padding:6px 10px;margin-left:-10px;border-radius:6px}#hubBack:hover{background:#2a43e0}#hubBack:focus-visible{outline:2px solid #8b9bff;outline-offset:1px}#hubName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><script>document.getElementById("hubBack").addEventListener("click",function(e){try{if(history.length>1&&document.referrer){e.preventDefault();history.back();}}catch(_){}});</script></body></html>

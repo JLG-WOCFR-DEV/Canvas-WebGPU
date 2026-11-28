@@ -1,0 +1,2383 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Canvas GPU Design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout : instrument de laboratoire — viewport GPU à gauche, colonne de panneaux à droite (empilés sous le viewport sur téléphone). */
+:root{
+  --bg:#e9ecef; --panel:#f6f7f8; --panel-2:#eef0f2; --line:#d3d8dd; --fg:#1b2026; --muted:#5d6670; --accent:#2a55c8; --accent-ink:#ffffff;
+  --ok:#2f8a57; --warn:#a87a12; --fallback:#8a4fa0; --bad:#c43d3d;
+  --font-ui:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --panel:#171b1e; --panel-2:#1d2226; --line:#2b3238; --fg:#d8dde0; --muted:#8a949c; --accent:#8fb0ff; --accent-ink:#0d1220;
+  --ok:#6fc28f; --warn:#d9b45a; --fallback:#c98bd6; --bad:#ee7a7a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.stage{position:relative;min-width:0;min-height:0;background:#e6e2db}
+#gpu,#chrome{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#chrome{pointer-events:none}
+.stage-hud{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{font-family:var(--font-data);font-size:11.5px;padding:3px 7px;border-radius:3px;background:rgba(18,21,24,.78);color:#e8ecef;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:500;color:#9fc0ff}
+.stage-hint{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);font-size:12px;color:#3d4148;background:rgba(246,244,240,.85);padding:4px 8px;border-radius:3px;pointer-events:none}
+.side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
+.title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--fg);background:var(--panel-2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:4px;font-size:12.5px;font-weight:500;background:var(--panel-2);color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--panel-2)}
+.bar span{display:block;height:100%}
+.note{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
+.verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th:first-child,td:first-child{text-align:left}
+select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
+.fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.fatal div{max-width:46ch;line-height:1.5}
+.fatal h2{margin:0 0 8px;font-size:18px}
+.swatches{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.swatches i{display:block;height:14px;border-radius:2px;border:1px solid var(--line)}
+.swatches i.on{outline:2px solid var(--fg);outline-offset:1px}
+.utest{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px dashed var(--line)}
+.utest:first-of-type{border-top:0;padding-top:0}
+.utest .row{justify-content:space-between}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto;height:auto;min-height:100%}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+  .sec,.title{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="gpu" aria-label="Viewport WebGPU : fichier design système, artboards et instances de composants"></canvas>
+    <canvas id="chrome" aria-hidden="true"></canvas>
+    <div class="stage-hud" id="hudChips"></div>
+    <div class="stage-hint" id="hint">Clic, Maj+clic ou glisser dans le vide : sélectionner · glisser la sélection : déplacer · Échap · Ctrl+Z · Espace+glisser : vue · molette : zoom</div>
+    <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
+  </div>
+
+  <aside class="side" aria-label="Contrôles, tests et télémétrie">
+    <div class="title">
+      <h1>Fichier design système</h1>
+      <p>Composants maîtres, instances avec overrides, tokens et auto-layout sur le moteur P_VEC (cache de tuiles par octave). Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    </div>
+
+    <section class="sec">
+      <h2>Document <span id="sceneInfo">—</span></h2>
+      <div class="seg" role="group" aria-label="Palier de charge" id="tierSeg">
+        <button type="button" data-tier="500">500 instances</button>
+        <button type="button" data-tier="5000" aria-pressed="true">5 000 instances</button>
+      </div>
+      <dl class="kv" id="docInfo"></dl>
+      <div class="swatches" id="swatches" aria-label="24 tokens de couleur"></div>
+      <p class="note">40 maîtres de 8 à 20 nœuds (cadres en auto-layout vertical ou horizontal, padding, gap, taille « hug » ou fixe), dont certains imbriquent un composant atome. Le texte est un placeholder (rectangle gris dont la largeur suit le nombre de caractères), pas du vrai texte. Tokens : 24 couleurs, 6 espacements.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Tests <span>UC-D1…D3 · UC-M1…M3</span></h2>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnD1">UC-D1 Token « primary »</button><label class="chk"><input type="checkbox" id="bugD1"> Défaut : écraser les overrides</label></div>
+        <div class="verdict" id="vD1">Change la couleur du token primary. Oracle : résolution complète hors moteur ; 0 relayout ; tuiles re-rastérisées ⊆ bornes des nœuds changés ; tuilé = direct.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnD2">UC-D2 Override et maître</button><label class="chk"><input type="checkbox" id="bugD2"> Défaut : ignorer les overrides</label><label class="chk"><input type="checkbox" id="bugD2pos"> Défaut : override décale de 1 px</label></div>
+        <div class="verdict" id="vD2">(1) override du « label » d'une instance, (2) couleur de l'« icône » d'un maître atome, (3) deux tentatives d'insérer un composant dans son propre maître (direct et transitif). Couleurs et positions de tous les nœuds = oracle après (1) et (2).</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnD3">UC-D3 Auto-layout imbriqué</button><label class="chk"><input type="checkbox" id="bugD3"> Défaut : propagation arrêtée au parent</label><label class="chk"><input type="checkbox" id="bugbilinOct"> Défaut : composition bilinéaire de l'octave</label><label class="chk"><input type="checkbox" id="bugpanfrac"> Défaut : pan non calé</label></div>
+        <div class="verdict" id="vD3">Change le padding d'un conteneur à profondeur 6 d'un maître utilisé par 1 instance sur 25. Oracle : layout complet hors moteur, ensemble exact des nœuds relayoutés. (d) netteté à l'arrêt (deux zooms) : bords des rects sans pixel partiel de plus que la référence calée hors moteur, image à 8/255 près ; (e) pan pur au bouton du milieu par pas fractionnaires : 0 frame en octave, seules les tuiles exactes entrantes rastérisées, frame présentée = référence à la caméra d'affichage.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnM1">UC-M1 Drag fluide</button><label class="chk"><input type="checkbox" id="bugM1"> Défaut : re-raster à chaque frame</label></div>
+        <div class="verdict" id="vM1">Marquee sur la rangée d'artboards 0 (100 ou 1 000 instances), drag scripté de 130 frames en courbe. 0 raster de tuile après le lift ; image composée = rendu direct d'un modèle cloné décalé (≥ 8 frames) ; offset rendu = dernière position injectée avant la frame.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnM2">UC-M2 Ordre z pendant le drag</button><label class="chk"><input type="checkbox" id="bugM2"> Défaut : sélection par-dessus tout</label></div>
+        <div class="verdict" id="vM2">Une instance A glissée sous sa voisine B (z supérieur), qui la recouvre à 60 %. Racine de B semi-transparente (override). Oracle image par frame échantillonnée ; nœuds redessinés au-dessus = force brute : z &gt; z min de la sélection et intersection de l'emprise décalée (dessinés seulement là où leur z dépasse celui des soulevés) ; offset rendu = dernière position injectée avant la frame.</div>
+      </div>
+      <div class="utest">
+        <div class="row"><button type="button" class="btn primary" id="btnM3">UC-M3 Commit, Échap, undo</button><label class="chk"><input type="checkbox" id="bugM3"> Défaut : Échap écrit l'offset</label></div>
+        <div class="verdict" id="vM3">(1) drag puis drop : une transaction, positions = initiale + offset, tuiles ⊆ fermeture ancienne ∪ nouvelle, 0 frame de trou ; (2) drag puis Échap : modèle identique au hash près ; (3) Ctrl+Z : positions d'avant le drop, bit à bit.</div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="btnAll">Lancer les 6 tests</button></div>
+      <div class="tbl"><table id="testTable"><thead><tr><th>Test</th><th>Défaut</th><th>Verdict</th><th>Checks</th><th>Nœuds chg.</th><th>Tuiles rast.</th><th>Action</th><th>Stabil.</th><th>Oracle px</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Chaque test reconstruit le document depuis la graine, stabilise la vue en L0, applique l'action, puis vérifie des invariants et des oracles calculés hors moteur sur une copie du modèle. Cibles « à calibrer » (n'échouent jamais le test) : action ≤ 16 ms CPU, retour en L0 ≤ 150 ms.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Sélection et déplacement <span id="selCount">0</span></h2>
+      <dl class="kv" id="selInfo"><dt>Instances</dt><dd>aucune</dd></dl>
+      <div class="row"><button type="button" class="btn" id="btnUndo" disabled>Annuler (Ctrl+Z)</button><button type="button" class="btn" id="btnDeselect">Désélectionner (Échap)</button></div>
+      <dl class="kv" id="dragInfo"></dl>
+      <p class="note">Clic : sélectionner une instance · Maj+clic : ajouter ou retirer · glisser dans le vide : sélection rectangle (Maj : ajoute) · glisser une instance sélectionnée : déplacer la sélection · Échap : annuler le déplacement en cours, sinon vider la sélection · Ctrl/Cmd+Z : annuler le dernier déplacement · Espace+glisser, bouton du milieu ou un doigt dans le vide : déplacer la vue · molette ou pincement : zoom (bloqué pendant un déplacement).</p>
+      <p class="note">Au lift, les tuiles qui touchent la sélection sont re-rastérisées une fois sans elle ; chaque frame compose ensuite les tuiles puis une passe directe : la sélection décalée, les nœuds de z supérieur qui touchent son emprise, et ceux de z encore supérieur qui touchent ces derniers (sinon un nœud redessiné en entier masquerait, hors de l'emprise, des nœuds présents seulement dans la tuile). Au drop, une transaction écrit les positions, refit le BVH et re-rastérise les tuiles visibles dans la même frame. Contours individuels jusqu'à 2 000 instances. Repli « bitmap de drag » au-delà de 60 000 nœuds soulevés : non implémenté.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Piste de rendu</h2>
+      <div class="seg" role="group" aria-label="Piste de rendu" id="modeSeg">
+        <button type="button" data-mode="l0" aria-pressed="true">L0 tuilé</button>
+        <button type="button" data-mode="lproto">L_proto</button>
+        <button type="button" data-mode="direct">Direct</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="optOverlay"> Afficher les tuiles</label>
+        <button type="button" class="btn" id="btnClear">Vider le cache</button>
+        <button type="button" class="btn" id="btnHome">Recadrer</button>
+      </div>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--ok)"></i>L0 courante</span>
+        <span><i style="background:var(--warn)"></i>L_proto (octave −1)</span>
+        <span><i style="background:var(--fallback)"></i>Repli autre octave</span>
+        <span><i style="background:var(--bad)"></i>Trou déclaré</span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Télémétrie <span id="hzInfo">—</span></h2>
+      <div class="bar" id="areaBar" aria-label="Répartition de l'aire visible"></div>
+      <dl class="kv" id="tele"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Invalidation et travail</h2>
+      <dl class="kv" id="inval"></dl>
+    </section>
+
+    <section class="sec">
+      <h2>Run D7 <span>zoom ×1 → ×16 en 2 s</span></h2>
+      <div class="row">
+        <select id="runCache" aria-label="État du cache"><option value="cold">Cache froid</option><option value="warm">Cache chaud</option></select>
+        <select id="runCount" aria-label="Nombre de runs"><option>1</option><option selected>3</option><option>5</option></select>
+        <button type="button" class="btn" id="btnRun">Lancer sur la piste active</button>
+        <button type="button" class="btn" id="btnRunAll">Les 3 pistes</button>
+      </div>
+      <div class="verdict" id="runVerdict">Aucun run. Chaque run rejoue la même trajectoire vers le centre du document et mesure la stabilisation après le geste.</div>
+      <div class="tbl"><table id="runTable"><thead><tr><th>Piste</th><th>Cache</th><th>Frames</th><th>rAF p50</th><th>rAF p99</th><th>CPU p99</th><th>GPU p99</th><th>Visibles min</th><th>Trous max</th><th>L_proto moy</th><th>Stabil.</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="sec">
+      <h2>Oracle <span>tuilé contre direct</span></h2>
+      <div class="row"><button type="button" class="btn" id="btnOracle">Comparer la vue actuelle</button></div>
+      <div class="verdict" id="oracleVerdict">Rend la vue actuelle en tuilé L0 et en direct à la même caméra, relit les deux images et compte les pixels qui divergent.</div>
+      <p class="note">Tolérance provisoire : moins de 0,5 % des pixels avec un écart de plus de 48/255 sur un canal. Les tuiles sont rastérisées à une densité de 1× à 2× puis réduites en bilinéaire, d'où de petits écarts sur les arêtes.</p>
+    </section>
+
+    <section class="sec">
+      <h2>Ce que la démo ne prouve pas</h2>
+      <p class="note">Netteté : à l'arrêt, les tuiles visibles sont re-rastérisées à l'échelle exacte de la caméra (grille de 254 px ancrée au coin de la vue, 1 texel = 1 pixel, lecture texel à texel) ; les rects (cadres, fonds, placeholders) sont calés au pixel comme dans le direct, disques et anneaux restent antialiasés. Chaque arrêt de zoom rastérise environ 20 tuiles exactes ; les tuiles d'octave restent en cache pour le geste suivant. Pendant un zoom, composition bilinéaire de l'octave : bords flous et non calés (saut ≤ ½ px au début du geste). Pendant un pan pur, la composition est calée au pixel entier : seules les bandes entrantes sont rastérisées ; à la fin du pan la caméra est calée (&lt; ½ px) et le niveau gardé. Le calage arrondit chaque bord au pixel : deux rects voisins à moins d'un demi-pixel peuvent se toucher ou s'écarter d'un pixel.</p>
+      <p class="note">La cadence est celle de requestAnimationFrame, pas celle de l'écran ; aucun p99 n'est certifié (un run fait quelques centaines de frames, il en faudrait 10 000). Les durées d'action et de stabilisation sont indicatives et ne font jamais échouer un test ; sous SwiftShader (banc d'essai) elles ne mesurent rien. Le rendu direct sert de référence, pas d'oracle indépendant : l'indépendance vient des oracles de modèle (résolution des couleurs et layout recalculés hors moteur). Le texte est un placeholder, sans façonnage ni police. L'insertion légale d'une instance imbriquée (changement de structure, remappage des overrides) n'est pas prise en charge : elle est refusée avec un diagnostic distinct du cycle.</p>
+      <p class="note">Déplacement : la latence vérifiée est logique (l'offset rendu correspond à la dernière position du pointeur connue au début de la frame), pas la latence physique pointeur → écran ; la fluidité et le temps CPU par frame de drag ne sont pas mesurés sous SwiftShader. Les nœuds de z supérieur redessinés au-dessus de la sélection ne sont composés que là où un nœud soulevé couvre le pixel (gating en profondeur) : un nœud semi-transparent n'est plus peint deux fois ; seule la frange anticrénelée des soulevés reste composée deux fois. Le repli « bitmap de drag » pour les sélections de plus de 60 000 nœuds n'est pas implémenté. L'undo ne couvre que les déplacements.</p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+// ============================================================ constantes
+const FOCUS = [0.5, 0.25];   // centre du document, recalculé après génération
+const TIERS = { "500": { inst: 500, target: 0 }, "5000": { inst: 5000, target: 0 } };
+const SLOT = 256, INNER = 254;               // texels par slot, texels intérieurs (1 texel de bordure de chaque côté)
+const MAX_TILES_PER_FRAME = 24, MAX_INST_PER_FRAME = 600000, MAX_INFLIGHT = 64, MAX_JOBS_ENCODED = 96;
+const IDX_CAP = 1 << 21, MAX_COMPOSITE = 6000, GESTURE_END_MS = 50;
+const SCENE_BG = [0.902, 0.886, 0.859, 1];
+const $ = (id) => document.getElementById(id);
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ------------------------------------------------------------ constantes du document design
+const N_MASTERS = 40, N_ATOMS = 10, N_ARTBOARDS = 50, AB_COLS = 10, AB_GAP = 400, AB_PAD = 60, CELL_GAP = 24;
+const D2_ATOM = 2;        // maître atome (imbriqué dans 12, 22, 32) utilisé par UC-D2
+const D3_MASTER = 39;     // maître à conteneur de profondeur 6, 1 instance sur 25 (200 au palier 5 000)
+const CHAR_W = 6, TEXT_H = 10;   // texte placeholder : largeur = caractères × 6 px
+const TOKEN_NAMES = ["primary", "secondary", "surface", "surface-2", "text", "text-muted", "border", "accent", "warn", "danger", "info", "violet",
+  "olive", "sand", "slate", "teal", "rose", "indigo", "lime", "amber", "sky", "plum", "moss", "coral"];
+const TOKEN_HEX = ["#2A55C8", "#D9783B", "#FFFFFF", "#EEF0F3", "#1B2026", "#A3AAB2", "#D3D8DD", "#4F9D69", "#C9A227", "#B8433C", "#6FA8C8", "#8E4B7E",
+  "#7E8C5A", "#D8CFC2", "#3A3A40", "#2E8C86", "#D46A8C", "#4B3FA0", "#A3C24A", "#E0A030", "#5AB0E8", "#6E3A6E", "#5E7A3A", "#E8735A"];
+const SPACING = [2, 4, 8, 12, 16, 24];
+const T_PRIMARY = 0, T_SECONDARY = 1, T_SURFACE = 2, T_SURFACE2 = 3, T_MUTED = 5;
+const WORDS = ["Valider", "Annuler", "Titre", "Sous-titre", "Libellé", "Paramètres", "Profil", "Envoyer", "Fermer", "Détails du compte", "Nouveau", "Rechercher"];
+const rgbaOf = (h) => [...hex(h), 1];
+
+// ============================================================ modèle autoritatif du document (indépendant du GPU)
+// doc.masters[m].nodes[j] = { kind: frame|rect|text|icon|inst, name, parent, children, dir, pad, gap, sizing, fw, fh, fill, radius, text, w, h, ref }
+// pad / gap : { tok: i } (token d'espacement) ou { v: px } ; fill : { tok: i } ou { rgba: [r, g, b, a] }
+// doc.instances[i] = { m, x, y, ov: Map(indexAplati -> { color?, text? }) } ; overrides indexés dans l'arbre aplati du maître
+let doc = null;
+
+function genMaster(m) {
+  const r = mulberry32(1000 + m * 7919), nodes = [];
+  const add = (parent, props) => { const j = nodes.length; nodes.push({ parent, children: [], name: "", radius: 0, ...props }); if (parent >= 0) nodes[parent].children.push(j); return j; };
+  const frame = (parent, extra) => add(parent, { kind: "frame", dir: r() < 0.5 ? "v" : "h", pad: { tok: 1 + Math.floor(r() * 4) }, gap: { tok: Math.floor(r() * 4) }, sizing: "hug",
+    fill: r() < 0.4 ? { rgba: [0, 0, 0, 0] } : { tok: r() < 0.5 ? T_SURFACE : T_SURFACE2 }, radius: 0.15, ...extra });
+  const leaf = (parent) => r() < 0.5
+    ? add(parent, { kind: "rect", name: "bloc", w: 16 + Math.floor(r() * 48), h: 8 + Math.floor(r() * 20), fill: { tok: Math.floor(r() * 24) }, radius: r() * 0.5 })
+    : add(parent, { kind: "text", name: "texte", text: WORDS[Math.floor(r() * WORDS.length)], fill: { tok: T_MUTED }, radius: 1 });
+  const root = frame(-1, { name: "racine", fill: { tok: T_SURFACE } });
+  const spine = [root];
+  const addRow = (p) => {
+    nodes[p].dir = "h";
+    add(p, { kind: "icon", name: "icon", w: 16, h: 16, fill: { tok: r() < 0.8 ? T_PRIMARY : T_SECONDARY } });
+    add(p, { kind: "text", name: "label", text: WORDS[Math.floor(r() * WORDS.length)], fill: { tok: T_MUTED }, radius: 1 });
+  };
+  if (m === D3_MASTER) {
+    // chaîne de 6 cadres « hug » ; à chaque niveau, des frères à taille stable placés après la chaîne
+    for (let d = 1; d <= 6; d++) {
+      spine.push(frame(spine[d - 1], { name: d === 6 ? "profond" : "niveau " + d, dir: d % 2 ? "h" : "v", sizing: "hug", pad: { tok: 2 }, gap: { tok: 1 } }));
+      if (d === 1) addRow(spine[1]);
+      if (d >= 2) add(spine[d - 1], { kind: "rect", name: "frère", w: 24, h: 12, fill: { tok: T_PRIMARY + 7 }, radius: 0.3 });
+      if (d === 3) { const sf = frame(spine[2], { name: "cadre frère", sizing: "hug" }); leaf(sf); }
+    }
+    leaf(spine[6]); add(spine[6], { kind: "rect", name: "bloc", w: 40, h: 14, fill: { tok: T_PRIMARY }, radius: 0.2 });
+    return { name: "Composant " + m, nodes };
+  }
+  const target = 8 + Math.floor(r() * 13), depth = 2 + Math.floor(r() * 4);
+  for (let d = 1; d <= depth; d++) { spine.push(frame(spine[d - 1], { name: "niveau " + d })); if (d === 1) addRow(spine[1]); }
+  if (m >= N_ATOMS && m % 2 === 0) add(root, { kind: "inst", name: "imbriqué", ref: m % N_ATOMS });   // composant atome imbriqué
+  while (nodes.length < target) {
+    const p = spine[Math.floor(r() * spine.length)];
+    if (nodes.length + 2 <= target && r() < 0.2) { const fx = r() < 0.5; const f = frame(p, { name: "groupe", sizing: fx ? "fixed" : "hug", fw: 60 + Math.floor(r() * 80), fh: 20 + Math.floor(r() * 30) }); leaf(f); }
+    else leaf(p);
+  }
+  return { name: "Composant " + m, nodes };
+}
+
+// Aplatissement d'un maître (instances imbriquées dépliées), ordre préfixe : un parent précède ses enfants,
+// un sous-arbre est une plage contiguë [f, f + size[f]). Fonction du modèle, partagée par le moteur et les oracles.
+function flattenMaster(dref, m) {
+  const srcM = [], srcJ = [], parent = [];
+  const walk = (mm, j, par) => {
+    const n = dref.masters[mm].nodes[j];
+    if (n.kind === "inst") { walk(n.ref, 0, par); return; }
+    const f = srcM.length; srcM.push(mm); srcJ.push(j); parent.push(par);
+    for (const c of n.children) walk(mm, c, f);
+  };
+  walk(m, 0, -1);
+  const count = srcM.length, size = new Int32Array(count).fill(1), children = Array.from({ length: count }, () => []);
+  for (let f = count - 1; f > 0; f--) size[parent[f]] += size[f];
+  for (let f = 1; f < count; f++) children[parent[f]].push(f);
+  return { m, count, srcM: Int32Array.from(srcM), srcJ: Int32Array.from(srcJ), parent: Int32Array.from(parent), size, children };
+}
+const flatNode = (dref, tpl, f) => dref.masters[tpl.srcM[f]].nodes[tpl.srcJ[f]];
+const spaceVal = (dref, s) => (s.v !== undefined ? s.v : dref.spacing[s.tok]);
+function flatFind(dref, tpl, name, ownOnly) { const out = []; for (let f = 0; f < tpl.count; f++) if (flatNode(dref, tpl, f).name === name && (!ownOnly || tpl.srcM[f] === tpl.m)) out.push(f); return out; }
+
+function buildDocument(tierKey) {
+  const r = mulberry32(4242), n = TIERS[tierKey].inst, perAB = n / N_ARTBOARDS;
+  const d = { tier: tierKey, tokens: TOKEN_HEX.map(rgbaOf), spacing: SPACING.slice(), masters: [], instances: [], artboards: [], k: 1, cell: [0, 0] };
+  for (let m = 0; m < N_MASTERS; m++) d.masters.push(genMaster(m));
+  const tpls = d.masters.map((_, m) => flattenMaster(d, m));
+  for (let i = 0; i < n; i++) {
+    const m = i % 25 === 0 ? D3_MASTER : Math.floor(r() * (N_MASTERS - 1)), tpl = tpls[m], ov = new Map();
+    if (r() < 0.25) ov.set(flatFind(d, tpl, "label", true)[0], { text: WORDS[Math.floor(r() * WORDS.length)] + " " + "·".repeat(Math.floor(r() * 12)) });
+    if (r() < 0.2) { const ic = flatFind(d, tpl, "icon"); ov.set(ic[Math.floor(r() * ic.length)], { color: rgbaOf(TOKEN_HEX[7 + Math.floor(r() * 17)]) }); }
+    if (r() < 0.1) { const f = 1 + Math.floor(r() * (tpl.count - 1)); ov.set(f, { ...(ov.get(f) || {}), color: rgbaOf(TOKEN_HEX[Math.floor(r() * 24)]) }); }
+    d.instances.push({ m, x: 0, y: 0, ov });
+  }
+  // garantit des overrides d'icône sur le maître atome de UC-D2 (instances directes)
+  let forced = 0;
+  for (const inst of d.instances) if (inst.m === D2_ATOM && forced < 2) { const f = flatFind(d, tpls[D2_ATOM], "icon")[0]; inst.ov.set(f, { ...(inst.ov.get(f) || {}), color: rgbaOf("#E8735A") }); forced++; }
+  // placement : grille de cellules par artboard, cellule = plus grande instance (layout de référence)
+  let cw = 0, ch = 0;
+  for (const inst of d.instances) { const L = oracleLayoutInstance(d, tpls[inst.m], inst); cw = Math.max(cw, L.w[0]); ch = Math.max(ch, L.h[0]); }
+  cw += CELL_GAP; ch += CELL_GAP; d.cell = [cw, ch];
+  const cols = Math.ceil(Math.sqrt(perAB)), rows = Math.ceil(perAB / cols), abW = AB_PAD * 2 + cols * cw, abH = AB_PAD * 2 + rows * ch;
+  for (let a = 0; a < N_ARTBOARDS; a++) d.artboards.push({ x: (a % AB_COLS) * (abW + AB_GAP), y: Math.floor(a / AB_COLS) * (abH + AB_GAP), w: abW, h: abH });
+  d.instances.forEach((inst, i) => { const a = d.artboards[Math.floor(i / perAB)], s = i % perAB; inst.x = a.x + AB_PAD + (s % cols) * cw; inst.y = a.y + AB_PAD + Math.floor(s / cols) * ch; });
+  const totW = AB_COLS * abW + (AB_COLS - 1) * AB_GAP, totH = Math.ceil(N_ARTBOARDS / AB_COLS) * (abH + AB_GAP) - AB_GAP;
+  d.k = 1 / totW; FOCUS[0] = 0.5; FOCUS[1] = totH * d.k / 2;
+  return d;
+}
+function cloneDoc(s) {
+  return { tier: s.tier, tokens: s.tokens.map((c) => c.slice()), spacing: s.spacing.slice(), masters: JSON.parse(JSON.stringify(s.masters)), artboards: s.artboards, k: s.k, cell: s.cell,
+    instances: s.instances.map((i) => ({ m: i.m, x: i.x, y: i.y, ov: new Map([...i.ov].map(([f, o]) => [f, { ...o, color: o.color && o.color.slice() }])) })) };
+}
+function fnv(str, h = 0x811c9dc5) { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function docHash(dref) {
+  let h = fnv(JSON.stringify(dref.tokens) + JSON.stringify(dref.spacing) + JSON.stringify(dref.masters));
+  for (const i of dref.instances) h = fnv(i.m + "," + i.x + "," + i.y + JSON.stringify([...i.ov]), h);
+  return h;
+}
+// chemin d'imbrication from → … → needle dans le graphe des maîtres (ou null)
+function findNestPath(dref, from, needle, seen = new Set()) {
+  if (seen.has(from)) return null; seen.add(from);
+  for (const n of dref.masters[from].nodes) if (n.kind === "inst") {
+    if (n.ref === needle) return [from, needle];
+    const p = findNestPath(dref, n.ref, needle, seen); if (p) return [from, ...p];
+  }
+  return null;
+}
+
+// ============================================================ moteur : expansion en scène, layout incrémental, propagation
+// data : par nœud 12 floats = rect(x0,y0,x1,y1) color(r,g,b,a) params(kind, radius, stroke, 0) ; index 0 = fond
+const scene = { N: 0, data: null, tier: "5000", buildMs: 0 };
+const eng = { tpl: [], instOf: [], uses: new Map(), nodeInst: null, srcTok: null, bindTok: null, nAB: 0 };
+const bugs = { D1: false, D2: false, D2pos: false, D3: false, M1: false, M2: false, M3: false, M2ferm: false, bilinOct: false, panfrac: false };   // M2ferm : banc seulement
+const work = { layout_calls: 0, layout_nodes: 0, transform_nodes: 0, nodes_written: 0 };
+const trace = { on: false, tiles: new Set(), layout: [], inval: new Set() };
+let ignoreOv = null;   // défaut UC-D2 : ensemble d'ids dont l'override de couleur est ignoré au rendu
+
+function colorOf(inst, tpl, f) {
+  const o = inst.ov.get(f);
+  if (o && o.color && !(ignoreOv && ignoreOv.has(inst.base + f))) return o.color;
+  const fill = flatNode(doc, tpl, f).fill;
+  return fill.tok !== undefined ? doc.tokens[fill.tok] : fill.rgba;
+}
+function textOf(inst, tpl, f) { const o = inst.ov.get(f); return o && o.text !== undefined ? o.text : flatNode(doc, tpl, f).text; }
+// arrange un nœud à partir des tailles de ses enfants ; renvoie vrai si sa taille exportée change
+function arrangeNode(inst, tpl, f) {
+  work.layout_nodes++; if (trace.on) trace.layout.push(inst.base + f);
+  const n = flatNode(doc, tpl, f), L = inst.lay, o = f * 4, w0 = L[o + 2], h0 = L[o + 3];
+  let w, h;
+  if (n.kind === "frame") {
+    const pad = spaceVal(doc, n.pad), gap = spaceVal(doc, n.gap), ch = tpl.children[f], horiz = n.dir === "h";
+    let main = pad, cross = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i] * 4; if (i) main += gap;
+      if (horiz) { L[c] = main; L[c + 1] = pad; main += L[c + 2]; cross = Math.max(cross, L[c + 3]); }
+      else { L[c] = pad; L[c + 1] = main; main += L[c + 3]; cross = Math.max(cross, L[c + 2]); }
+    }
+    main += pad; cross += 2 * pad;
+    if (n.sizing === "fixed") { w = n.fw; h = n.fh; } else if (horiz) { w = main; h = cross; } else { w = cross; h = main; }
+  } else if (n.kind === "text") { w = textOf(inst, tpl, f).length * CHAR_W; h = TEXT_H; }
+  else { w = n.w; h = n.h; }
+  L[o + 2] = w; L[o + 3] = h;
+  return w !== w0 || h !== h0;
+}
+// relayout incrémental : le nœud f, puis la chaîne d'ancêtres tant que la taille exportée change
+function relayoutFrom(inst, tpl, f) {
+  work.layout_calls++;
+  let top = f, changed = arrangeNode(inst, tpl, f), p = tpl.parent[f];
+  while (changed && p >= 0) {
+    changed = arrangeNode(inst, tpl, p); top = p;
+    if (bugs.D3) break;   // défaut injecté : propagation arrêtée au premier ancêtre même si sa taille change
+    p = tpl.parent[p];
+  }
+  return top;
+}
+// positions absolues du sous-arbre de top (translation seulement, pas un relayout)
+function updateAbs(inst, tpl, top) {
+  const L = inst.lay, A = inst.abs;
+  for (let f = top, e = top + tpl.size[top]; f < e; f++) {
+    if (f === 0) { A[0] = inst.x; A[1] = inst.y; } else { const p = tpl.parent[f]; A[f * 2] = A[p * 2] + L[f * 4]; A[f * 2 + 1] = A[p * 2 + 1] + L[f * 4 + 1]; }
+    work.transform_nodes++;
+  }
+}
+const tmp12 = new Float32Array(12);
+// écrit le nœud id depuis le modèle ; renvoie vrai si ses 12 floats changent
+function writeSceneNode(id) {
+  const ii = eng.nodeInst[id], k = doc.k;
+  if (ii < 0) { const a = doc.artboards[id - 1]; tmp12.set([a.x * k, a.y * k, (a.x + a.w) * k, (a.y + a.h) * k, 1, 1, 1, 1, 0, 0, 0, 0]); }
+  else {
+    const inst = doc.instances[ii], tpl = eng.tpl[inst.m], f = id - inst.base, n = flatNode(doc, tpl, f), A = inst.abs, L = inst.lay, c = colorOf(inst, tpl, f);
+    const x0 = A[f * 2], y0 = A[f * 2 + 1];
+    tmp12[0] = x0 * k; tmp12[1] = y0 * k; tmp12[2] = (x0 + L[f * 4 + 2]) * k; tmp12[3] = (y0 + L[f * 4 + 3]) * k;
+    tmp12[4] = c[0]; tmp12[5] = c[1]; tmp12[6] = c[2]; tmp12[7] = c[3];
+    tmp12[8] = n.kind === "icon" ? 1 : 0; tmp12[9] = n.radius || 0; tmp12[10] = 0; tmp12[11] = 0;
+  }
+  const d = scene.data, o = id * 12; let ch = false;
+  for (let q = 0; q < 12; q++) if (d[o + q] !== tmp12[q]) { ch = true; d[o + q] = tmp12[q]; }
+  if (ch) work.nodes_written++;
+  return ch;
+}
+// expansion complète du document en scène (construction ou changement de palier)
+function buildModel(tierKey) {
+  const t0 = performance.now();
+  doc = buildDocument(tierKey);
+  eng.tpl = doc.masters.map((_, m) => flattenMaster(doc, m));
+  eng.instOf = doc.masters.map(() => []); eng.uses = new Map(); eng.nAB = doc.artboards.length;
+  eng.tpl.forEach((tpl, M) => { for (let f = 0; f < tpl.count; f++) { const key = tpl.srcM[f] + ":" + tpl.srcJ[f]; if (!eng.uses.has(key)) eng.uses.set(key, []); eng.uses.get(key).push([M, f]); } });
+  let N = eng.nAB;
+  doc.instances.forEach((inst, i) => { eng.instOf[inst.m].push(i); inst.base = N + 1; N += eng.tpl[inst.m].count; });
+  scene.N = N; scene.data = new Float32Array((N + 1) * 12); scene.tier = tierKey;
+  scene.data.set([-1e3, -1e3, 1e3, 1e3, ...SCENE_BG, 0, 0, 0, 0], 0);
+  eng.nodeInst = new Int32Array(N + 1).fill(-1); eng.srcTok = new Int16Array(N + 1).fill(-1); eng.bindTok = new Int16Array(N + 1).fill(-1);
+  for (let id = 1; id <= eng.nAB; id++) writeSceneNode(id);
+  doc.instances.forEach((inst, i) => {
+    const tpl = eng.tpl[inst.m];
+    inst.lay = new Float64Array(tpl.count * 4); inst.abs = new Float64Array(tpl.count * 2);
+    for (let f = tpl.count - 1; f >= 0; f--) arrangeNode(inst, tpl, f);   // ordre préfixe inversé : enfants avant parents
+    updateAbs(inst, tpl, 0);
+    for (let f = 0; f < tpl.count; f++) {
+      const id = inst.base + f, fill = flatNode(doc, tpl, f).fill, o = inst.ov.get(f);
+      eng.nodeInst[id] = i; eng.srcTok[id] = fill.tok !== undefined ? fill.tok : -1; eng.bindTok[id] = o && o.color ? -1 : eng.srcTok[id];
+      writeSceneNode(id);
+    }
+  });
+  bvh.build(scene.data, N);
+  for (const kk in work) work[kk] = 0;
+  scene.buildMs = performance.now() - t0;
+}
+
+// ============================================================ BVH statique avec refit (index spatial)
+const bvh = {
+  build(d, N) {
+    const cap = 2 * N + 16;
+    this.bmin = new Float32Array(cap * 2); this.bmax = new Float32Array(cap * 2);
+    this.left = new Int32Array(cap); this.start = new Int32Array(cap); this.count = new Int32Array(cap); this.parent = new Int32Array(cap);
+    this.items = new Uint32Array(N); for (let i = 0; i < N; i++) this.items[i] = i + 1;
+    this.leafOf = new Int32Array(N + 1); this.d = d; this.n = 0;
+    const cx = new Float32Array(N + 1), cy = new Float32Array(N + 1);
+    for (let i = 1; i <= N; i++) { cx[i] = (d[i * 12] + d[i * 12 + 2]) * 0.5; cy[i] = (d[i * 12 + 1] + d[i * 12 + 3]) * 0.5; }
+    const stack = [[0, N, -1]];
+    while (stack.length) {
+      const [s, e, par] = stack.pop(); const id = this.n++;
+      this.parent[id] = par; if (par >= 0 && this.left[par] === -2) this.left[par] = id;
+      this.fitRange(id, s, e);
+      if (e - s <= 8) { this.left[id] = -1; this.start[id] = s; this.count[id] = e - s; for (let q = s; q < e; q++) this.leafOf[this.items[q]] = id; continue; }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      for (let q = s; q < e; q++) { const it = this.items[q]; mnx = Math.min(mnx, cx[it]); mxx = Math.max(mxx, cx[it]); mny = Math.min(mny, cy[it]); mxy = Math.max(mxy, cy[it]); }
+      const ax = (mxx - mnx) >= (mxy - mny), c = ax ? cx : cy, mid = ax ? (mnx + mxx) / 2 : (mny + mxy) / 2;
+      let i = s, j = e - 1;
+      while (i <= j) { if (c[this.items[i]] < mid) i++; else { const t = this.items[i]; this.items[i] = this.items[j]; this.items[j] = t; j--; } }
+      if (i === s || i === e) i = (s + e) >> 1;
+      this.left[id] = -2; this.count[id] = 0;
+      stack.push([i, e, id]); stack.push([s, i, id]);  // gauche dépilée en premier : left = premier enfant créé
+    }
+    // second enfant : le nœud créé juste après tout le sous-arbre gauche (parcours en profondeur)
+    this.right = new Int32Array(this.n);
+    this.size = new Int32Array(this.n);
+    for (let id = this.n - 1; id >= 0; id--) { this.size[id] += 1; if (this.parent[id] >= 0) this.size[this.parent[id]] += this.size[id]; }
+    for (let id = 0; id < this.n; id++) if (this.left[id] >= 0) this.right[id] = this.left[id] + this.size[this.left[id]];
+  },
+  fitRange(id, s, e) {
+    let a = 1e9, b = 1e9, c = -1e9, dd = -1e9; const d = this.d;
+    for (let q = s; q < e; q++) { const o = this.items[q] * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > dd) dd = d[o + 3]; }
+    this.bmin[id * 2] = a; this.bmin[id * 2 + 1] = b; this.bmax[id * 2] = c; this.bmax[id * 2 + 1] = dd;
+  },
+  refit(item) {   // après mutation d'un nœud : feuille puis remontée
+    let id = this.leafOf[item]; this.fitRange(id, this.start[id], this.start[id] + this.count[id]); let steps = 1;
+    id = this.parent[id];
+    while (id >= 0) {
+      const l = this.left[id], r = this.right[id];
+      this.bmin[id * 2] = Math.min(this.bmin[l * 2], this.bmin[r * 2]); this.bmin[id * 2 + 1] = Math.min(this.bmin[l * 2 + 1], this.bmin[r * 2 + 1]);
+      this.bmax[id * 2] = Math.max(this.bmax[l * 2], this.bmax[r * 2]); this.bmax[id * 2 + 1] = Math.max(this.bmax[l * 2 + 1], this.bmax[r * 2 + 1]);
+      id = this.parent[id]; steps++;
+    }
+    return steps;
+  },
+  // rect query : écrit les items dans out à partir de off, renvoie le nouveau off
+  query(x0, y0, x1, y1, out, off, minSize = 0) {
+    const st = this.stack || (this.stack = new Int32Array(2048)); let sp = 0; st[sp++] = 0; const d = this.d;
+    while (sp) {
+      const id = st[--sp];
+      if (this.bmax[id * 2] < x0 || this.bmin[id * 2] > x1 || this.bmax[id * 2 + 1] < y0 || this.bmin[id * 2 + 1] > y1) continue;
+      if (this.left[id] === -1) {
+        for (let q = this.start[id], e = q + this.count[id]; q < e; q++) {
+          const it = this.items[q], o = it * 12;
+          if (d[o + 2] < x0 || d[o] > x1 || d[o + 3] < y0 || d[o + 1] > y1) continue;
+          if (minSize > 0 && Math.max(d[o + 2] - d[o], d[o + 3] - d[o + 1]) < minSize) continue;
+          if (out) out[off] = it; off++;
+        }
+      } else { st[sp++] = this.left[id]; st[sp++] = this.right[id]; }
+    }
+    return off;
+  },
+};
+
+// ============================================================ état caméra et entrée
+const cam = { cx: FOCUS[0], cy: FOCUS[1], S: 1000, W: 1, H: 1, dpr: 1 };
+const input = { lastEvent: -1e9, dragging: false, moved: false, px: 0, py: 0, pointers: new Map(), pinchDist: 0 };
+let mode = "l0", overlay = false;
+const homeScale = () => Math.min(cam.W, cam.H) * 0.95;
+function worldRect() { const hw = cam.W / cam.S / 2, hh = cam.H / cam.S / 2; return [cam.cx - hw, cam.cy - hh, cam.cx + hw, cam.cy + hh]; }
+function clampZoom() { const h = homeScale(); cam.S = Math.min(Math.max(cam.S, h * 0.25), h * 256); }
+function zoomAt(factor, sx, sy) {   // sx, sy en pixels physiques
+  const wx = cam.cx + (sx - cam.W / 2) / cam.S, wy = cam.cy + (sy - cam.H / 2) / cam.S;
+  cam.S *= factor; clampZoom();
+  cam.cx = wx - (sx - cam.W / 2) / cam.S; cam.cy = wy - (sy - cam.H / 2) / cam.S;
+}
+const gestureActive = (now) => input.dragging || input.pointers.size > 1 || (run.active && run.phase === "zoom") || (now - input.lastEvent) < GESTURE_END_MS;
+
+// ============================================================ GPU
+let adapter, device, ctx, canvasFormat, hasTS = false, limits;
+const G = {};   // ressources GPU, recréables depuis la scène (INV-1)
+const WGSL_RASTER = /* wgsl */`
+struct Node { rect: vec4f, color: vec4f, params: vec4f };
+// snap : 0 tuile d'octave ; 1 cible à l'échelle de l'écran (direct, passe de drag, référence) : rects calés au pixel, sommets des quads
+// sur des pixels entiers ; 2 tuile exacte (1 texel = 1 px) : idem, puis décalage entier « shift » (px) depuis l'ancre du niveau exact.
+// offset : décalage de drag (monde) des nœuds soulevés.
+struct Job { origin: vec2f, density: f32, snap: f32, size: vec2f, offset: vec2f, shift: vec2f, pad: vec2f };
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> idx: array<u32>;
+@group(0) @binding(2) var<uniform> job: Job;
+struct VOut { @builtin(position) pos: vec4f, @location(0) local: vec2f, @location(1) @interpolate(flat) hs: vec2f,
+  @location(2) @interpolate(flat) color: vec4f, @location(3) @interpolate(flat) params: vec4f };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let raw = idx[ii];
+  let id = raw & 0x7fffffffu;
+  let n = nodes[id];
+  // nœud soulevé (bit de poids fort de l'index) : offset uniforme de drag ; les autres nœuds ne bougent pas
+  let off = select(vec2f(0.0), job.offset, (raw & 0x80000000u) != 0u && job.snap < 1.5);
+  var p0 = (n.rect.xy + off - job.origin) * job.density;
+  var p1 = (n.rect.zw + off - job.origin) * job.density;
+  if (job.snap > 0.5 && n.params.x < 0.5) {
+    // rect (cadre, fond, placeholder) calé au pixel : bords arrondis, au moins 1 px ; un côté de moins de 0,5 px n'est pas calé
+    let r0 = floor(p0 + vec2f(0.5)); let r1 = max(floor(p1 + vec2f(0.5)), r0 + vec2f(1.0)); let big = (p1 - p0) >= vec2f(0.5);
+    p0 = select(p0, r0, big); p1 = select(p1, r1, big);
+  }
+  if (job.snap > 1.5) { p0 = p0 - job.shift; p1 = p1 - job.shift; }
+  let c = 0.5 * (p0 + p1);
+  let hsRaw = 0.5 * (p1 - p0);
+  let hs = max(hsRaw, vec2f(0.5));                       // formes sous-pixel : taille 1 px, alpha réduit à l'aire réelle
+  let shrink = min(vec2f(1.0), 2.0 * hsRaw);
+  var corners = array<vec2f, 6>(vec2f(-1., -1.), vec2f(1., -1.), vec2f(-1., 1.), vec2f(-1., 1.), vec2f(1., -1.), vec2f(1., 1.));
+  // à l'échelle de l'écran, sommets du quad sur des pixels entiers (marge de 2 px) : le rastériseur cale les sommets sur sa grille
+  // sous-pixel, et des sommets fractionnaires différents entre tuile exacte et direct décalaient les coordonnées interpolées
+  // (constaté sur canvas-gpu-cad.html, 12/255 sur un bout de trait)
+  let e = hs + select(vec2f(1.0), vec2f(2.0), job.snap > 0.5);
+  var px = c + corners[vi] * e;
+  if (job.snap > 0.5) { px = floor(px + vec2f(0.5)); }
+  let lp = px - c;
+  var o: VOut;
+  // profondeur = ordre z (id / 2^23, exact en float32) : sert au gating de la passe directe de drag (ignorée ailleurs)
+  o.pos = vec4f(px.x / job.size.x * 2.0 - 1.0, 1.0 - px.y / job.size.y * 2.0, f32(id) * (1.0 / 8388608.0), 1.0);
+  o.local = lp; o.hs = hs; o.color = vec4f(n.color.rgb, n.color.a * shrink.x * shrink.y); o.params = n.params;
+  return o;
+}
+fn sdBox(p: vec2f, b: vec2f, r: f32) -> f32 { let q = abs(p) - b + vec2f(r); return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r; }
+fn sdEll(p: vec2f, ab: vec2f) -> f32 { let k0 = length(p / ab); let k1 = length(p / (ab * ab)); return select(k0 * (k0 - 1.0) / k1, -min(ab.x, ab.y), k1 < 1e-6); }
+fn shade(i: VOut) -> vec4f {
+  var d: f32;
+  let m = min(i.hs.x, i.hs.y);
+  if (i.params.x < 0.5) { d = sdBox(i.local, i.hs, i.params.y * m); }
+  else if (i.params.x < 1.5) { d = sdEll(i.local, i.hs); }
+  else { let t = max(i.params.z * m, 0.5); d = abs(sdEll(i.local, i.hs) + t * 0.5) - t * 0.5; }
+  let a = i.color.a * clamp(0.5 - d, 0.0, 1.0);
+  return vec4f(i.color.rgb * a, a);
+}
+@fragment fn fs(i: VOut) -> @location(0) vec4f { return shade(i); }
+// passe directe de drag, soulevés : la profondeur (z) n'est écrite que là où le nœud couvre le pixel
+@fragment fn fsLift(i: VOut) -> @location(0) vec4f { let c = shade(i); if (c.a <= 0.0) { discard; } return c; }`;
+const WGSL_COMPOSITE = /* wgsl */`
+struct Inst { dst: vec4f, uv: vec4f, misc: vec4f };
+@group(0) @binding(0) var<storage, read> insts: array<Inst>;
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
+@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(3) var<uniform> scr: vec4f;
+struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) ex: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
+  let s = insts[ii];
+  var t = array<vec2f, 6>(vec2f(0., 0.), vec2f(1., 0.), vec2f(0., 1.), vec2f(0., 1.), vec2f(1., 0.), vec2f(1., 1.));
+  let k = t[vi];
+  let p = mix(s.dst.xy, s.dst.zw, k);
+  var o: VOut;
+  o.pos = vec4f(p.x / scr.x * 2.0 - 1.0, 1.0 - p.y / scr.y * 2.0, 0.0, 1.0);
+  o.uv = mix(s.uv.xy, s.uv.zw, k); o.layer = i32(s.misc.x); o.ex = s.misc.z;
+  return o;
+}
+// misc.z : 0 tuile d'octave, bilinéaire ; 1 tuile exacte, lecture texel à texel (1:1, sans filtrage)
+@fragment fn fs(i: VOut) -> @location(0) vec4f {
+  if (i.ex > 0.5) { return textureLoad(atlas, vec2i(floor(i.uv * vec2f(textureDimensions(atlas, 0)))), i.layer, 0); }
+  return textureSampleLevel(atlas, samp, i.uv, i.layer, 0.0);
+}`;
+
+async function initGPU() {
+  if (!navigator.gpu) throw new Error("navigator.gpu absent : ce navigateur n'expose pas WebGPU (Chrome ou Edge 113+, Safari récent, Firefox récent avec WebGPU activé).");
+  adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("Aucun adaptateur WebGPU disponible sur cette machine.");
+  hasTS = adapter.features.has("timestamp-query");
+  device = await adapter.requestDevice({ requiredFeatures: hasTS ? ["timestamp-query"] : [] });
+  limits = device.limits;
+  device.lost.then((info) => { if (info.reason !== "destroyed") onDeviceLost(info); });
+  ctx = $("gpu").getContext("webgpu");
+  canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format: canvasFormat, alphaMode: "opaque", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  createResources();
+}
+
+function createResources() {
+  const A = Math.min(4096, limits.maxTextureDimension2D), layers = Math.min(A >= 4096 ? 2 : 8, limits.maxTextureArrayLayers);
+  G.A = A; G.layers = layers; G.perRow = A / SLOT; G.slots = G.perRow * G.perRow * layers;
+  G.atlas = device.createTexture({ size: [A, A, layers], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  G.layerViews = Array.from({ length: layers }, (_, l) => G.atlas.createView({ dimension: "2d", baseArrayLayer: l, arrayLayerCount: 1 }));
+  G.atlasView = G.atlas.createView({ dimension: "2d-array" });
+  G.sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+  G.uAlign = Math.max(256, limits.minUniformBufferOffsetAlignment);
+  G.jobBuf = device.createBuffer({ size: G.uAlign * (MAX_JOBS_ENCODED + 2), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  G.jobCPU = new Float32Array(G.uAlign / 4 * (MAX_JOBS_ENCODED + 2));
+  G.idxBuf = device.createBuffer({ size: IDX_CAP * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.idxCPU = new Uint32Array(IDX_CAP);
+  G.instBuf = device.createBuffer({ size: MAX_COMPOSITE * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.instCPU = new Float32Array(MAX_COMPOSITE * 12);
+  G.scrBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const rasterMod = device.createShaderModule({ code: WGSL_RASTER }), compMod = device.createShaderModule({ code: WGSL_COMPOSITE });
+  G.rasterBGL = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 48 } }] });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  G.rasterPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.rasterPipe[fmt] = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }),
+      vertex: { module: rasterMod, entryPoint: "vs" }, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] }, primitive: { topology: "triangle-list" } });
+  }
+  // passe directe de drag (repris de graph/) : soulevés (profondeur = z écrite où ils couvrent), puis nœuds de z supérieur
+  // dessinés seulement là où leur z dépasse celui du soulevé le plus haut du pixel (test greater ; profondeur effacée à 1 = rien ailleurs)
+  G.liftPipe = {}; G.upPipe = {}; G.dragDepth = null; G.dragDepthSize = "";
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    const base = { layout: device.createPipelineLayout({ bindGroupLayouts: [G.rasterBGL] }), vertex: { module: rasterMod, entryPoint: "vs" }, primitive: { topology: "triangle-list" } };
+    G.liftPipe[fmt] = device.createRenderPipeline({ ...base, fragment: { module: rasterMod, entryPoint: "fsLift", targets: [{ format: fmt, blend }] },
+      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "always" } });
+    G.upPipe[fmt] = device.createRenderPipeline({ ...base, fragment: { module: rasterMod, entryPoint: "fs", targets: [{ format: fmt, blend }] },
+      depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater" } });
+  }
+  G.compPipe = {};
+  for (const fmt of new Set(["rgba8unorm", canvasFormat])) {
+    G.compPipe[fmt] = device.createRenderPipeline({ layout: "auto", vertex: { module: compMod, entryPoint: "vs" },
+      fragment: { module: compMod, entryPoint: "fs", targets: [{ format: fmt }] }, primitive: { topology: "triangle-list" } });
+  }
+  G.compBG = {};
+  for (const fmt in G.compPipe) G.compBG[fmt] = device.createBindGroup({ layout: G.compPipe[fmt].getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: G.instBuf } }, { binding: 1, resource: G.atlasView }, { binding: 2, resource: G.sampler }, { binding: 3, resource: { buffer: G.scrBuf } }] });
+  if (hasTS) {
+    G.qs = device.createQuerySet({ type: "timestamp", count: 2 });
+    G.qResolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    G.qRead = [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false }));
+  }
+  uploadScene();
+  resetCache();
+}
+function uploadScene() {
+  G.nodeBuf?.destroy();
+  G.nodeBuf = device.createBuffer({ size: scene.data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(G.nodeBuf, 0, scene.data);
+  G.rasterBG = device.createBindGroup({ layout: G.rasterBGL, entries: [
+    { binding: 0, resource: { buffer: G.nodeBuf } }, { binding: 1, resource: { buffer: G.idxBuf } }, { binding: 2, resource: { buffer: G.jobBuf, size: 48 } }] });
+  // passe directe de drag : liste d'index propre (sélection décalée + nœuds de z supérieur), même pipeline
+  G.dragIdxBuf?.destroy();
+  G.dragIdxBuf = device.createBuffer({ size: Math.max(16, (scene.N + 1) * 4), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  G.dragIdxCPU = new Uint32Array(scene.N + 1); G.dragTmp = new Uint32Array(scene.N + 1); drag.mark = new Uint32Array(scene.N + 1); drag.stamp = 0;
+  G.dragBG = device.createBindGroup({ layout: G.rasterBGL, entries: [
+    { binding: 0, resource: { buffer: G.nodeBuf } }, { binding: 1, resource: { buffer: G.dragIdxBuf } }, { binding: 2, resource: { buffer: G.jobBuf, size: 48 } }] });
+}
+
+// ============================================================ cache de tuiles, files, révisions
+const cache = new Map();        // clé "o:tx:ty" -> { o, tx, ty, slot, rev, lastUsed }
+let freeSlots = [], revision = 0, frameNo = 0;
+const queue = new Map();        // demandes : clé -> { o, tx, ty, prio }
+const inflight = new Map();     // clé -> job { key, o, tx, ty, slot, rev, done }
+let mutations = [];             // { rev, x0, y0, x1, y1 }
+const stats = { stale: 0, superseded: 0, cancelled: 0, evicted: 0, dupKeys: 0, queueMax: 0, inflightMax: 0, lastMut: null, invalidatedTotal: 0, atlasFull: 0, commits: 0,
+  exactLevels: 0, exactFreed: 0, exactRastered: 0, octRastered: 0, panFrames: 0, panSnapped: 0, panEndSnaps: 0 };
+let urgent = new Set();         // tuiles invalidées affichées : re-rastérisées dans la même frame
+let lastDisplayed = new Set();
+function resetCache() {
+  cache.clear(); queue.clear(); inflight.clear(); mutations = []; urgent = new Set(); EX.clear(); exSeq = EXB; lastPan = null;
+  freeSlots = []; for (let s = G.slots - 1; s >= 0; s--) freeSlots.push(s);
+}
+// Niveaux exacts (repris de canvas-gpu-grid.html, 2026-10-30) : id ≥ EXB dans la clé de tuile, échelle exacte de la caméra à l'arrêt,
+// grille de INNER pixels ancrée sur le coin de la vue (ax, ay), 1 texel = 1 pixel, lus texel à texel. Un déplacement d'un nombre entier
+// de pixels à échelle égale garde le niveau ; tout autre changement en crée un à l'arrêt suivant et libère l'ancien (un seul vivant).
+// Les niveaux morts restent dans EX (géométrie relue par les traces des tests) ; leurs tuiles ne sont plus affichées.
+const EXB = 1000, MAX_SYNC_EXACT = 24, ZOOM_HOLD = 150;
+const EX = new Map(); let exSeq = EXB;
+const isExact = (o) => o >= EXB;
+const tileWorld = (o) => isExact(o) ? INNER / EX.get(o).S : 2 ** -o;
+const tileDensity = (o) => isExact(o) ? EX.get(o).S : INNER * 2 ** o;
+const tileOx = (o) => isExact(o) ? EX.get(o).ax : 0, tileOy = (o) => isExact(o) ? EX.get(o).ay : 0;
+const levelDead = (o) => isExact(o) && (!EX.has(o) || EX.get(o).dead);
+const exactUsable = () => !bugs.bilinOct;   // défaut injectable : composition bilinéaire de l'octave, sans tuiles exactes
+function exactLevel(create) {   // niveau exact de la caméra courante (même échelle, phase entière à 10⁻³ px près) ; créé si demandé
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  for (const L of EX.values()) {
+    if (L.dead || L.S !== S) continue;
+    const fx = (L.ax - wx0) * S, fy = (L.ay - wy0) * S;
+    if (Math.abs(fx - Math.round(fx)) < 1e-3 && Math.abs(fy - Math.round(fy)) < 1e-3) return L;
+  }
+  if (!create) return null;
+  for (const L of EX.values()) if (!L.dead) {
+    L.dead = true;
+    for (const [k, t] of cache) if (t.o === L.id) { cache.delete(k); freeSlots.push(t.slot); stats.exactFreed++; }
+    for (const k of queue.keys()) if (k.startsWith(L.id + ":")) queue.delete(k);
+    for (const k of urgent) if (k.startsWith(L.id + ":")) urgent.delete(k);
+  }
+  const L = { id: ++exSeq, S, ax: wx0, ay: wy0, dead: false };
+  EX.set(L.id, L); stats.exactLevels++;
+  return L;
+}
+// Pan pur (repris de UC-O6 de canvas-gpu-oxy.html) : geste en cours, échelle inchangée à cette frame, niveau exact de cette échelle
+// présent (ou échelle stable depuis ZOOM_HOLD ms) ; caméra d'affichage décalée de moins d'½ px pour que le niveau tombe sur la grille
+// des pixels ; à la fin du pan, caméra vraie calée de même (niveau gardé). Défaut « pan non calé » (panfrac) : pas de calage.
+let lastPan = null, prevS = 0, zoomFrame = -1, zoomT = -1e9;
+const levelAtS = () => { for (const x of EX.values()) if (!x.dead && x.S === cam.S) return true; return false; };
+const purePan = () => mode !== "direct" && !drag.active && exactUsable() && gestureActive(performance.now()) && zoomFrame !== frameNo && (levelAtS() || performance.now() - zoomT >= ZOOM_HOLD);
+function panDisplayCam(create) {
+  if (bugs.panfrac || !exactUsable()) return null;
+  let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S) { L = x; break; }
+  if (!L && create) L = exactLevel(true);
+  if (!L) return null;
+  const [wx0, wy0] = worldRect(), fx = (L.ax - wx0) * cam.S, fy = (L.ay - wy0) * cam.S;
+  return [cam.cx + (fx - Math.round(fx)) / cam.S, cam.cy + (fy - Math.round(fy)) / cam.S, L.id];
+}
+const keyOf = (o, tx, ty) => o + ":" + tx + ":" + ty;
+function slotRect(s) { const perLayer = G.perRow * G.perRow, l = Math.floor(s / perLayer), r = s % perLayer; return { l, x: (r % G.perRow) * SLOT, y: Math.floor(r / G.perRow) * SLOT }; }
+function tileIntersects(o, tx, ty, m) {
+  const T = tileWorld(o), mg = 2 / tileDensity(o), bx = tileOx(o) + tx * T, by = tileOy(o) + ty * T;
+  return !(m.x1 < bx - mg || m.x0 > bx + T + mg || m.y1 < by - mg || m.y0 > by + T + mg);
+}
+function allocSlot() {
+  if (freeSlots.length) return freeSlots.pop();
+  let best = null, bk = null;
+  for (const [k, t] of cache) if (t.lastUsed < frameNo && (!best || t.lastUsed < best.lastUsed)) { best = t; bk = k; }
+  if (!best) { stats.atlasFull++; return -1; }
+  cache.delete(bk); stats.evicted++; return best.slot;
+}
+
+// ============================================================ mutations (modèle) et invalidation
+// Les opérations modifient le modèle, puis commitSceneChanges réécrit les nœuds concernés depuis le modèle,
+// met à jour le BVH, téléverse les plages modifiées et invalide les tuiles touchées (bornes ancienne ∪ nouvelle).
+function commitSceneChanges(idList, split = false) {   // split : bornes ancienne et nouvelle séparées (déplacement)
+  const d = scene.data, ids = Uint32Array.from(idList).sort(), rects = [], changed = [];
+  let refitSteps = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]; if (i && id === ids[i - 1]) continue;
+    const o = id * 12, ox0 = d[o], oy0 = d[o + 1], ox1 = d[o + 2], oy1 = d[o + 3];
+    if (!writeSceneNode(id)) continue;
+    changed.push(id);
+    if (ox0 !== d[o] || oy0 !== d[o + 1] || ox1 !== d[o + 2] || oy1 !== d[o + 3]) refitSteps += bvh.refit(id);
+    if (split) { rects.push({ x0: ox0, y0: oy0, x1: ox1, y1: oy1 }); rects.push({ x0: d[o], y0: d[o + 1], x1: d[o + 2], y1: d[o + 3] }); }
+    else rects.push({ x0: Math.min(ox0, d[o]), y0: Math.min(oy0, d[o + 1]), x1: Math.max(ox1, d[o + 2]), y1: Math.max(oy1, d[o + 3]) });
+  }
+  if (!changed.length) return { n: 0, inv: 0 };
+  stats.commits++;
+  // téléversement par plages contiguës (trous de moins de 32 nœuds fusionnés)
+  let s = changed[0], e = s;
+  const flush = () => device.queue.writeBuffer(G.nodeBuf, s * 48, d, s * 12, (e - s + 1) * 12);
+  for (let i = 1; i < changed.length; i++) { const id = changed[i]; if (id <= e + 32) e = id; else { flush(); s = e = id; } }
+  flush();
+  revision++;
+  const inv = invalidateRects(rects);
+  stats.invalidatedTotal += inv;
+  stats.lastMut = { n: changed.length, inv, urgent: urgent.size, refitSteps, rev: revision, rects: rects.slice(0, 400), t: performance.now() };
+  return { n: changed.length, inv };
+}
+function invalidateRects(rects) {
+  for (const m of rects) { m.rev = revision; mutations.push(m); }
+  const octs = new Set(); for (const t of cache.values()) octs.add(t.o);
+  let inv = 0;
+  for (const m of rects) for (const o of octs) {
+    const T = tileWorld(o), mg = 2 / tileDensity(o), bx = tileOx(o), by = tileOy(o);
+    const tx0 = Math.floor((m.x0 - bx - mg) / T), tx1 = Math.floor((m.x1 - bx + mg) / T), ty0 = Math.floor((m.y0 - by - mg) / T), ty1 = Math.floor((m.y1 - by + mg) / T);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const k = keyOf(o, tx, ty), t = cache.get(k);
+      if (t && tileIntersects(o, tx, ty, m)) { cache.delete(k); freeSlots.push(t.slot); inv++; if (lastDisplayed.has(k)) urgent.add(k); if (trace.on) trace.inval.add(k); }
+    }
+  }
+  return inv;
+}
+
+// ------------------------------------------------------------ opérations du document
+// token de couleur : les nœuds liés (sans override local) changent, aucun relayout
+function setTokenColor(tok, rgba) {
+  doc.tokens[tok] = rgba.slice();
+  const ids = [];
+  for (let id = 1; id <= scene.N; id++) {
+    if (eng.bindTok[id] === tok) ids.push(id);
+    else if (bugs.D1 && eng.srcTok[id] === tok) {   // défaut injecté : l'override local est écrasé par le token
+      const inst = doc.instances[eng.nodeInst[id]], f = id - inst.base, o = inst.ov.get(f);
+      if (o) { delete o.color; if (o.text === undefined) inst.ov.delete(f); }
+      eng.bindTok[id] = tok; ids.push(id);
+    }
+  }
+  return commitSceneChanges(ids);
+}
+// override local sur une instance (couleur ou texte) ; un texte change la taille : relayout incrémental
+function setOverride(ii, f, patch) {
+  const inst = doc.instances[ii], tpl = eng.tpl[inst.m], id = inst.base + f;
+  inst.ov.set(f, { ...(inst.ov.get(f) || {}), ...patch });
+  if (patch.color) eng.bindTok[id] = -1;
+  if (bugs.D2pos && patch.color) inst.abs[f * 2] += 1;   // défaut injecté : l'override décale la position du nœud de 1 px design (cache de layout)
+  const ids = [id];
+  if (patch.text !== undefined) { const top = relayoutFrom(inst, tpl, f); updateAbs(inst, tpl, top); for (let q = top; q < top + tpl.size[top]; q++) ids.push(inst.base + q); }
+  return commitSceneChanges(ids);
+}
+// édition d'un nœud de maître : propagée à toutes ses occurrences (instances directes et maîtres qui l'imbriquent)
+function editMasterNode(m, j, patch) {
+  Object.assign(doc.masters[m].nodes[j], patch);
+  const ids = [], layoutPatch = "pad" in patch || "gap" in patch || "dir" in patch || "sizing" in patch;
+  if (bugs.D2 && patch.fill) ignoreOv = ignoreOv || new Set();
+  for (const [M, f] of eng.uses.get(m + ":" + j) || []) {
+    const tpl = eng.tpl[M];
+    for (const ii of eng.instOf[M]) {
+      const inst = doc.instances[ii], id = inst.base + f;
+      if (patch.fill) {
+        eng.srcTok[id] = patch.fill.tok !== undefined ? patch.fill.tok : -1;
+        const ov = inst.ov.get(f);
+        if (ov && ov.color) { if (!bugs.D2) continue; ignoreOv.add(id); }   // défaut injecté : propagation qui ignore l'override
+        eng.bindTok[id] = eng.srcTok[id]; ids.push(id);
+      }
+      if (layoutPatch) { const top = relayoutFrom(inst, tpl, f); updateAbs(inst, tpl, top); for (let q = top; q < top + tpl.size[top]; q++) ids.push(inst.base + q); }
+    }
+  }
+  return commitSceneChanges(ids);
+}
+// insertion d'une instance du maître src dans le maître target : validée avant toute écriture (rejet atomique)
+function tryInsertInstance(target, src) {
+  const path = src === target ? [target, src] : findNestPath(doc, src, target);
+  if (path) {
+    const chain = (src === target ? [target, src] : [target, ...path]).map((m) => doc.masters[m].name).join(" → ");
+    const diag = { code: "CYCLE", message: `Refusé : insérer ${doc.masters[src].name} dans ${doc.masters[target].name} crée le cycle ${chain}.` };
+    stats.diag = diag; return { ok: false, diag };
+  }
+  // insertion légale : changement de structure (indices aplatis et overrides à remapper), hors périmètre de cette démo
+  const diag = { code: "NON_PRIS_EN_CHARGE", message: "Insertion légale non prise en charge dans cette démo (remappage des overrides non implémenté)." };
+  stats.diag = diag; return { ok: false, diag };
+}
+function hitTest(wx, wy) {
+  const buf = hitTest.buf || (hitTest.buf = new Uint32Array(4096));
+  const n = Math.min(bvh.query(wx, wy, wx, wy, null, 0), 4096); bvh.query(wx, wy, wx, wy, buf, 0);
+  const d = scene.data; let best = 0;
+  for (let i = 0; i < n; i++) {
+    const it = buf[i], o = it * 12; if (it <= best) continue;
+    const cx = (d[o] + d[o + 2]) / 2, cy = (d[o + 1] + d[o + 3]) / 2, a = (d[o + 2] - d[o]) / 2, b = (d[o + 3] - d[o + 1]) / 2;
+    const e = ((wx - cx) / a) ** 2 + ((wy - cy) / b) ** 2;
+    if (d[o + 8] < 0.5 || (d[o + 8] < 1.5 && e <= 1) || (d[o + 8] >= 1.5 && e <= 1 && e >= (1 - d[o + 10]) ** 2)) best = it;
+  }
+  return best;
+}
+
+// ============================================================ sélection et déplacement (lift, passe directe, commit)
+// La sélection est un ensemble d'instances. Le drag ne modifie ni le modèle ni le BVH : au lift, les nœuds des instances
+// sélectionnées sont marqués « soulevés » (drag.flag) et les tuiles qui les touchent sont re-rastérisées sans eux ;
+// chaque frame dessine ensuite, après le composite, la sélection décalée et les nœuds de z supérieur qui touchent son emprise.
+// Au drop, une seule transaction écrit les positions dans le modèle (commitSceneChanges).
+const SEL_OUTLINE_MAX = 2000, DRAG_BITMAP_NODES = 60000, LIFT_BIT = 0x80000000, DRAG_MG = 2;   // DRAG_MG : marge en px écran (frange AA)
+let sel = new Set(), selPrimary = -1;
+const history = [];            // transactions de déplacement : { items: [{ ii, x0, y0, x1, y1 }], off }
+const drag = { active: false, phase: "", insts: [], liftIds: null, flag: null, minZ: 0, boxes: null, liftRects: null,
+  p0: [0, 0], ptr: [0, 0], ptrUsed: [0, 0], off: [0, 0], offW: [0, 0], mark: null, stamp: 0,
+  lift_tiles: 0, lift_inv: 0, tile_rasters_during_drag: 0, frames: 0, cpu: [], lastN: 0, lastUpperN: 0, lastLiftN: 0, lastUpper: null, keepUpper: false,
+  drops: 0, cancels: 0, last: null };
+const capture = { req: null };  // capture de la prochaine frame affichée (tests M)
+let testLog = null;             // journal par frame pendant les tests M
+const tool = { kind: "none", ii: -1, p0: [0, 0], p1: [0, 0], moved: false, shift: false };
+let spaceDown = false, testBusy = false;
+
+// boîte englobante d'une instance (union des rects de ses nœuds dans la scène, monde)
+function instBox(ii, out = [0, 0, 0, 0]) {
+  const inst = doc.instances[ii], d = scene.data, e = inst.base + eng.tpl[inst.m].count;
+  let a = Infinity, b = Infinity, c = -Infinity, g = -Infinity;
+  for (let id = inst.base; id < e; id++) { const o = id * 12; if (d[o] < a) a = d[o]; if (d[o + 1] < b) b = d[o + 1]; if (d[o + 2] > c) c = d[o + 2]; if (d[o + 3] > g) g = d[o + 3]; }
+  out[0] = a; out[1] = b; out[2] = c; out[3] = g; return out;
+}
+function rectObjs(arr) { const r = []; for (let q = 0; q < arr.length; q += 4) r.push({ x0: arr[q], y0: arr[q + 1], x1: arr[q + 2], y1: arr[q + 3] }); return r; }
+function invalidateClosure(rects) { revision++; const inv = invalidateRects(rects); stats.invalidatedTotal += inv; return inv; }
+function setSel(list, primary) { sel = new Set(list); selPrimary = primary !== undefined ? primary : (sel.size ? list[0] : -1); updateSelection(); }
+function clientToWorld(cx, cy) { const rc = $("gpu").getBoundingClientRect(), [wx0, wy0] = worldRect(); return [wx0 + (cx - rc.left) * cam.dpr / cam.S, wy0 + (cy - rc.top) * cam.dpr / cam.S]; }
+function instAt(cx, cy) { const [wx, wy] = clientToWorld(cx, cy), id = hitTest(wx, wy); return id && eng.nodeInst[id] >= 0 ? eng.nodeInst[id] : -1; }
+// marquee géométrique : instances dont la boîte englobante intersecte le rectangle (bords inclus)
+function marqueeSelect(c0, c1, add) {
+  const [ax, ay] = clientToWorld(c0[0], c0[1]), [bx, by] = clientToWorld(c1[0], c1[1]);
+  const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by), b = [0, 0, 0, 0], hit = [];
+  for (let ii = 0; ii < doc.instances.length; ii++) { instBox(ii, b); if (!(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1)) hit.push(ii); }
+  setSel(add ? [...sel, ...hit] : hit, hit.length ? hit[0] : -1);
+  return hit.length;
+}
+// offset en px design (entiers) depuis la position de pointeur p (client) ; identique dans la frame, au drop et à l'Échap
+function dragOffset(p) { const f = cam.dpr / cam.S / doc.k; return [Math.round((p[0] - drag.p0[0]) * f), Math.round((p[1] - drag.p0[1]) * f)]; }
+
+function beginDrag(p0) {
+  const insts = [...sel].sort((a, b) => a - b), N = scene.N;
+  if (!drag.flag || drag.flag.length !== N + 1) drag.flag = new Uint8Array(N + 1); else drag.flag.fill(0);
+  let n = 0; for (const ii of insts) n += eng.tpl[doc.instances[ii].m].count;
+  const ids = new Uint32Array(n), rects = new Float64Array(n * 4), boxes = new Float64Array(insts.length * 4), d = scene.data;
+  let q = 0, minZ = Infinity;
+  insts.forEach((ii, s) => {
+    const inst = doc.instances[ii], e = inst.base + eng.tpl[inst.m].count;
+    for (let id = inst.base; id < e; id++, q++) {
+      const o = id * 12; ids[q] = id; drag.flag[id] = 1; if (id < minZ) minZ = id;
+      rects[q * 4] = d[o]; rects[q * 4 + 1] = d[o + 1]; rects[q * 4 + 2] = d[o + 2]; rects[q * 4 + 3] = d[o + 3];
+    }
+    const b = instBox(ii); boxes[s * 4] = b[0]; boxes[s * 4 + 1] = b[1]; boxes[s * 4 + 2] = b[2]; boxes[s * 4 + 3] = b[3];
+  });
+  Object.assign(drag, { active: true, phase: "lift", insts, liftIds: ids, liftRects: rects, boxes, minZ, p0: p0.slice(), ptr: p0.slice(), ptrUsed: p0.slice(),
+    off: [0, 0], offW: [0, 0], lift_tiles: 0, tile_rasters_during_drag: 0, frames: 0, cpu: [] });
+  // fermeture de peinture = rects des nœuds soulevés : les tuiles résidentes qui la touchent sont invalidées
+  // (les affichées sont re-rastérisées dans la frame suivante, sans les nœuds soulevés)
+  drag.lift_inv = invalidateClosure(rectObjs(rects));
+}
+// début de frame : offset depuis la dernière position connue du pointeur
+function dragUpdate() {
+  const prevW = drag.offW;
+  drag.ptrUsed = drag.ptr.slice(); drag.off = dragOffset(drag.ptrUsed);
+  drag.offW = [Math.fround(drag.off[0] * doc.k), Math.fround(drag.off[1] * doc.k)];
+  if (bugs.M1 && drag.phase === "move") {   // défaut injecté : ancienne et nouvelle zones invalidées et re-rastérisées à chaque frame
+    const r = [], B = drag.boxes;
+    for (let q = 0; q < B.length; q += 4) for (const [dx, dy] of [prevW, drag.offW]) r.push({ x0: B[q] + dx, y0: B[q + 1] + dy, x1: B[q + 2] + dx, y1: B[q + 3] + dy });
+    invalidateClosure(r);
+  }
+}
+// emprise d'une instance décalée, élargie de DRAG_MG px écran (frange AA), bornée à la vue élargie ; null si vide
+function footRect(B, q, dx, dy, mg, x0, y0, x1, y1) {
+  const a = Math.max(B[q] + dx - mg, x0 - mg), b = Math.max(B[q + 1] + dy - mg, y0 - mg), c = Math.min(B[q + 2] + dx + mg, x1 + mg), e = Math.min(B[q + 3] + dy + mg, y1 + mg);
+  return a <= c && b <= e ? [a, b, c, e] : null;
+}
+// liste de la passe directe : (a) nœuds soulevés visibles une fois décalés, (b) nœuds non soulevés de z > z min de la sélection
+// qui intersectent l'emprise décalée. Les nœuds (b) ne sont dessinés que là où leur z dépasse la profondeur écrite par les
+// soulevés (gating en profondeur, repris de graph/) : tout pixel qui doit les montrer au-dessus d'un soulevé est couvert, et
+// nulle part ailleurs ils ne sont composés une seconde fois sur la tuile. Un nœud de z supérieur qui touche un pixel couvert
+// par un soulevé touche aussi l'emprise : il est dans (b). Cela remplace l'ancienne fermeture transitive (un nœud de (b)
+// redessiné en entier masquait des nœuds de z supérieur présents seulement dans la tuile), qui composait deux fois les nœuds
+// « au-dessus » : invisible sur un rect opaque, 9,9 % d'écart avec un nœud semi-transparent (fixture UC-M2).
+// bugs.M2ferm (banc seulement) : ancienne méthode (fermeture, sans gating), gardée pour montrer que la fixture la détecte.
+// Ordre z global (tri par id), bit LIFT_BIT sur les soulevés.
+function buildDragList() {
+  const [x0, y0, x1, y1] = worldRect(), mg = DRAG_MG / cam.S, [dx, dy] = drag.offW, d = scene.data, f = drag.flag, out = G.dragIdxCPU, tmp = G.dragTmp;
+  let n = 0;
+  for (const id of drag.liftIds) { const o = id * 12; if (d[o + 2] + dx < x0 - mg || d[o] + dx > x1 + mg || d[o + 3] + dy < y0 - mg || d[o + 1] + dy > y1 + mg) continue; out[n++] = id; }
+  const nLift = n;
+  if (!bugs.M2) {   // défaut injecté UC-M2 : aucun nœud redessiné au-dessus, la sélection passe par-dessus tout
+    var st = ++drag.stamp; const mark = drag.mark, B = drag.boxes;
+    for (let q = 0; q < B.length; q += 4) {
+      const r = footRect(B, q, dx, dy, mg, x0, y0, x1, y1); if (!r) continue;
+      const m = bvh.query(r[0], r[1], r[2], r[3], tmp, 0);
+      for (let i = 0; i < m; i++) { const it = tmp[i]; if (f[it] || it <= drag.minZ || mark[it] === st) continue; mark[it] = st; out[n++] = it; }
+    }
+    drag.lastDirectN = n - nLift;
+    if (bugs.M2ferm) for (let w = nLift; w < n; w++) {   // ancienne fermeture (liste de travail : out[nLift..n) grandit pendant le parcours)
+      const u = out[w], o = u * 12, m = bvh.query(d[o] - mg, d[o + 1] - mg, d[o + 2] + mg, d[o + 3] + mg, tmp, 0);
+      for (let i = 0; i < m; i++) { const it = tmp[i]; if (f[it] || it <= u || mark[it] === st) continue; mark[it] = st; out[n++] = it; }
+    }
+  }
+  drag.lastUpper = drag.keepUpper ? Uint32Array.from(out.subarray(nLift, n)) : null;
+  // [0, nLift) soulevés puis [nLift, n) au-dessus, chacun en ordre z (ancienne méthode : une seule liste en ordre z global)
+  if (bugs.M2ferm) out.subarray(0, n).sort(); else { out.subarray(0, nLift).sort(); out.subarray(nLift, n).sort(); }
+  for (let i = 0; i < n; i++) if (f[out[i]]) out[i] = (out[i] | LIFT_BIT) >>> 0;
+  drag.lastN = n; drag.lastLiftN = nLift; drag.lastUpperN = n - nLift;   // lastDirectN : partie (b) seule
+  return n;
+}
+// passe directe après le composite des tuiles (loadOp load), offset dans le uniform de job (slot MAX_JOBS_ENCODED + 1)
+function encodeDragPass(enc, view, fmt) {
+  const n = buildDragList(); if (!n) return 0;
+  const [x0, y0] = worldRect(), slot = MAX_JOBS_ENCODED + 1, u = slot * G.uAlign / 4;
+  device.queue.writeBuffer(G.dragIdxBuf, 0, G.dragIdxCPU, 0, n);
+  G.jobCPU.set([x0, y0, cam.S, 1, cam.W, cam.H, drag.offW[0], drag.offW[1], 0, 0, 0, 0], u);   // calé au pixel, comme les tuiles exactes
+  device.queue.writeBuffer(G.jobBuf, slot * G.uAlign, G.jobCPU, u, 12);
+  if (bugs.M2ferm) {   // ancienne méthode : tout en ordre z, sans gating
+    const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "load", storeOp: "store" }] });
+    p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, G.dragBG, [slot * G.uAlign]); p.draw(6, n); p.end();
+    return n;
+  }
+  if (!G.dragDepth || G.dragDepthSize !== cam.W + "x" + cam.H) {
+    G.dragDepth?.destroy(); G.dragDepthSize = cam.W + "x" + cam.H;
+    G.dragDepth = device.createTexture({ size: [cam.W, cam.H], format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  }
+  // liste [soulevés | au-dessus] : soulevés avec écriture de profondeur, puis nœuds au-dessus avec test greater
+  const p = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
+    depthStencilAttachment: { view: G.dragDepth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" } });
+  p.setBindGroup(0, G.dragBG, [slot * G.uAlign]);
+  const nL = drag.lastLiftN;
+  if (nL) { p.setPipeline(G.liftPipe[fmt]); p.draw(6, nL, 0, 0); }
+  if (n > nL) { p.setPipeline(G.upPipe[fmt]); p.draw(6, n - nL, 0, nL); }
+  p.end();
+  return n;
+}
+// piste directe pendant un drag : nœuds visibles non soulevés + soulevés décalés, ordre z, drapeau sur les soulevés
+function directDragList(end, x0, y0, x1, y1, mg) {
+  const I = G.idxCPU, f = drag.flag, d = scene.data, [dx, dy] = drag.offW;
+  let w = 1; for (let q = 1; q < end; q++) if (!f[I[q]]) I[w++] = I[q];
+  for (const id of drag.liftIds) { const o = id * 12; if (d[o + 2] + dx < x0 - mg || d[o] + dx > x1 + mg || d[o + 3] + dy < y0 - mg || d[o + 1] + dy > y1 + mg) continue; if (w < IDX_CAP) I[w++] = id; }
+  I.subarray(1, w).sort();
+  for (let q = 1; q < w; q++) if (f[I[q]]) I[q] = (I[q] | LIFT_BIT) >>> 0;
+  return w;
+}
+function endLift() {
+  drag.last = { lift_tiles: drag.lift_tiles, during: drag.tile_rasters_during_drag, frames: drag.frames, nodes: drag.liftIds.length, insts: drag.insts.length, off: drag.off.slice(),
+    cpu50: quant(drag.cpu, 0.5), cpu99: quant(drag.cpu, 0.99) };
+  drag.active = false; drag.phase = ""; drag.flag.fill(0);
+}
+const quant = (arr, p) => { const a = arr.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * (a.length - 1)))] : NaN; };
+// écrit des positions d'instances dans le modèle puis dans la scène : une transaction (translation, pas de relayout)
+function applyPositions(items, kx, ky) {
+  const ids = [];
+  for (const it of items) {
+    const inst = doc.instances[it.ii], tpl = eng.tpl[inst.m];
+    inst.x = it[kx]; inst.y = it[ky]; updateAbs(inst, tpl, 0);
+    for (let f = 0; f < tpl.count; f++) ids.push(inst.base + f);
+  }
+  return commitSceneChanges(ids, true);
+}
+// drop : offset final = position du pointeur au relâchement
+function dropDrag() {
+  const [ox, oy] = dragOffset(drag.ptr), insts = drag.insts, lift = drag.liftRects;
+  endLift(); drag.drops++;
+  if (!ox && !oy) { invalidateClosure(rectObjs(lift)); return null; }   // rien à écrire : les tuiles du lift sont refaites avec les nœuds
+  const items = insts.map((ii) => { const inst = doc.instances[ii]; return { ii, x0: inst.x, y0: inst.y, x1: inst.x + ox, y1: inst.y + oy }; });
+  history.push({ items, off: [ox, oy] });
+  const r = applyPositions(items, "x1", "y1");
+  updateSelection(); return r;
+}
+// Échap pendant le drag : modèle intact, tuiles du lift ré-invalidées et re-rastérisées avec les nœuds (aucune copie conservée)
+function cancelDrag() {
+  const [ox, oy] = dragOffset(drag.ptr), insts = drag.insts, lift = drag.liftRects;
+  endLift(); drag.cancels++;
+  if (bugs.M3 && (ox || oy)) {   // défaut injecté : l'offset reste appliqué au modèle (sans transaction d'undo)
+    applyPositions(insts.map((ii) => { const inst = doc.instances[ii]; return { ii, x1: inst.x + ox, y1: inst.y + oy }; }), "x1", "y1"); return;
+  }
+  invalidateClosure(rectObjs(lift));
+}
+// annuler : restaure les valeurs autoritatives stockées (pas d'inverse arithmétique)
+function undo() { if (drag.active) return false; const t = history.pop(); if (!t) return false; applyPositions(t.items, "x0", "y0"); updateSelection(); return true; }
+
+// ============================================================ boucle de frame
+const tele = { frames: [], last: null };
+let lastNow = 0, gpuMsLast = NaN, hzEst = 60, stopped = false;
+let pendingReadback = null, frameHook = null, rasterLog = null;
+function frame(now) {
+  if (stopped) return;
+  const dt = lastNow ? now - lastNow : 16.7; lastNow = now; frameNo++;
+  if (run.active) run.step(now);
+  if (drag.active) dragUpdate();
+  publishCompleted();
+  if (cam.S !== prevS) { prevS = cam.S; zoomFrame = frameNo; zoomT = performance.now(); }
+  // pan pur : caméra d'affichage calée au pixel du niveau exact pour cette frame (caméra vraie restaurée en fin de frame)
+  const pan = purePan(), trueC = [cam.cx, cam.cy], dc = pan ? panDisplayCam(true) : null;
+  if (pan) stats.panFrames++;
+  if (dc) { cam.cx = dc[0]; cam.cy = dc[1]; lastPan = { S: cam.S }; stats.panSnapped++; }
+  else if (!pan && lastPan && !gestureActive(performance.now())) {   // fin d'un pan calé : caméra vraie calée (< 0,5 px), niveau gardé
+    if (cam.S === lastPan.S) { const d2 = panDisplayCam(false); if (d2) { cam.cx = d2[0]; cam.cy = d2[1]; trueC[0] = cam.cx; trueC[1] = cam.cy; stats.panEndSnaps++; } }
+    lastPan = null;
+  }
+  try { frameBody(now, dt, pan, dc, trueC); } finally { cam.cx = trueC[0]; cam.cy = trueC[1]; }
+  requestAnimationFrame(frame);
+}
+function frameBody(now, dt, pan, dc, trueC) {
+  const t0 = performance.now();
+  const enc = device.createCommandEncoder();
+  const tex = ctx.getCurrentTexture(), view = tex.createView();
+  let info;
+  if (mode === "direct") info = encodeDirect(enc, view, canvasFormat, true);
+  else { info = encodeTiled(enc, view, canvasFormat, now, true, { pan }); if (drag.active) encodeDragPass(enc, view, canvasFormat); }
+  info.areas.pan = pan ? 1 : 0; info.areas.panSnap = dc ? 1 : 0; info.areas.cx = trueC[0]; info.areas.cy = trueC[1]; info.areas.dcx = cam.cx; info.areas.dcy = cam.cy;
+  let cap = null;
+  if (capture.req) {   // test : copie de l'image réellement présentée par cette frame
+    cap = capture.req; capture.req = null;
+    cap.bpr = Math.ceil(cam.W * 4 / 256) * 256; cap.W = cam.W; cap.H = cam.H;
+    cap.buf = device.createBuffer({ size: cap.bpr * cam.H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyTextureToBuffer({ texture: tex }, { buffer: cap.buf, bytesPerRow: cap.bpr }, [cam.W, cam.H]);
+    cap.meta = { f: frameNo, drag: drag.active, off: drag.off.slice(), offW: drag.offW.slice(), hole: info.areas.aHole, fallback: info.areas.aFallback, view: worldRect(), mg: DRAG_MG / cam.S, directN: drag.lastDirectN,
+      upper: drag.lastUpper, insts: drag.insts.slice(), fmt: canvasFormat };
+  }
+  if (hasTS && info.tsUsed) {
+    enc.resolveQuerySet(G.qs, 0, 2, G.qResolve, 0);
+    const slot = G.qRead.find((q) => !q.busy);
+    if (slot) { enc.copyBufferToBuffer(G.qResolve, 0, slot.buf, 0, 16); info.tsSlot = slot; }
+  }
+  device.queue.submit([enc.finish()]);
+  if (info.asyncBatch.length) { const b = info.asyncBatch; device.queue.onSubmittedWorkDone().then(() => { for (const j of b) j.done = true; }); }
+  if (info.tsSlot) readTimestamp(info.tsSlot);
+  const cpuMs = performance.now() - t0;
+  if (drag.active) {   // comptage : rasters du lift (jusqu'à épuisement des urgences) puis rasters pendant le drag (attendu 0)
+    if (drag.phase === "lift") { drag.lift_tiles += info.tilesRaster; if (!urgent.size || mode === "direct") drag.phase = "move"; }
+    else drag.tile_rasters_during_drag += info.tilesRaster;
+    drag.frames++; drag.cpu.push(cpuMs);
+  }
+  if (testLog) testLog.push({ f: frameNo, drag: drag.active, ptr: drag.active ? drag.ptrUsed.slice() : null, off: drag.active ? drag.off.slice() : null,
+    tiles: info.tilesRaster, hole: info.areas.aHole, fallback: info.areas.aFallback, cpu: cpuMs, n: drag.active ? drag.lastN : 0 });
+  if (cap) {
+    const c = cap;
+    c.buf.mapAsync(GPUMapMode.READ).then(() => { const px = new Uint8Array(c.buf.getMappedRange()).slice(); c.buf.unmap(); c.buf.destroy(); c.resolve({ px, bpr: c.bpr, W: c.W, H: c.H, ...c.meta }); });
+  }
+  // télémétrie (le comptage des visibles est exclu du temps CPU mesuré)
+  const needVisible = run.active || frameNo % 10 === 0;
+  const vis = needVisible ? countVisible() : (tele.last ? tele.last.visible : 0);
+  const rec = { dt, cpuMs, gpuMs: gpuMsLast, visible: vis, ...info.areas, tilesRaster: info.tilesRaster, instRaster: info.instRaster, queue: queue.size, inflight: inflight.size, mode };
+  tele.last = rec; if (run.active && run.recording) run.frames.push(rec);
+  if (frameHook) frameHook(rec);
+  stats.queueMax = Math.max(stats.queueMax, queue.size); stats.inflightMax = Math.max(stats.inflightMax, inflight.size);
+  drawChrome(info);
+  if (frameNo % 8 === 0) updatePanels();
+}
+function readTimestamp(slot) {
+  slot.busy = true;
+  slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+    const t = new BigUint64Array(slot.buf.getMappedRange()); const ns = Number(t[1] - t[0]);
+    slot.buf.unmap(); slot.busy = false; if (ns > 0 && ns < 1e9) gpuMsLast = ns / 1e6;
+  }).catch(() => { slot.busy = false; });
+}
+function countVisible() {
+  const [x0, y0, x1, y1] = worldRect();
+  return bvh.query(x0, y0, x1, y1, null, 0, 1 / cam.S);
+}
+
+// publication des résultats asynchrones : validation par révision des dépendances (INV-3)
+function publishCompleted() {
+  for (const [k, j] of inflight) {
+    if (!j.done) continue;
+    inflight.delete(k);
+    if (levelDead(j.o)) { freeSlots.push(j.slot); continue; }   // tuile d'un niveau exact abandonné
+    let stale = false;
+    for (const m of mutations) if (m.rev > j.rev && tileIntersects(j.o, j.tx, j.ty, m)) { stale = true; break; }
+    const cur = cache.get(k);
+    if (stale) { stats.stale++; freeSlots.push(j.slot); continue; }
+    if (cur && cur.rev >= j.rev) { stats.superseded++; freeSlots.push(j.slot); continue; }
+    if (cur) freeSlots.push(cur.slot);
+    cache.set(k, { o: j.o, tx: j.tx, ty: j.ty, slot: j.slot, rev: j.rev, lastUsed: frameNo });
+  }
+  // élagage des mutations plus anciennes que tout job en vol
+  let minRev = revision; for (const j of inflight.values()) minRev = Math.min(minRev, j.rev);
+  if (mutations.length && mutations[0].rev <= minRev) mutations = mutations.filter((m) => m.rev > minRev);
+}
+
+// ------------------------------------------------------------ raster d'un lot de tuiles
+function rasterJobs(enc, jobs, ts) {
+  let idxOff = 0, inst = 0; const byLayer = new Map();
+  jobs.forEach((j, n) => {
+    const T = tileWorld(j.o), dens = tileDensity(j.o), ox = tileOx(j.o) + j.tx * T - 1 / dens, oy = tileOy(j.o) + j.ty * T - 1 / dens, ext = SLOT / dens, mg = 1.5 / dens;
+    G.idxCPU[idxOff] = 0;   // fond
+    let end = bvh.query(ox - mg, oy - mg, ox + ext + mg, oy + ext + mg, G.idxCPU, idxOff + 1);
+    if (end > IDX_CAP) end = IDX_CAP;
+    if (drag.active) {   // lift : les nœuds soulevés sont exclus du raster de tuile (dessinés par la passe directe)
+      const fl = drag.flag; let w = idxOff + 1;
+      for (let q = idxOff + 1; q < end; q++) { const it = G.idxCPU[q]; if (!fl[it]) G.idxCPU[w++] = it; }
+      end = w;
+    }
+    G.idxCPU.subarray(idxOff + 1, end).sort();
+    j.first = idxOff; j.count = end - idxOff; idxOff = end; inst += j.count;
+    const u = n * G.uAlign / 4; j.u = n; G.jobCPU.fill(0, u, u + 12);
+    if (isExact(j.o)) {   // tuile exacte : origine = ancre du niveau (mêmes opérations float32 que le direct), calage, décalage entier
+      const L = EX.get(j.o); G.jobCPU.set([L.ax, L.ay, L.S, 2, SLOT, SLOT, 0, 0, j.tx * INNER - 1, j.ty * INNER - 1, 0, 0], u); stats.exactRastered++;
+    } else { G.jobCPU.set([ox, oy, dens, 0, SLOT, SLOT, 0, 0], u); stats.octRastered++; }
+    const sr = slotRect(j.slot); j.sr = sr;
+    if (!byLayer.has(sr.l)) byLayer.set(sr.l, []); byLayer.get(sr.l).push(j);
+  });
+  if (!jobs.length) return { inst: 0, idxOff: 0 };
+  if (trace.on) for (const j of jobs) trace.tiles.add(j.key);   // trace des tests : tuiles re-rastérisées
+  if (rasterLog) for (const j of jobs) rasterLog.push(j.key);
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, idxOff);
+  device.queue.writeBuffer(G.jobBuf, 0, G.jobCPU, 0, jobs.length * G.uAlign / 4);
+  let first = true;
+  for (const [l, list] of byLayer) {
+    const desc = { colorAttachments: [{ view: G.layerViews[l], loadOp: "load", storeOp: "store" }] };
+    if (ts && first) { desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0 }; ts.begun = true; }
+    first = false;
+    const p = enc.beginRenderPass(desc);
+    p.setPipeline(G.rasterPipe["rgba8unorm"]);
+    for (const j of list) {
+      p.setBindGroup(0, G.rasterBG, [j.u * G.uAlign]);
+      p.setViewport(j.sr.x, j.sr.y, SLOT, SLOT, 0, 1); p.setScissorRect(j.sr.x, j.sr.y, SLOT, SLOT);
+      p.draw(6, j.count, 0, j.first);
+    }
+    p.end();
+  }
+  return { inst, idxOff };
+}
+
+// ------------------------------------------------------------ chemin tuilé (L0 ou L_proto ; tuiles exactes à l'arrêt)
+// opt.pan : frame de pan pur, caméra d'affichage calée au pixel du niveau exact (panDisplayCam) ; les tuiles exactes entrantes sont
+// rastérisées dans la frame (au plus MAX_SYNC_EXACT) : ni L_proto ni octave.
+function encodeTiled(enc, view, fmt, now, live, opt = {}) {
+  const S = cam.S, [wx0, wy0, wx1, wy1] = worldRect();
+  const o0 = Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9)), panMode = !!opt.pan;
+  const T = tileWorld(o0), moving = (live && gestureActive(performance.now())) || panMode, gest = moving && mode === "lproto" && !panMode;
+  const tx0 = Math.floor(wx0 / T), tx1 = Math.floor((wx1 - 1e-12) / T), ty0 = Math.floor(wy0 / T), ty1 = Math.floor((wy1 - 1e-12) / T);
+  const ccx = (tx0 + tx1) / 2, ccy = (ty0 + ty1) / 2;
+  const wanted = new Map(), displayed = new Set(), cells = [];
+  const areas = { aL0: 0, aLproto: 0, aFallback: 0, aHole: 0, aExact: 0 };
+  const inter = (x0, y0, x1, y1) => Math.max(0, Math.min(x1, wx1) - Math.max(x0, wx0)) * Math.max(0, Math.min(y1, wy1) - Math.max(y0, wy0));
+  let nInst = 0; const I = G.instCPU;
+  const toScr = (x, y) => [(x - wx0) * S, (y - wy0) * S];
+  function pushInst(t, cx0, cy0, cx1, cy1, state) {   // portion [c*] (monde) de la tuile t
+    if (nInst >= MAX_COMPOSITE) return;
+    const Tt = tileWorld(t.o), bx = tileOx(t.o) + t.tx * Tt, by = tileOy(t.o) + t.ty * Tt, sr = slotRect(t.slot);
+    const u0 = (sr.x + 1 + (cx0 - bx) / Tt * INNER) / G.A, v0 = (sr.y + 1 + (cy0 - by) / Tt * INNER) / G.A;
+    const u1 = (sr.x + 1 + (cx1 - bx) / Tt * INNER) / G.A, v1 = (sr.y + 1 + (cy1 - by) / Tt * INNER) / G.A;
+    const [a, b] = toScr(cx0, cy0), [c, d] = toScr(cx1, cy1);
+    I.set([a, b, c, d, u0, v0, u1, v1, sr.l, state, isExact(t.o) ? 1 : 0, 0], nInst * 12); nInst++;
+    t.lastUsed = frameNo; displayed.add(keyOf(t.o, t.tx, t.ty));
+  }
+  // urgences : tuiles invalidées par une mutation et affichées à la frame précédente, re-rastérisées dans cette frame
+  const syncJobs = [], syncKeys = new Set();
+  if (live && urgent.size) {
+    for (const k of lastDisplayed) { const t = cache.get(k); if (t) t.lastUsed = frameNo; }
+    const left = new Set();
+    for (const k of urgent) {
+      const [o, tx, ty] = k.split(":").map(Number);
+      if (inflight.has(k) || levelDead(o)) continue;
+      if (syncJobs.length >= MAX_JOBS_ENCODED - MAX_TILES_PER_FRAME) { left.add(k); continue; }
+      const slot = allocSlot(); if (slot < 0) { left.add(k); continue; }
+      syncJobs.push({ key: k, o, tx, ty, slot, rev: revision, sync: true }); syncKeys.add(k);
+      cache.set(k, { o, tx, ty, slot, rev: revision, lastUsed: frameNo });
+    }
+    urgent = left;
+  }
+  const want = (o, tx, ty, prio) => { const k = keyOf(o, tx, ty); const w = wanted.get(k); if (!w || w.prio > prio) wanted.set(k, { o, tx, ty, prio }); };
+  // couverture d'une zone K (monde, incluse dans la vue) par les tuiles d'octave, chaque portion découpée à K
+  function coverOct(K, request) {
+    const a0 = Math.floor(K[0] / T), a1 = Math.floor((K[2] - 1e-12) / T), b0 = Math.floor(K[1] / T), b1 = Math.floor((K[3] - 1e-12) / T);
+    for (let ty = b0; ty <= b1; ty++) for (let tx = a0; tx <= a1; tx++) {
+      const prio = Math.hypot(tx - ccx, ty - ccy);
+      const x0 = Math.max(tx * T, K[0]), y0 = Math.max(ty * T, K[1]), x1 = Math.min((tx + 1) * T, K[2]), y1 = Math.min((ty + 1) * T, K[3]);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const ax = inter(x0, y0, x1, y1);
+      const t0 = cache.get(keyOf(o0, tx, ty));
+      const cell = { tx, ty, x0, y0, x1, y1, state: 0 };
+      if (t0) { pushInst(t0, x0, y0, x1, y1, 0); areas.aL0 += ax; cells.push(cell); continue; }
+      if (request) { if (gest) want(o0 - 1, tx >> 1, ty >> 1, prio); else want(o0, tx, ty, prio); }
+      let done = false;
+      for (let up = 1; up <= 3 && !done; up++) {
+        const p = cache.get(keyOf(o0 - up, tx >> up, ty >> up));
+        if (p) { const st = (up === 1 && mode === "lproto") ? 1 : 2; pushInst(p, x0, y0, x1, y1, st); if (st === 1) areas.aLproto += ax; else areas.aFallback += ax; cell.state = st; done = true; }
+      }
+      if (!done) {   // repli sur les 4 enfants, découpés à la zone ; aire de trou comptée quart par quart
+        let got = 0; const Tc = T / 2;
+        for (let q = 0; q < 4; q++) {
+          const cx = tx * 2 + (q & 1), cy = ty * 2 + (q >> 1);
+          const qa = Math.max(cx * Tc, x0), qb = Math.max(cy * Tc, y0), qc = Math.min((cx + 1) * Tc, x1), qd = Math.min((cy + 1) * Tc, y1);
+          if (qc <= qa || qd <= qb) continue;
+          const aq = inter(qa, qb, qc, qd), c = cache.get(keyOf(o0 + 1, cx, cy));
+          if (c) { pushInst(c, qa, qb, qc, qd, 2); areas.aFallback += aq; got++; } else areas.aHole += aq;
+        }
+        cell.state = got ? 2 : 3;
+      }
+      cells.push(cell);
+    }
+  }
+  // À l'arrêt : niveau exact (créé si besoin), tuiles exactes texel à texel ; une tuile exacte absente est demandée et sa zone couverte
+  // par l'octave. Pendant un geste, un niveau exact de même échelle et même phase (déplacement entier, pan pur calé) reste utilisé.
+  const L = exactUsable() ? exactLevel(live && !moving) : null;
+  let syncExact = 0;
+  if (L) {
+    const TE = INNER / L.S, e0 = Math.floor((wx0 - L.ax) * L.S / INNER + 1e-6), e1 = Math.floor((wx1 - L.ax) * L.S / INNER - 1e-6);
+    const f0 = Math.floor((wy0 - L.ay) * L.S / INNER + 1e-6), f1 = Math.floor((wy1 - L.ay) * L.S / INNER - 1e-6), ecx = (e0 + e1) / 2, ecy = (f0 + f1) / 2;
+    for (let ey = f0; ey <= f1; ey++) for (let ex = e0; ex <= e1; ex++) {
+      const x0 = L.ax + ex * TE, y0 = L.ay + ey * TE, x1 = L.ax + (ex + 1) * TE, y1 = L.ay + (ey + 1) * TE;
+      const K = [Math.max(x0, wx0), Math.max(y0, wy0), Math.min(x1, wx1), Math.min(y1, wy1)];
+      if (K[2] <= K[0] || K[3] <= K[1]) continue;
+      const k = keyOf(L.id, ex, ey); let t = cache.get(k);
+      if (!t && panMode && live && syncExact < MAX_SYNC_EXACT && syncJobs.length < MAX_JOBS_ENCODED - 1 && !inflight.has(k) && !syncKeys.has(k)) {
+        const slot = allocSlot();   // bande entrante d'un pan pur : tuile exacte rastérisée dans la frame, avant le composite
+        if (slot >= 0) {
+          syncExact++; queue.delete(k);
+          syncJobs.push({ key: k, o: L.id, tx: ex, ty: ey, slot, rev: revision, sync: true }); syncKeys.add(k);
+          t = { o: L.id, tx: ex, ty: ey, slot, rev: revision, lastUsed: frameNo }; cache.set(k, t);
+        }
+      }
+      if (t) { pushInst(t, K[0], K[1], K[2], K[3], 4); const a = inter(...K); areas.aExact += a; areas.aL0 += a; cells.push({ x0: K[0], y0: K[1], x1: K[2], y1: K[3], state: 4 }); continue; }
+      if (!moving) want(L.id, ex, ey, Math.hypot(ex - ecx, ey - ecy));
+      coverOct(K, moving);
+    }
+    // tuiles d'octave gardées pour le prochain geste : demandées après les exactes (priorité basse) ; pas pendant un drag (0 raster)
+    if (!moving && !drag.active) for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!cache.has(keyOf(o0, tx, ty))) want(o0, tx, ty, 1e3 + Math.hypot(tx - ccx, ty - ccy));
+  } else coverOct([wx0, wy0, wx1, wy1], true);
+  // file : annule les demandes plus visibles, ajoute les nouvelles, puis dispatch borné
+  if (live) {
+    for (const k of queue.keys()) if (!wanted.has(k)) { queue.delete(k); stats.cancelled++; }
+    for (const [k, w] of wanted) if (!queue.has(k)) queue.set(k, w); else queue.get(k).prio = w.prio;
+  }
+  const asyncJobs = [];
+  if (live) {
+    const pend = [...queue.entries()].filter(([k]) => !inflight.has(k) && !syncKeys.has(k) && !levelDead(+k.split(":")[0])).sort((a, b) => a[1].prio - b[1].prio);
+    let estInst = 0;
+    for (const [k, w] of pend) {
+      if (asyncJobs.length + syncJobs.length >= MAX_TILES_PER_FRAME || inflight.size >= MAX_INFLIGHT || estInst > MAX_INST_PER_FRAME) break;
+      const slot = allocSlot(); if (slot < 0) break;
+      const j = { key: k, o: w.o, tx: w.tx, ty: w.ty, slot, rev: revision, done: false };
+      if (inflight.has(k)) stats.dupKeys++;
+      inflight.set(k, j); queue.delete(k); asyncJobs.push(j);
+      estInst += 2000;
+    }
+  }
+  const ts = live && hasTS ? {} : null;
+  const r = rasterJobs(enc, [...syncJobs, ...asyncJobs], ts);
+  // composite
+  if (nInst) device.queue.writeBuffer(G.instBuf, 0, G.instCPU, 0, nInst * 12);
+  device.queue.writeBuffer(G.scrBuf, 0, new Float32Array([cam.W, cam.H, 0, 0]));
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: SCENE_BG[0], g: SCENE_BG[1], b: SCENE_BG[2], a: 1 }, storeOp: "store" }] };
+  if (ts) { desc.timestampWrites = ts.begun ? { querySet: G.qs, endOfPassWriteIndex: 1 } : { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }; }
+  const p = enc.beginRenderPass(desc);
+  if (nInst) { p.setPipeline(G.compPipe[fmt]); p.setBindGroup(0, G.compBG[fmt]); p.draw(6, nInst); }
+  p.end();
+  if (live) lastDisplayed = displayed;
+  const tot = Math.max(1e-30, (wx1 - wx0) * (wy1 - wy0));
+  for (const a in areas) areas[a] /= tot;
+  return { asyncBatch: asyncJobs, tilesRaster: syncJobs.length + asyncJobs.length, instRaster: r.inst, areas, cells, o0, T, tsUsed: !!ts,
+           settled: areas.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 };
+}
+
+// ------------------------------------------------------------ chemin direct (référence)
+function encodeDirect(enc, view, fmt, live) {
+  const [x0, y0, x1, y1] = worldRect(), mg = 1.5 / cam.S;
+  G.idxCPU[0] = 0;
+  let end = bvh.query(x0 - mg, y0 - mg, x1 + mg, y1 + mg, G.idxCPU, 1); if (end > IDX_CAP) end = IDX_CAP;
+  const dragOn = live && drag.active;
+  if (dragOn) end = directDragList(end, x0, y0, x1, y1, mg);
+  else G.idxCPU.subarray(1, end).sort();
+  device.queue.writeBuffer(G.idxBuf, 0, G.idxCPU, 0, end);
+  const u = MAX_JOBS_ENCODED * G.uAlign / 4;
+  G.jobCPU.set([x0, y0, cam.S, 1, cam.W, cam.H, dragOn ? drag.offW[0] : 0, dragOn ? drag.offW[1] : 0, 0, 0, 0, 0], u);   // calé au pixel
+  device.queue.writeBuffer(G.jobBuf, MAX_JOBS_ENCODED * G.uAlign, G.jobCPU, u, 12);
+  const ts = live && hasTS;
+  const desc = { colorAttachments: [{ view, loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] };
+  if (ts) desc.timestampWrites = { querySet: G.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+  const p = enc.beginRenderPass(desc);
+  p.setPipeline(G.rasterPipe[fmt]); p.setBindGroup(0, G.rasterBG, [MAX_JOBS_ENCODED * G.uAlign]); p.draw(6, end, 0, 0); p.end();
+  return { asyncBatch: [], tilesRaster: 0, instRaster: end, areas: { aL0: 1, aLproto: 0, aFallback: 0, aHole: 0 }, cells: null, tsUsed: ts, settled: true };
+}
+
+// ============================================================ couche outils (chrome) : canvas 2D séparé
+const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad"];
+function drawChrome(info) {
+  const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
+  const [wx0, wy0] = worldRect(), S = cam.S;
+  if (overlay && info.cells) {
+    const cs = getComputedStyle(document.documentElement);
+    c2.lineWidth = Math.max(1, dpr);
+    for (const c of info.cells) {
+      const col = cs.getPropertyValue(STATE_VAR[c.state]).trim();
+      const x = (c.x0 - wx0) * S, y = (c.y0 - wy0) * S, w = (c.x1 - c.x0) * S, h = (c.y1 - c.y0) * S;
+      c2.strokeStyle = col; c2.globalAlpha = 0.9; c2.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      if (c.state) { c2.fillStyle = col; c2.globalAlpha = 0.16; c2.fillRect(x, y, w, h); }
+    }
+    c2.globalAlpha = 1;
+  }
+  const lm = stats.lastMut;
+  if (lm && performance.now() - lm.t < 1600) {   // bornes des derniers nœuds changés (400 au plus)
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = Math.max(1, dpr);
+    for (const r of lm.rects) { const x = (r.x0 - wx0) * S, y = (r.y0 - wy0) * S; c2.strokeRect(x - 2 * dpr, y - 2 * dpr, Math.max(2, (r.x1 - r.x0) * S) + 4 * dpr, Math.max(2, (r.y1 - r.y0) * S) + 4 * dpr); }
+  }
+  if (sel.size && doc) drawSelection(wx0, wy0, S, dpr);
+  if (tool.kind === "marquee" && tool.moved) {   // rectangle de sélection (screen-space)
+    const rc = $("gpu").getBoundingClientRect(), x0 = (Math.min(tool.p0[0], tool.p1[0]) - rc.left) * dpr, y0 = (Math.min(tool.p0[1], tool.p1[1]) - rc.top) * dpr;
+    const w = Math.abs(tool.p1[0] - tool.p0[0]) * dpr, h = Math.abs(tool.p1[1] - tool.p0[1]) * dpr;
+    c2.fillStyle = "rgba(23,71,214,0.10)"; c2.fillRect(x0, y0, w, h);
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = Math.max(1, dpr); c2.setLineDash([4 * dpr, 3 * dpr]); c2.strokeRect(x0 + 0.5, y0 + 0.5, w, h); c2.setLineDash([]);
+  }
+}
+// cadre englobant + 8 poignées ; contours individuels jusqu'à SEL_OUTLINE_MAX instances, sinon compteur
+function drawSelection(wx0, wy0, S, dpr) {
+  const dx = drag.active ? drag.offW[0] : 0, dy = drag.active ? drag.offW[1] : 0, indiv = sel.size <= SEL_OUTLINE_MAX;
+  const U = [Infinity, Infinity, -Infinity, -Infinity], b = [0, 0, 0, 0];
+  c2.strokeStyle = "#1747d6"; c2.lineWidth = Math.max(1, dpr); c2.globalAlpha = 0.8;
+  const each = (b0, b1, b2, b3) => {
+    if (b0 < U[0]) U[0] = b0; if (b1 < U[1]) U[1] = b1; if (b2 > U[2]) U[2] = b2; if (b3 > U[3]) U[3] = b3;
+    if (indiv) c2.strokeRect((b0 + dx - wx0) * S, (b1 + dy - wy0) * S, (b2 - b0) * S, (b3 - b1) * S);
+  };
+  if (drag.active) { const B = drag.boxes; for (let q = 0; q < B.length; q += 4) each(B[q], B[q + 1], B[q + 2], B[q + 3]); }
+  else for (const ii of sel) { instBox(ii, b); each(b[0], b[1], b[2], b[3]); }
+  c2.globalAlpha = 1;
+  const X0 = (U[0] + dx - wx0) * S - 2 * dpr, Y0 = (U[1] + dy - wy0) * S - 2 * dpr, X1 = (U[2] + dx - wx0) * S + 2 * dpr, Y1 = (U[3] + dy - wy0) * S + 2 * dpr;
+  c2.lineWidth = 1.5 * dpr; c2.strokeRect(X0, Y0, X1 - X0, Y1 - Y0);
+  const hs = 7 * dpr, mx = (X0 + X1) / 2, my = (Y0 + Y1) / 2;
+  c2.fillStyle = "#ffffff"; c2.lineWidth = Math.max(1, dpr);
+  for (const [hx, hy] of [[X0, Y0], [mx, Y0], [X1, Y0], [X1, my], [X1, Y1], [mx, Y1], [X0, Y1], [X0, my]]) { c2.fillRect(hx - hs / 2, hy - hs / 2, hs, hs); c2.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs); }
+  if (!indiv || drag.active) {
+    const txt = `${sel.size.toLocaleString("fr-FR")} instance${sel.size > 1 ? "s" : ""}${drag.active ? ` · Δ ${drag.off[0]}, ${drag.off[1]} px` : ""}`;
+    c2.font = `${11 * dpr}px "IBM Plex Mono", monospace`; const mt = c2.measureText(txt), tw = (mt && mt.width) || txt.length * 7 * dpr;
+    c2.fillStyle = "rgba(23,71,214,0.92)"; c2.fillRect(X0, Y0 - 18 * dpr, tw + 10 * dpr, 16 * dpr);
+    c2.fillStyle = "#ffffff"; c2.fillText(txt, X0 + 5 * dpr, Y0 - 6 * dpr);
+  }
+}
+
+// ============================================================ runs D7 et test S3
+const run = {
+  active: false, recording: false, frames: [], queue: [], results: [],
+  start(list) { this.queue = list; this.results = []; $("runTable").tBodies[0].innerHTML = ""; setRunButtons(true); this.next(); },
+  next() {
+    const job = this.queue.shift();
+    if (!job) { this.active = false; setRunButtons(false); this.onDone && this.onDone(this.results); this.onDone = null; return; }
+    this.cur = job; setMode(job.mode);
+    cam.cx = FOCUS[0]; cam.cy = FOCUS[1]; cam.S = homeScale();
+    if (job.cache === "cold") resetCache();
+    this.frames = []; this.phase = job.cache === "warm" ? "warmup" : "pre"; this.t0 = null; this.active = true; this.recording = false;
+    this.staleAt0 = stats.stale; this.supAt0 = stats.superseded;
+  },
+  step(now) {
+    if (this.t0 === null) this.t0 = now;
+    const el = now - this.t0, S0 = homeScale();
+    if (this.phase === "warmup") {        // une passe non mesurée pour préchauffer le cache
+      cam.S = S0 * 16 ** Math.min(1, el / 2000);
+      if (el > 2600) { cam.S = S0; this.phase = "pre"; this.t0 = now; }
+      return;
+    }
+    if (this.phase === "pre") { cam.S = S0; if (el > 600) { this.phase = "zoom"; this.t0 = now; this.recording = true; } return; }
+    if (this.phase === "zoom") {
+      cam.S = S0 * 16 ** Math.min(1, el / 2000);
+      if (el >= 2000) { this.phase = "settle"; this.tEnd = now; this.recording = false; }
+      return;
+    }
+    if (this.phase === "settle") {
+      const settled = tele.last && (this.cur.mode === "direct" || (tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0));
+      if (settled || now - this.tEnd > 5000) { this.finish(settled ? now - this.tEnd : NaN); }
+    }
+  },
+  finish(settleMs) {
+    this.active = false;
+    const f = this.frames, q = (arr, p) => { const a = arr.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * (a.length - 1)))] : NaN; };
+    const res = { mode: this.cur.mode, cache: this.cur.cache, tier: scene.tier, n: f.length,
+      dt50: q(f.map((x) => x.dt), 0.5), dt99: q(f.map((x) => x.dt), 0.99), cpu99: q(f.map((x) => x.cpuMs), 0.99), gpu99: hasTS ? q(f.map((x) => x.gpuMs), 0.99) : NaN,
+      visMin: Math.min(...f.map((x) => x.visible)), holeMax: Math.max(...f.map((x) => x.aHole)), lprotoMean: f.reduce((s, x) => s + x.aLproto, 0) / Math.max(1, f.length),
+      settleMs, stale: stats.stale - this.staleAt0, superseded: stats.superseded - this.supAt0 };
+    this.results.push(res); addRunRow(res);
+    setTimeout(() => this.next(), 120);
+  },
+};
+const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+const fmtPct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + " %" : "—";
+const MODE_LABEL = { l0: "L0 tuilé", lproto: "L_proto", direct: "Direct" };
+function addRunRow(r) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = [MODE_LABEL[r.mode], r.cache === "cold" ? "froid" : "chaud", r.n, fmtMs(r.dt50), fmtMs(r.dt99), fmtMs(r.cpu99), fmtMs(r.gpu99),
+    r.visMin.toLocaleString("fr-FR"), fmtPct(r.holeMax), fmtPct(r.lprotoMean), Number.isFinite(r.settleMs) ? Math.round(r.settleMs) + " ms" : "> 5 s"].map((x) => `<td>${x}</td>`).join("");
+  $("runTable").tBodies[0].appendChild(tr);
+}
+function summarize(results) {
+  const T = 1000 / hzEst, budget = 0.75 * T, target = TIERS[scene.tier].target;
+  const byMode = {};
+  for (const r of results) (byMode[r.mode] ||= []).push(r);
+  const lines = [];
+  let anyTierMiss = false;
+  for (const [m, rs] of Object.entries(byMode)) {
+    const med = (a) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : NaN; };
+    const cpu = med(rs.map((r) => r.cpu99)), dt = med(rs.map((r) => r.dt99)), vmin = Math.min(...rs.map((r) => r.visMin)), st = med(rs.map((r) => r.settleMs));
+    if (target && vmin < target) anyTierMiss = true;
+    lines.push(`<b>${MODE_LABEL[m]}</b> : CPU p99 médian ${fmtMs(cpu)} ms (cible ${budget.toFixed(2)} ms), rAF p99 ${fmtMs(dt)} ms pour T = ${T.toFixed(2)} ms, stabilisation ${Number.isFinite(st) ? Math.round(st) + " ms" : "non atteinte"} (cible 150 ms), visibles min ${vmin.toLocaleString("fr-FR")}.`);
+  }
+  const n = results.reduce((s, r) => s + r.n, 0);
+  const tier = !target ? "Pas de palier de visibles imposé pour ce cas : minimum relevé ci-dessus." : anyTierMiss ? `Palier ${target.toLocaleString("fr-FR")} <b>non atteint</b> sur ce viewport : not_measured pour ce palier.` : `Palier ${target.toLocaleString("fr-FR")} atteint sur toute la trajectoire.`;
+  return { html: `${lines.join("<br>")}<br>${tier} Exploratoire : ${n} frames au total, bien en dessous de 10 000 par run ; aucune conclusion p99.`, cls: anyTierMiss ? "warn" : "ok" };
+}
+function setRunButtons(busy) { for (const id of ["btnRun", "btnRunAll", "btnOracle", "btnD1", "btnD2", "btnD3", "btnM1", "btnM2", "btnM3", "btnAll"]) $(id).disabled = busy; }
+
+// ============================================================ oracle : tuilé L0 contre direct à la même caméra
+async function runOracle() {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const mk = () => device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const tA = mk(), tB = mk();
+  const bA = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const bB = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  // amène la vue à l'état stabilisé L0 (au plus 60 frames)
+  const saved = mode; mode = "l0";
+  await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r));
+  for (let i = 0; i < 120 && !(tele.last && tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0); i++) await new Promise((r) => requestAnimationFrame(r));
+  const enc = device.createCommandEncoder();
+  const info = encodeTiled(enc, tA.createView(), "rgba8unorm", performance.now(), false);
+  device.queue.submit([enc.finish()]);
+  const enc2 = device.createCommandEncoder();
+  encodeDirect(enc2, tB.createView(), "rgba8unorm", false);
+  enc2.copyTextureToBuffer({ texture: tA }, { buffer: bA, bytesPerRow: bpr }, [W, H]);
+  enc2.copyTextureToBuffer({ texture: tB }, { buffer: bB, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc2.finish()]);
+  await Promise.all([bA.mapAsync(GPUMapMode.READ), bB.mapAsync(GPUMapMode.READ)]);
+  const a = new Uint8Array(bA.getMappedRange()), b = new Uint8Array(bB.getMappedRange());
+  let bad = 0, sum = 0;
+  for (let y = 0; y < H; y++) { const row = y * bpr; for (let x = 0; x < W; x++) { const o = row + x * 4; const d = Math.max(Math.abs(a[o] - b[o]), Math.abs(a[o + 1] - b[o + 1]), Math.abs(a[o + 2] - b[o + 2])); sum += d; if (d > 48) bad++; } }
+  bA.unmap(); bB.unmap(); [tA, tB].forEach((t) => t.destroy()); [bA, bB].forEach((x) => x.destroy());
+  mode = saved;
+  const px = W * H, ratio = bad / px, holes = info.areas.aHole;
+  return { ratio, mean: sum / px, holes, l0: info.areas.aL0, pass: ratio < 0.005 && holes === 0 };
+}
+function showOracle(o, el) {
+  const txt = `${(o.ratio * 100).toFixed(3)} % des pixels au-delà de 48/255, écart moyen ${o.mean.toFixed(2)}/255, aire en L0 ${(o.l0 * 100).toFixed(1)} %, trous ${(o.holes * 100).toFixed(1)} %.`;
+  el.className = "verdict " + (o.pass ? "ok" : "bad");
+  el.innerHTML = `<b>${o.pass ? "Conforme" : "Non conforme"}</b> à la tolérance provisoire. ${txt}`;
+}
+
+// ============================================================ oracles de modèle (hors moteur)
+// Layout de référence : récursif, complet, sans état incrémental (implémentation distincte de arrangeNode/relayoutFrom).
+function oracleLayoutInstance(dref, tpl, inst) {
+  const n = tpl.count, w = new Float64Array(n), h = new Float64Array(n), x = new Float64Array(n), y = new Float64Array(n);
+  const textLen = (f) => { const o = inst.ov.get(f); return (o && o.text !== undefined ? o.text : flatNode(dref, tpl, f).text).length; };
+  function measure(f) {
+    const nd = flatNode(dref, tpl, f);
+    if (nd.kind === "text") { w[f] = textLen(f) * CHAR_W; h[f] = TEXT_H; return; }
+    if (nd.kind !== "frame") { w[f] = nd.w; h[f] = nd.h; return; }
+    const ch = tpl.children[f], pad = spaceVal(dref, nd.pad), gap = spaceVal(dref, nd.gap);
+    let sum = 0, mx = 0;
+    for (const c of ch) { measure(c); sum += nd.dir === "h" ? w[c] : h[c]; mx = Math.max(mx, nd.dir === "h" ? h[c] : w[c]); }
+    const mainLen = 2 * pad + sum + gap * Math.max(0, ch.length - 1), crossLen = 2 * pad + mx;
+    if (nd.sizing === "fixed") { w[f] = nd.fw; h[f] = nd.fh; } else if (nd.dir === "h") { w[f] = mainLen; h[f] = crossLen; } else { w[f] = crossLen; h[f] = mainLen; }
+  }
+  function place(f, ax, ay) {
+    x[f] = ax; y[f] = ay;
+    const nd = flatNode(dref, tpl, f); if (nd.kind !== "frame") return;
+    const pad = spaceVal(dref, nd.pad), gap = spaceVal(dref, nd.gap);
+    let cur = pad;
+    for (const c of tpl.children[f]) {
+      if (nd.dir === "h") { place(c, ax + cur, ay + pad); cur += w[c] + gap; } else { place(c, ax + pad, ay + cur); cur += h[c] + gap; }
+    }
+  }
+  measure(0); place(0, inst.x, inst.y);
+  return { x, y, w, h };
+}
+// rects absolus (px design) et couleurs résolues de tous les nœuds, ids recalculés indépendamment (artboards puis instances)
+function oracleScene(dref) {
+  const tpls = dref.masters.map((_, m) => flattenMaster(dref, m));
+  let N = dref.artboards.length; for (const i of dref.instances) N += tpls[i.m].count;
+  const rect = new Float64Array((N + 1) * 4), sz = new Float64Array((N + 1) * 2), col = new Float32Array((N + 1) * 4), ovc = new Uint8Array(N + 1);
+  dref.artboards.forEach((a, i) => { rect.set([a.x, a.y, a.x + a.w, a.y + a.h], (i + 1) * 4); col.set([1, 1, 1, 1], (i + 1) * 4); });
+  let id = dref.artboards.length + 1;
+  for (const inst of dref.instances) {
+    const tpl = tpls[inst.m], L = oracleLayoutInstance(dref, tpl, inst);
+    for (let f = 0; f < tpl.count; f++, id++) {
+      rect.set([L.x[f], L.y[f], L.x[f] + L.w[f], L.y[f] + L.h[f]], id * 4); sz[id * 2] = L.w[f]; sz[id * 2 + 1] = L.h[f];
+      const o = inst.ov.get(f), fill = flatNode(dref, tpl, f).fill;
+      col.set(o && o.color ? o.color : fill.tok !== undefined ? dref.tokens[fill.tok] : fill.rgba, id * 4);
+      if (o && o.color) ovc[id] = 1;
+    }
+  }
+  return { N, rect, sz, col, ovc, tpls };
+}
+// comparaison scène moteur contre oracle : couleurs exactes (float32), positions à 0,01 px design
+function compareScene(or) {
+  const d = scene.data, k = doc.k, f32 = new Float32Array(4);
+  let colMis = 0, posMis = 0, maxErr = 0;
+  if (or.N !== scene.N) return { colMis: -1, posMis: -1, maxErr: Infinity };
+  for (let id = 1; id <= scene.N; id++) {
+    const o = id * 12; f32.set(or.col.subarray(id * 4, id * 4 + 4));
+    if (d[o + 4] !== f32[0] || d[o + 5] !== f32[1] || d[o + 6] !== f32[2] || d[o + 7] !== f32[3]) colMis++;
+    let e = 0; for (let q = 0; q < 4; q++) e = Math.max(e, Math.abs(d[o + q] / k - or.rect[id * 4 + q]));
+    if (e > 0.01) posMis++; maxErr = Math.max(maxErr, e);
+  }
+  return { colMis, posMis, maxErr };
+}
+// différence de scène avant/après : ids changés et bornes ancienne ∪ nouvelle (monde)
+function diffScene(before) {
+  const d = scene.data, ids = [], rects = [];
+  for (let id = 1; id <= scene.N; id++) {
+    const o = id * 12; let ch = false;
+    for (let q = 0; q < 12; q++) if (d[o + q] !== before[o + q]) { ch = true; break; }
+    if (!ch) continue;
+    ids.push(id);
+    rects.push({ x0: Math.min(before[o], d[o]), y0: Math.min(before[o + 1], d[o + 1]), x1: Math.max(before[o + 2], d[o + 2]), y1: Math.max(before[o + 3], d[o + 3]) });
+  }
+  return { ids, rects };
+}
+// tuiles re-rastérisées pendant la trace ⊆ tuiles touchées par les bornes des nœuds changés
+function tilesOutside(rects) {
+  let out = 0;
+  for (const key of trace.tiles) { const [o, tx, ty] = key.split(":").map(Number); if (!rects.some((m) => tileIntersects(o, tx, ty, m))) out++; }
+  return out;
+}
+function countCycles(dref) {   // nombre de cycles détectés dans le graphe d'imbrication des maîtres (DFS à trois couleurs)
+  const st = new Uint8Array(dref.masters.length); let cycles = 0;
+  const visit = (m) => { st[m] = 1; for (const n of dref.masters[m].nodes) if (n.kind === "inst") { if (st[n.ref] === 1) cycles++; else if (!st[n.ref]) visit(n.ref); } st[m] = 2; };
+  for (let m = 0; m < st.length; m++) if (!st[m]) visit(m);
+  return cycles;
+}
+function sceneHash() { let h = 0x811c9dc5; for (const v of new Uint32Array(scene.data.buffer)) { h ^= v; h = Math.imul(h, 16777619); } return h >>> 0; }
+const sameColor = (a, i, b, j) => a[i] === b[j] && a[i + 1] === b[j + 1] && a[i + 2] === b[j + 2] && a[i + 3] === b[j + 3];
+
+// ============================================================ tests UC-D1, UC-D2, UC-D3
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+async function settleL0(max = 900) {   // attend une vue entièrement en L0, file et vol vides ; renvoie le nombre de frames
+  for (let i = 0; i < max; i++) {
+    await nextFrame();
+    if (i >= 1 && tele.last && tele.last.mode !== "direct" && tele.last.aL0 > 0.9999 && queue.size === 0 && inflight.size === 0 && urgent.size === 0) return i + 1;
+  }
+  return -1;
+}
+function rebuildAll(tierKey) {
+  drag.active = false; drag.phase = ""; drag.flag = null; tool.kind = "none"; capture.req = null; history.length = 0; sel = new Set(); selPrimary = -1;
+  buildModel(tierKey); ignoreOv = null; uploadScene(); resetCache(); revision++;
+}
+function viewRect(x0, y0, x1, y1, frac) {   // cadre la caméra sur un rectangle en px design
+  const k = doc.k; cam.cx = (x0 + x1) / 2 * k; cam.cy = (y0 + y1) / 2 * k;
+  cam.S = Math.min(cam.W * frac / ((x1 - x0) * k), cam.H * frac / ((y1 - y0) * k)); clampZoom();
+}
+const instRect = (inst) => [inst.x, inst.y, inst.x + inst.lay[2], inst.y + inst.lay[3]];
+function traceStart() { trace.tiles = new Set(); trace.inval = new Set(); trace.layout = []; trace.on = true; for (const kk in work) work[kk] = 0; }
+async function prepareTest(view) {
+  rebuildAll(scene.tier); setMode("l0"); view();
+  const fr = await settleL0();
+  if (fr < 0) throw new Error("la vue initiale n'a pas convergé en L0");
+}
+// action mesurée : CPU de l'action, puis frames jusqu'au retour en L0 (la trace couvre l'action et la stabilisation)
+async function act(fn) {
+  const before = scene.data.slice();
+  traceStart();
+  const t0 = performance.now(); const r = fn(); const actMs = performance.now() - t0;
+  const fr = await settleL0(); const settleMs = performance.now() - t0;
+  trace.on = false;
+  const diff = diffScene(before);
+  return { r, actMs, settleMs: fr < 0 ? NaN : settleMs, settleFrames: fr, diff, before, outside: tilesOutside(diff.rects), rastered: trace.tiles.size, layout: trace.layout.slice(), work: { ...work } };
+}
+const chk = (id, label, pass, detail) => ({ id, label, pass: !!pass, detail });
+
+// ------------------------------------------------------------ netteté des bords (repris du check UC-S3 (e) de canvas-gpu-grid.html)
+// Rects de la scène de référence (refData, hors moteur) d'au moins 14 px de côté, entièrement visibles : traversées horizontales à
+// mi-hauteur (bords gauche et droit) et verticales à mi-largeur (haut et bas), fenêtre de ±3 px autour du bord attendu. Couleurs
+// extérieure et intérieure lues dans la référence à 3–5 px du bord, uniformes sinon traversée ignorée (voisins, coins, enfants).
+// Pixels « partiels » = à plus de EDGE_PURE/255 de l'extérieur et de l'intérieur : 0 pour des bords calés. Écart max contre la
+// référence (rendu direct calé) sur toute l'image : ≤ EDGE_TOL/255.
+const EDGE_TOL = 8, EDGE_PURE = 4;
+function edgeStats(img, ref, data) {
+  const A = img.px, B = ref.px, bpr = img.bpr, W = img.W, H = img.H, S = cam.S, [wx0, wy0] = worldRect(), N = data.length / 12 - 1;
+  const dist = (P, o, c) => Math.max(Math.abs(P[o] - c[0]), Math.abs(P[o + 1] - c[1]), Math.abs(P[o + 2] - c[2]));
+  const t = { n: 0, part: 0, partMax: 0, refPart: 0, refPartMax: 0, skipped: 0, devMax: 0 };
+  const cross = (at, e, dir) => {
+    const o3 = at(e - 3 * dir), o4 = at(e - 4 * dir), i3 = at(e + 4 * dir), i4 = at(e + 5 * dir);
+    if (o4 < 0 || i4 < 0 || dist(B, o3, [B[o4], B[o4 + 1], B[o4 + 2]]) > EDGE_PURE || dist(B, i3, [B[i4], B[i4 + 1], B[i4 + 2]]) > EDGE_PURE) { t.skipped++; return; }
+    const cO = [B[o3], B[o3 + 1], B[o3 + 2]], cI = [B[i3], B[i3 + 1], B[i3 + 2]];
+    if (dist(B, o3, cI) <= EDGE_PURE) { t.skipped++; return; }   // pas de bord visible (même couleur des deux côtés)
+    let pa = 0, pb = 0;
+    for (let q = -3; q <= 3; q++) { const o = at(e + q * dir); if (Math.min(dist(A, o, cO), dist(A, o, cI)) > EDGE_PURE) pa++; if (Math.min(dist(B, o, cO), dist(B, o, cI)) > EDGE_PURE) pb++; }
+    t.n++; t.part += pa; t.refPart += pb; t.partMax = Math.max(t.partMax, pa); t.refPartMax = Math.max(t.refPartMax, pb);
+  };
+  for (let id = 1; id <= N && t.n < 4000; id++) {
+    const o = id * 12; if (data[o + 8] > 0.5 || data[o + 7] <= 0) continue;
+    const l = (data[o] - wx0) * S, r = (data[o + 2] - wx0) * S, tp = (data[o + 1] - wy0) * S, b = (data[o + 3] - wy0) * S;
+    if (r - l < 14 || b - tp < 14 || l < 8 || r > W - 8 || tp < 8 || b > H - 8) continue;
+    if (data[o + 9] * Math.min(r - l, b - tp) / 2 > Math.min(r - l, b - tp) / 2 - 4) continue;   // coin arrondi qui atteint le milieu du côté (pilule)
+    const L = Math.round(l), R = Math.round(r), T = Math.round(tp), Bt = Math.round(b), y = Math.floor((tp + b) / 2), x = Math.floor((l + r) / 2);
+    const row = (q) => (q < 0 || q >= W ? -1 : y * bpr + q * 4), col = (q) => (q < 0 || q >= H ? -1 : q * bpr + x * 4);
+    cross(row, L, 1); cross(row, R - 1, -1); cross(col, T, 1); cross(col, Bt - 1, -1);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * bpr + x * 4; t.devMax = Math.max(t.devMax, Math.abs(A[o] - B[o]), Math.abs(A[o + 1] - B[o + 1]), Math.abs(A[o + 2] - B[o + 2])); }
+  return { n: t.n, skipped: t.skipped, partMean: t.part / Math.max(1, t.n), partMax: t.partMax, refPartMean: t.refPart / Math.max(1, t.n), refPartMax: t.refPartMax, devMax: t.devMax,
+    pxPerDesign: doc.k * S, f: S / tileDensity(Math.max(1, Math.ceil(Math.log2(S / INNER) - 1e-9))) };
+}
+// rendu tuilé hors écran de la vue courante (cache seul) et relecture rgba8
+async function readTiled() {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256;
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const buf = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder(), info = encodeTiled(enc, tex.createView(), "rgba8unorm", performance.now(), false);
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(buf.getMappedRange()).slice(); buf.unmap(); buf.destroy(); tex.destroy();
+  return { px, bpr, W, H, fmt: "rgba8unorm", hole: info.areas.aHole, l0: info.areas.aL0 };
+}
+async function edgeCheck() {
+  const out = []; setMode("l0");
+  const S0 = cam.S, cx0 = cam.cx, cy0 = cam.cy;
+  for (const z of [1, 2.3]) {
+    cam.S = S0 * z; cam.cx = cx0 + 0.37 / cam.S; cam.cy = cy0 + 0.23 / cam.S; clampZoom();
+    const ex0 = stats.exactRastered, oc0 = stats.octRastered, st = await settleL0();
+    const data = refData(doc), img = await readTiled(), ref = await renderData(data), e = edgeStats(img, ref, data);
+    e.settle = st; e.exact = tele.last.aExact; e.cost = { exact: stats.exactRastered - ex0, oct: stats.octRastered - oc0 };
+    e.ok = st > 0 && e.n >= 12 && e.devMax <= EDGE_TOL && e.partMax <= e.refPartMax && e.partMean <= e.refPartMean + 0.05 && e.refPartMean <= 0.5 && e.exact > 0.999;   // réf. : un enfant à moins de 3 px du bord compte comme partiel
+    out.push(e);
+  }
+  cam.S = S0; cam.cx = cx0; cam.cy = cy0;
+  return { views: out, ok: out.every((e) => e.ok) };
+}
+const edgeTxt = (q) => q.views.map((e) => `${e.pxPerDesign.toFixed(2)} px par px design (facteur écran/tuile ${e.f.toFixed(2)}) : ${e.n} traversées (${e.skipped} ignorées), pixels partiels moy. ${e.partMean.toFixed(2)} / max ${e.partMax} (réf. ${e.refPartMean.toFixed(2)} / ${e.refPartMax}), écart max image ${e.devMax}/255 (tolérance ${EDGE_TOL}), aire exacte ${(e.exact * 100).toFixed(1)} %, arrêt : ${e.cost.exact} tuiles exactes, ${e.cost.oct} d'octave`).join(" ; ");
+// pan pur : vue stabilisée, pan au bouton du milieu (listeners) par 48 pas fractionnaires (−7,37 ; +2,91 px CSS). Toutes les frames :
+// 0 L_proto, 0 repli, 0 trou, 100 % tuiles exactes ; tuiles rastérisées = tuiles exactes entrantes (oracle) ; frame présentée au milieu =
+// référence hors moteur à la caméra d'affichage ; fin : caméra calée, niveau gardé, 0 tuile exacte rastérisée.
+async function panCheck() {
+  setMode("l0"); cam.cx += 0.37 / cam.S; cam.cy += 0.23 / cam.S;
+  const s0 = await settleL0();
+  let L = null; for (const x of EX.values()) if (!x.dead && x.S === cam.S) L = x;
+  const keys0 = new Set([...cache.keys()].filter((k) => L && k.startsWith(L.id + ":")));
+  const recs = []; frameHook = (r) => recs.push(r); rasterLog = [];
+  const rc = $("gpu").getBoundingClientRect(), x0 = rc.left + rc.width / 2, y0 = rc.top + rc.height / 2, N = 48, mid = 24, ex0 = stats.panEndSnaps;
+  let mid1 = null, phase = NaN;
+  try {
+    inject("pointerdown", x0, y0, { button: 1 });
+    for (let k = 1; k <= N; k++) {
+      inject("pointermove", x0 - 7.37 * k, y0 + 2.91 * k, { button: 1, buttons: 4 });
+      if (k === mid) {
+        const cap = await captureNext(), sv = [cam.cx, cam.cy], [vx0, vy0, vx1, vy1] = cap.view;
+        if (L) { const a = (L.ax - vx0) * cam.S, b = (L.ay - vy0) * cam.S; phase = Math.max(Math.abs(a - Math.round(a)), Math.abs(b - Math.round(b))); }
+        cam.cx = (vx0 + vx1) / 2; cam.cy = (vy0 + vy1) / 2;   // référence à la caméra d'affichage (lue avant le premier await)
+        const pr = renderData(refData(doc)); cam.cx = sv[0]; cam.cy = sv[1]; mid1 = cmpImg(cap, await pr);
+      } else await nextFrame();
+    }
+    inject("pointerup", x0 - 7.37 * N, y0 + 2.91 * N, { button: 1 });
+    const nPan = rasterLog.length; await nextFrame(); await nextFrame();
+    const s1 = await settleL0(), after = rasterLog.slice(nPan), pan = recs.filter((r) => r.pan);
+    const exp = new Set(); let fracMax = 0;
+    if (L) for (const r of pan) {
+      const wx0 = r.dcx - cam.W / 2 / cam.S, wy0 = r.dcy - cam.H / 2 / cam.S, fx = (L.ax - wx0) * cam.S, fy = (L.ay - wy0) * cam.S, sx = Math.round(fx), sy = Math.round(fy);
+      fracMax = Math.max(fracMax, Math.abs(fx - sx), Math.abs(fy - sy));
+      for (let ey = Math.floor(-sy / INNER); ey <= Math.floor((cam.H - 1 - sy) / INNER); ey++) for (let ex = Math.floor(-sx / INNER); ex <= Math.floor((cam.W - 1 - sx) / INNER); ex++) { const k = keyOf(L.id, ex, ey); if (!keys0.has(k)) exp.add(k); }
+    }
+    const during = rasterLog.slice(0, nPan), got = new Set(during), octave = during.filter((k) => !L || !k.startsWith(L.id + ":")).length;
+    let missing = 0, extra = 0; for (const k of exp) if (!got.has(k)) missing++; for (const k of got) if (!exp.has(k)) extra++;
+    const bad = pan.filter((r) => r.aLproto > 0 || r.aFallback > 0 || r.aHole > 0 || !(r.aExact > 0.999)).length;
+    const afterExact = after.filter((k) => +k.split(":")[0] >= EXB).length, lvl = exactLevel(false), kept = !!(lvl && L && lvl.id === L.id);
+    const q = { frames: pan.length, all: recs.length, bad, lproto: pan.filter((r) => r.aLproto > 0).length, exact: pan.filter((r) => r.aExact > 0.999).length,
+      rastered: during.length, entering: exp.size, missing, extra, octave, fracMax, phase, mid: mid1, endSnaps: stats.panEndSnaps - ex0, kept, afterExact, afterOct: after.length - afterExact, s0, s1 };
+    q.ok = s0 > 0 && s1 > 0 && !!L && pan.length >= N - 2 && bad === 0 && missing === 0 && extra === 0 && octave === 0 && exp.size > 0 && fracMax < 1e-6 && !!mid1 && mid1.ratio < 1e-4 && phase < 1e-6 && kept && afterExact === 0;
+    return q;
+  } finally { frameHook = null; rasterLog = null; }
+}
+const panTxt = (q) => `${q.frames} frames de pan pur sur ${q.all} : ${q.lproto} en L_proto, ${q.exact} entièrement en tuiles exactes, ${q.bad} avec L_proto, repli, trou ou octave ; décalage de composition entier (écart max ${q.fracMax.toExponential(1)} px) ; ${q.rastered} tuiles rastérisées = ${q.entering} tuiles exactes entrantes de l'oracle (manquantes ${q.missing}, en trop ${q.extra}, d'octave ${q.octave}) ; milieu du pan : frame présentée contre la référence hors moteur à la caméra d'affichage ${q.mid ? (q.mid.ratio * 100).toFixed(3) + " %" : "—"} (tolérance 0,01 %) ; fin : caméra ${q.endSnaps ? "calée" : "NON calée"}, niveau ${q.kept ? "gardé" : "NON gardé"}, ${q.afterExact} tuile(s) exacte(s) et ${q.afterOct} d'octave rastérisées à l'arrêt`;
+
+// ------------------------------------------------------------ outils des tests M : événements synthétiques, capture, références
+// Les événements passent par HANDLERS, c'est-à-dire les fonctions enregistrées comme listeners du canvas et de window.
+const PID = 41;
+function inject(type, cx, cy, extra) { HANDLERS[type]({ type, pointerId: PID, clientX: cx, clientY: cy, button: 0, pointerType: "mouse", shiftKey: false, synthetic: true, preventDefault() {}, ...extra }); }
+function pressKey(k, extra) { HANDLERS.keydown({ key: k, ctrlKey: false, metaKey: false, shiftKey: false, synthetic: true, preventDefault() {}, ...extra }); }
+function toClient(px, py) { const rc = $("gpu").getBoundingClientRect(), [x0, y0] = worldRect(), k = doc.k; return [rc.left + (px * k - x0) * cam.S / cam.dpr, rc.top + (py * k - y0) * cam.S / cam.dpr]; }
+function expOff(p, p0) { const f = cam.dpr / cam.S / doc.k; return [Math.round((p[0] - p0[0]) * f), Math.round((p[1] - p0[1]) * f)]; }
+function pointOn(ii) {   // point client qui touche l'instance ii (grille de points dans son rect racine)
+  const inst = doc.instances[ii];
+  for (const fy of [0.5, 0.3, 0.7, 0.15, 0.85]) for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) { const c = toClient(inst.x + inst.lay[2] * fx, inst.y + inst.lay[3] * fy); if (instAt(c[0], c[1]) === ii) return c; }
+  return null;
+}
+const captureNext = () => new Promise((resolve) => { capture.req = { resolve }; });
+async function startDrag(p) {   // appui sur la sélection puis 5 px de mouvement : lift ; attend la fin des rasters du lift
+  inject("pointerdown", p[0], p[1]); inject("pointermove", p[0] + 4, p[1] + 1);
+  for (let i = 0; i < 30 && drag.active && drag.phase !== "move"; i++) await nextFrame();
+  if (!drag.active || drag.phase !== "move") throw new Error("lift non terminé");
+}
+// scène de référence depuis un document (layout et couleurs de l'oracle hors moteur) ; params (forme, rayon) repris de la scène
+function refData(dref) {
+  const or = oracleScene(dref), k = dref.k, data = new Float32Array((or.N + 1) * 12), sd = scene.data;
+  data.set(sd.subarray(0, 12));
+  for (let id = 1; id <= or.N; id++) {
+    const o = id * 12;
+    for (let q = 0; q < 4; q++) { data[o + q] = or.rect[id * 4 + q] * k; data[o + 4 + q] = or.col[id * 4 + q]; data[o + 8 + q] = sd[o + 8 + q]; }
+  }
+  return data;
+}
+function shiftedDoc(off, insts) { const c = cloneDoc(doc); for (const ii of insts) { c.instances[ii].x += off[0]; c.instances[ii].y += off[1]; } return c; }
+// rendu direct de référence de tous les nœuds (sans BVH) à la caméra courante, relu en rgba8
+async function renderData(data) {
+  const W = cam.W, H = cam.H, bpr = Math.ceil(W * 4 / 256) * 256, N = data.length / 12 - 1, [x0, y0] = worldRect();
+  const nb = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(nb, 0, data);
+  const idx = new Uint32Array(N + 1); for (let i = 0; i <= N; i++) idx[i] = i;
+  const ib = device.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(ib, 0, idx);
+  const ub = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(ub, 0, new Float32Array([x0, y0, cam.S, 1, W, H, 0, 0, 0, 0, 0, 0]));   // calé au pixel
+  const bg = device.createBindGroup({ layout: G.rasterBGL, entries: [{ binding: 0, resource: { buffer: nb } }, { binding: 1, resource: { buffer: ib } }, { binding: 2, resource: { buffer: ub, size: 48 } }] });
+  const tex = device.createTexture({ size: [W, H], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  const out = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = device.createCommandEncoder();
+  const p = enc.beginRenderPass({ colorAttachments: [{ view: tex.createView(), loadOp: "clear", clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+  p.setPipeline(G.rasterPipe["rgba8unorm"]); p.setBindGroup(0, bg, [0]); p.draw(6, N + 1); p.end();
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: out, bytesPerRow: bpr }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await out.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(out.getMappedRange()).slice(); out.unmap();
+  [nb, ib, ub, out].forEach((b) => b.destroy()); tex.destroy();
+  return { px, bpr, W, H, fmt: "rgba8unorm" };
+}
+function cmpImg(a, b) {   // même tolérance que l'oracle tuilé : écart > 48/255 sur un canal
+  const sa = a.fmt.startsWith("bgra") ? 2 : 0, sb = b.fmt.startsWith("bgra") ? 2 : 0; let bad = 0, sum = 0;
+  for (let y = 0; y < a.H; y++) for (let x = 0; x < a.W; x++) {
+    const oa = y * a.bpr + x * 4, ob = y * b.bpr + x * 4;
+    const d = Math.max(Math.abs(a.px[oa + sa] - b.px[ob + sb]), Math.abs(a.px[oa + 1] - b.px[ob + 1]), Math.abs(a.px[oa + 2 - sa] - b.px[ob + 2 - sb]));
+    sum += d; if (d > 48) bad++;
+  }
+  return { ratio: bad / (a.W * a.H), mean: sum / (a.W * a.H) };
+}
+// capture la prochaine frame et la compare au rendu direct du modèle cloné (décalé de l'offset de cette frame pendant un drag)
+async function sampleFrame() {
+  drag.keepUpper = true; const cap = await captureNext(); drag.keepUpper = false;
+  const ref = await renderData(refData(cap.drag ? shiftedDoc(cap.off, cap.insts) : doc));
+  return { cap, ...cmpImg(cap, ref) };
+}
+function bvhHash() { let h = 0x811c9dc5; for (const a of [bvh.bmin, bvh.bmax]) for (const v of new Uint32Array(a.buffer, 0, bvh.n * 2)) { h ^= v; h = Math.imul(h, 16777619); } return h >>> 0; }
+// oracle UC-M2 par force brute : un nœud non soulevé de z > z min est redessiné (avec gating en profondeur) s'il intersecte
+// l'emprise décalée d'une instance soulevée (définition de la spec ; plus de fermeture depuis le gating)
+function upperOracle(cap) {
+  const d = scene.data, N = scene.N, lifted = new Uint8Array(N + 1), boxes = []; let minZ = Infinity;
+  for (const ii of cap.insts) {
+    const inst = doc.instances[ii], e = inst.base + eng.tpl[inst.m].count; let a = Infinity, b = Infinity, c = -Infinity, g = -Infinity;
+    for (let id = inst.base; id < e; id++) { const o = id * 12; lifted[id] = 1; minZ = Math.min(minZ, id); a = Math.min(a, d[o]); b = Math.min(b, d[o + 1]); c = Math.max(c, d[o + 2]); g = Math.max(g, d[o + 3]); }
+    boxes.push(a, b, c, g);
+  }
+  const [x0, y0, x1, y1] = cap.view, rects = [];
+  for (let q = 0; q < boxes.length; q += 4) { const r = footRect(boxes, q, cap.offW[0], cap.offW[1], cap.mg, x0, y0, x1, y1); if (r) rects.push(r); }
+  const exp = []; let direct = 0;
+  for (let id = 1; id <= N; id++) {
+    if (lifted[id] || id <= minZ) continue;
+    const o = id * 12; let hit = false;
+    for (const r of rects) if (!(d[o + 2] < r[0] || d[o] > r[2] || d[o + 3] < r[1] || d[o + 1] > r[3])) { hit = true; direct++; break; }
+    if (hit) exp.push(id);
+  }
+  exp.direct = direct;
+  return exp;
+}
+const imgOk = (x) => x.ratio < 0.005 && x.hole === 0;
+const pct = (v) => (v * 100).toFixed(3) + " %";
+
+const TESTS = {
+  // UC-D1 : couleur du token primary sur toutes les instances
+  async D1() {
+    await prepareTest(() => { const a = doc.artboards[0]; viewRect(a.x, a.y, a.x + a.w, a.y + a.h, 0.95); });
+    const newCol = [0.86, 0.17, 0.44, 1];
+    const exp = cloneDoc(doc); exp.tokens[T_PRIMARY] = newCol.slice();
+    const or = oracleScene(exp);
+    const a = await act(() => setTokenColor(T_PRIMARY, newCol));
+    // ensemble attendu : nœuds dont la couleur résolue change ; nœuds liés au token mais overridés
+    const expSet = new Set(); let ovBound = 0, ovChanged = 0;
+    const srcTokOf = (id) => { const inst = doc.instances[eng.nodeInst[id]]; if (!inst) return -1; const fl = flatNode(exp, or.tpls[inst.m], id - inst.base).fill; return fl.tok !== undefined ? fl.tok : -1; };
+    for (let id = 1; id <= scene.N; id++) {
+      if (!sameColor(a.before, id * 12 + 4, or.col, id * 4)) expSet.add(id);
+      if (or.ovc[id] && srcTokOf(id) === T_PRIMARY) ovBound++;
+    }
+    for (const id of a.diff.ids) if (or.ovc[id]) ovChanged++;
+    const cmp = compareScene(or), eq = a.diff.ids.length === expSet.size && a.diff.ids.every((id) => expSet.has(id));
+    const img = await runOracle();
+    return { test: "D1", checks: [
+      chk("a", "nœuds liés changés = oracle, overrides intacts", cmp.colMis === 0 && cmp.posMis === 0 && eq && ovChanged === 0 && ovBound > 0 && expSet.size > 0,
+        `${a.diff.ids.length} changés / ${expSet.size} attendus, ${cmp.colMis} couleurs ≠ oracle, ${ovChanged} overridés modifiés sur ${ovBound} liés au token`),
+      chk("b", "0 relayout", a.work.layout_calls === 0 && a.work.layout_nodes === 0, `layout_calls ${a.work.layout_calls}, layout_nodes ${a.work.layout_nodes}`),
+      chk("c", "tuiles ⊆ bornes changées, tuilé = direct", a.outside === 0 && a.rastered > 0 && img.pass, `${a.rastered} tuiles re-rastérisées, ${a.outside} hors bornes ; oracle image ${(img.ratio * 100).toFixed(3)} %`),
+    ], changed: a.diff.ids.length, rastered: a.rastered, actMs: a.actMs, settleMs: a.settleMs, oracle: img.ratio };
+  },
+
+  // UC-D2 : override local, propagation du maître, rejet atomique du cycle
+  async D2() {
+    let ii = -1;
+    await prepareTest(() => { ii = eng.instOf[D2_ATOM].find((i) => !doc.instances[i].ov.has(flatFind(doc, eng.tpl[D2_ATOM], "label", true)[0])); const r = instRect(doc.instances[ii]); const [cw, ch] = doc.cell; viewRect(r[0] - cw, r[1] - ch, r[0] + 2 * cw, r[1] + 2 * ch, 1); });
+    const tpl = eng.tpl[D2_ATOM], inst = doc.instances[ii], labelF = flatFind(doc, tpl, "label", true)[0];
+    // (1) override de couleur sur le label d'une instance
+    const c1 = [0.95, 0.55, 0.1, 1], exp1 = cloneDoc(doc); exp1.instances[ii].ov.set(labelF, { color: c1.slice() });
+    const or1 = oracleScene(exp1), a1 = await act(() => setOverride(ii, labelF, { color: c1 }));
+    const cmp1 = compareScene(or1), img1 = await runOracle();
+    // (2) couleur de l'icône du maître atome (propagée aux instances directes et aux maîtres qui l'imbriquent)
+    const iconJ = doc.masters[D2_ATOM].nodes.findIndex((n) => n.name === "icon"), fill = { rgba: [0.1, 0.62, 0.45, 1] };
+    const exp2 = cloneDoc(doc); exp2.masters[D2_ATOM].nodes[iconJ].fill = { rgba: fill.rgba.slice() };
+    const or2 = oracleScene(exp2), a2 = await act(() => editMasterNode(D2_ATOM, iconJ, { fill: { rgba: fill.rgba.slice() } }));
+    const cmp2 = compareScene(or2), img2 = await runOracle();
+    let occ = 0, occOv = 0, ovChanged = 0; const expSet = new Set();
+    for (const [M, f] of eng.uses.get(D2_ATOM + ":" + iconJ)) for (const i of eng.instOf[M]) {
+      const id = doc.instances[i].base + f; occ++;
+      if (or2.ovc[id]) occOv++; else if (!sameColor(a2.before, id * 12 + 4, or2.col, id * 4)) expSet.add(id);
+    }
+    for (const id of a2.diff.ids) if (or2.ovc[id]) ovChanged++;
+    const eq2 = a2.diff.ids.length === expSet.size && a2.diff.ids.every((id) => expSet.has(id));
+    // (3) deux insertions cycliques : dans son propre maître, puis transitive (maître imbriquant l'atome inséré dans l'atome)
+    const h0 = docHash(doc), s0 = sceneHash(), rev0 = revision;
+    const host = doc.masters.findIndex((m, idx) => idx !== D2_ATOM && m.nodes.some((n) => n.kind === "inst" && n.ref === D2_ATOM));
+    const r1 = tryInsertInstance(D2_ATOM, D2_ATOM), r2 = tryInsertInstance(D2_ATOM, host);
+    const cyc = countCycles(doc), unchanged = docHash(doc) === h0 && sceneHash() === s0 && revision === rev0;
+    const diagOk = !r1.ok && !r2.ok && r1.diag.code === "CYCLE" && r2.diag.code === "CYCLE";
+    return { test: "D2", checks: [
+      chk("a", "override : exactement 1 nœud rendu change", a1.diff.ids.length === 1 && a1.diff.ids[0] === inst.base + labelF && cmp1.colMis === 0 && cmp1.posMis === 0 && a1.outside === 0 && img1.pass,
+        `${a1.diff.ids.length} nœud(s) changé(s), ${cmp1.colMis} couleur(s) et ${cmp1.posMis} position(s) ≠ oracle (écart max ${cmp1.maxErr.toFixed(3)} px), ${a1.rastered} tuiles (${a1.outside} hors bornes), image ${(img1.ratio * 100).toFixed(3)} %`),
+      chk("b", "maître : non-overridés changent, overridés non", cmp2.colMis === 0 && cmp2.posMis === 0 && eq2 && ovChanged === 0 && occOv > 0 && a2.outside === 0 && img2.pass,
+        `${a2.diff.ids.length} changés / ${expSet.size} attendus sur ${occ} occurrences, ${occOv} overridées dont ${ovChanged} modifiées, ${cmp2.colMis} couleur(s) et ${cmp2.posMis} position(s) ≠ oracle, ${a2.outside} tuiles hors bornes`),
+      chk("c", "cycle rejeté atomiquement", diagOk && cyc === 0 && unchanged,
+        `${[r1, r2].filter((r) => !r.ok).length}/2 rejets, cycles ${cyc}, document ${unchanged ? "inchangé" : "MODIFIÉ"} ; ${r2.diag.message}`),
+    ], changed: a1.diff.ids.length + a2.diff.ids.length, rastered: a1.rastered + a2.rastered, actMs: a1.actMs + a2.actMs, settleMs: a1.settleMs + a2.settleMs, oracle: Math.max(img1.ratio, img2.ratio) };
+  },
+
+  // UC-D3 : padding d'un conteneur à profondeur 6 dans un maître utilisé par 1 instance sur 25
+  async D3() {
+    await prepareTest(() => { const r = instRect(doc.instances[eng.instOf[D3_MASTER][0]]); const [cw, ch] = doc.cell; viewRect(r[0] - cw * 0.2, r[1] - ch * 0.2, r[0] + cw * 2.2, r[1] + ch * 1.4, 1); });
+    const j = doc.masters[D3_MASTER].nodes.findIndex((n) => n.name === "profond");
+    let depth = 0; for (let p = doc.masters[D3_MASTER].nodes[j].parent; p >= 0; p = doc.masters[D3_MASTER].nodes[p].parent) depth++;
+    const pad = { v: spaceVal(doc, doc.masters[D3_MASTER].nodes[j].pad) + 12 };
+    const or0 = oracleScene(cloneDoc(doc)), exp = cloneDoc(doc); exp.masters[D3_MASTER].nodes[j].pad = { ...pad };
+    const or = oracleScene(exp), a = await act(() => editMasterNode(D3_MASTER, j, { pad: { ...pad } }));
+    // ensemble attendu des nœuds relayoutés : le conteneur, puis chaque ancêtre tant que la taille de l'enfant change (oracle)
+    const expLay = new Set(), sized = (id) => or.sz[id * 2] !== or0.sz[id * 2] || or.sz[id * 2 + 1] !== or0.sz[id * 2 + 1];
+    const users = eng.instOf[D3_MASTER];
+    for (const [M, f] of eng.uses.get(D3_MASTER + ":" + j)) for (const i of eng.instOf[M]) {
+      const base = doc.instances[i].base, tpl = or.tpls[M]; expLay.add(base + f);
+      for (let c = f, p = tpl.parent[f]; p >= 0 && sized(base + c); c = p, p = tpl.parent[p]) expLay.add(base + p);
+    }
+    const layEq = a.layout.length === expLay.size && a.layout.every((id) => expLay.has(id));
+    const cmp = compareScene(or), touched = new Set(a.diff.ids.map((id) => eng.nodeInst[id]));
+    const img = await runOracle();
+    // (d) netteté des bords à l'arrêt (deux arrêts de zoom sur l'instance) ; (e) pan pur calé au pixel
+    const ed = await edgeCheck(), pn = await panCheck();
+    return { test: "D3", checks: [
+      chk("a", "positions = oracle de layout complet", cmp.posMis === 0 && cmp.colMis === 0 && depth === 6, `${cmp.posMis} nœuds mal placés sur ${scene.N.toLocaleString("fr-FR")}, écart max ${cmp.maxErr.toFixed(3)} px, conteneur à profondeur ${depth}`),
+      chk("b", "relayout = sous-arbre + ancêtres redimensionnés", layEq && a.work.layout_nodes === expLay.size, `layout_nodes ${a.work.layout_nodes} / oracle ${expLay.size} (${(expLay.size / Math.max(1, users.length)).toFixed(1)} par instance), ${a.work.transform_nodes} translations`),
+      chk("c", `les ${users.length} instances reflètent, tuilé = direct`, touched.size === users.length && [...touched].every((i) => doc.instances[i].m === D3_MASTER) && a.outside === 0 && img.pass,
+        `${touched.size} instances modifiées / ${users.length}, ${a.rastered} tuiles (${a.outside} hors bornes), image ${(img.ratio * 100).toFixed(3)} %`),
+      chk("d", "bords nets à l'arrêt, image = référence calée", ed.ok, edgeTxt(ed)),
+      chk("e", "pan pur : 0 frame en octave, tuiles exactes entrantes seules, image = référence", pn.ok, panTxt(pn)),
+    ], changed: a.diff.ids.length, rastered: a.rastered, actMs: a.actMs, settleMs: a.settleMs, oracle: img.ratio, extra: { edges: ed, pan: pn } };
+  },
+  // UC-M1 : marquee sur la rangée d'artboards 0, drag scripté en courbe (130 frames)
+  async M1() {
+    let A0, A9;
+    await prepareTest(() => { A0 = doc.artboards[0]; A9 = doc.artboards[AB_COLS - 1]; viewRect(A0.x - AB_GAP, A0.y - AB_GAP, A9.x + A9.w + AB_GAP, A0.y + 2 * A0.h + 1.5 * AB_GAP, 0.98); });
+    const k = doc.k, G2 = AB_GAP / 2, target = doc.instances.length * AB_COLS / N_ARTBOARDS;
+    // 1. marquee depuis le vide jusqu'au coin opposé de la rangée
+    const m0 = toClient(A0.x - G2, A0.y - G2), m1 = toClient(A9.x + A9.w + G2, A9.y + A9.h + G2);
+    if (instAt(m0[0], m0[1]) >= 0) throw new Error("départ de la marquee hors du vide");
+    inject("pointerdown", m0[0], m0[1]);
+    for (let i = 1; i <= 4; i++) inject("pointermove", m0[0] + (m1[0] - m0[0]) * i / 4, m0[1] + (m1[1] - m0[1]) * i / 4);
+    inject("pointerup", m1[0], m1[1]); await nextFrame();
+    // oracle de la marquee : boîtes des instances depuis le layout de référence (hors moteur), bords inclus
+    const or0 = oracleScene(cloneDoc(doc)), wa = clientToWorld(m0[0], m0[1]), wb = clientToWorld(m1[0], m1[1]), expSel = [];
+    let id = doc.artboards.length + 1;
+    doc.instances.forEach((inst, ii) => {
+      let a = Infinity, b = Infinity, c = -Infinity, g = -Infinity;
+      for (let f = 0; f < or0.tpls[inst.m].count; f++, id++) { a = Math.min(a, or0.rect[id * 4] * k); b = Math.min(b, or0.rect[id * 4 + 1] * k); c = Math.max(c, or0.rect[id * 4 + 2] * k); g = Math.max(g, or0.rect[id * 4 + 3] * k); }
+      if (!(c < wa[0] || a > wb[0] || g < wa[1] || b > wb[1])) expSel.push(ii);
+    });
+    const selOk = expSel.length === sel.size && expSel.every((ii) => sel.has(ii)) && sel.size === target;
+    // 2. appui sur une instance sélectionnée (au milieu de la rangée), lift
+    const order = [...sel].sort((a, b) => a - b); let hp = null;
+    for (let j = 0; j < order.length && !hp; j++) hp = pointOn(order[(j + (order.length >> 1)) % order.length]);
+    if (!hp) throw new Error("aucune instance sélectionnée touchable");
+    const h0 = docHash(doc), s0 = sceneHash(), b0 = bvhHash();
+    await startDrag(hp);
+    const liftTiles = drag.lift_tiles, lifted = drag.liftIds.length;
+    // 3. trajectoire courbe, 130 frames (≈ 2 s à 60 Hz) ; une frame sur trois reçoit deux événements (seul le dernier compte)
+    testLog = [];
+    const F = 130, ab = A0.w * k * cam.S / cam.dpr, Dx = 0.3 * ab, Dy = 0.45 * ab;
+    const SAMP = new Set([9, 23, 37, 51, 65, 79, 93, 107, 121, 130]), inj = [], samples = [];
+    let last = hp;
+    for (let i = 1; i <= F; i++) {
+      const t = i / F, cx = hp[0] + Dx * (1 - Math.cos(Math.PI * t)) / 2 + 0.08 * Dx * Math.sin(3 * Math.PI * t), cy = hp[1] + Dy * Math.sin(0.75 * Math.PI * t);
+      if (i % 3 === 0) inject("pointermove", (last[0] + cx) / 2, (last[1] + cy) / 2 + 5);
+      inject("pointermove", cx, cy); last = [cx, cy]; inj.push({ f: frameNo, p: last });
+      if (SAMP.has(i)) { const sm = await sampleFrame(); samples.push({ i, off: sm.cap.off, ratio: sm.ratio, hole: sm.cap.hole }); }
+      else await nextFrame();
+    }
+    const h1 = docHash(doc), s1 = sceneHash(), b1 = bvhHash(), during = drag.tile_rasters_during_drag;
+    const log = testLog.filter((r) => r.drag); testLog = null;
+    inject("pointerup", last[0], last[1]);
+    await settleL0();
+    // latence logique : chaque frame utilise la dernière position injectée avant elle
+    let lag = 0, j = 0;
+    for (const r of log) {
+      while (j + 1 < inj.length && inj[j + 1].f < r.f) j++;
+      const p = inj[j].p, e = expOff(p, hp);
+      if (r.ptr[0] !== p[0] || r.ptr[1] !== p[1] || r.off[0] !== e[0] || r.off[1] !== e[1]) lag++;
+    }
+    const cpu50 = quant(log.map((r) => r.cpu), 0.5), cpu99 = quant(log.map((r) => r.cpu), 0.99), maxR = Math.max(...samples.map((x) => x.ratio));
+    return { test: "M1", checks: [
+      chk("s", "sélection marquee = oracle géométrique", selOk, `${sel.size} instances sélectionnées / ${expSel.length} attendues (cible ${target}), ${lifted.toLocaleString("fr-FR")} nœuds soulevés`),
+      chk("a", "0 raster de tuile après le lift, modèle et BVH intacts", during === 0 && liftTiles > 0 && h0 === h1 && s0 === s1 && b0 === b1 && log.length >= 120,
+        `drag.tile_rasters_during_drag ${during}, drag.lift_tiles ${liftTiles}, ${log.length} frames de drag, modèle ${h0 === h1 && s0 === s1 ? "intact" : "MODIFIÉ"}, BVH ${b0 === b1 ? "intact" : "MODIFIÉ"}`),
+      chk("b", "image composée = rendu direct du modèle cloné décalé", samples.length >= 8 && samples.every(imgOk),
+        `${samples.filter(imgOk).length}/${samples.length} frames conformes, écart max ${pct(maxR)}, trou max ${pct(Math.max(...samples.map((x) => x.hole)))}`),
+      chk("c", "offset rendu = dernière position injectée (0 frame de retard)", lag === 0 && log.length > 0, `${lag} frame(s) en retard sur ${log.length}`),
+    ], changed: lifted, rastered: liftTiles, actMs: cpu50, settleMs: NaN, oracle: maxR,
+    target: ` Cible à calibrer : CPU par frame de drag p50 ${fmtMs(cpu50)} ms, p99 ${fmtMs(cpu99)} ms (≤ 4 ms).`,
+    extra: { selection: sel.size, lifted, liftTiles, during, frames: log.length, lagFrames: lag, samples, cpu50, cpu99 } };
+  },
+
+  // UC-M2 : A glissée sous B (z supérieur) qui la recouvre partiellement.
+  // Fixture déterministe : dans l'artboard 0, paire de voisines (i, i + 1) d'une même rangée la plus « encrée » (aire relative
+  // des nœuds foncés), pour que l'erreur d'ordre z soit visible au-delà de la tolérance image ; B est d'abord rapprochée de A
+  // (déplacement ordinaire du modèle, 16 px à droite de A) pour que la vue cadre A ∪ B serré.
+  async M2() {
+    let ia = -1, ib = -1;
+    await prepareTest(() => {
+      const perAB = doc.instances.length / N_ARTBOARDS, cols = Math.ceil(Math.sqrt(perAB)); let best = -1;
+      const inkOf = (ii) => {
+        const inst = doc.instances[ii], tpl = eng.tpl[inst.m], d = scene.data; let ink = 0;
+        for (let f = 1; f < tpl.count; f++) { const o = (inst.base + f) * 12, lum = 0.3 * d[o + 4] + 0.59 * d[o + 5] + 0.11 * d[o + 6]; if (d[o + 7] > 0.5 && lum < 0.75) ink += (d[o + 2] - d[o]) * (d[o + 3] - d[o + 1]); }
+        return ink / (inst.lay[2] * inst.lay[3] * doc.k * doc.k);
+      };
+      for (let i = 0; i + 1 < perAB; i++) { if (i % cols === cols - 1) continue; const sc = inkOf(i) + inkOf(i + 1); if (sc > best) { best = sc; ia = i; ib = i + 1; } }
+      const a = doc.instances[ia], b = doc.instances[ib];
+      applyPositions([{ ii: ib, x1: a.x + a.lay[2] + 16, y1: a.y }], "x1", "y1");
+      // racine de B semi-transparente (override de couleur ordinaire) : un nœud « au-dessus » composé deux fois se verrait
+      setOverride(ib, 0, { color: [0.05, 0.1, 0.3, 0.5] });
+      const h = Math.max(a.lay[3], b.lay[3]);
+      viewRect(a.x - 12, a.y - 0.15 * h, b.x + b.lay[2] + 12, a.y + 1.25 * h, 0.95);
+    });
+    const A = doc.instances[ia], B = doc.instances[ib], k = doc.k;
+    if (B.y !== A.y || B.x !== A.x + A.lay[2] + 16) throw new Error("fixture : B n'est pas à droite de A");
+    const pa = pointOn(ia); if (!pa) throw new Error("A non touchable");
+    inject("pointerdown", pa[0], pa[1]); inject("pointerup", pa[0], pa[1]); await nextFrame();
+    const selOk = sel.size === 1 && sel.has(ia);
+    // offset cible (px design) : les 60 % droits de A passent sous la partie gauche de B, 20 % plus bas
+    const tx = B.x - A.x - Math.round(A.lay[2] * 0.4), ty = Math.round(A.lay[3] * 0.2), ox = tx * k * cam.S / cam.dpr, oy = ty * k * cam.S / cam.dpr;
+    await startDrag(pa);
+    const F = 40, SAMP = new Set([10, 20, 30, 40]), samples = [], inj = [];
+    let last = pa;
+    testLog = [];
+    for (let i = 1; i <= F; i++) {
+      const t = i / F, e = t * t * (3 - 2 * t), cx = pa[0] + ox * e, cy = pa[1] + oy * e - 0.5 * Math.abs(oy) * Math.sin(Math.PI * t);
+      inject("pointermove", cx, cy); last = [cx, cy]; inj.push({ f: frameNo, p: last });
+      if (!SAMP.has(i)) { await nextFrame(); continue; }
+      const sm = await sampleFrame(), exp = upperOracle(sm.cap), got = Array.from(sm.cap.upper || []).sort((a, b) => a - b);
+      const eq = exp.length === got.length && exp.every((v, q) => v === got[q]);
+      let bIn = 0, bExp = 0; for (const v of got) if (eng.nodeInst[v] === ib) bIn++; for (const v of exp) if (eng.nodeInst[v] === ib) bExp++;
+      samples.push({ i, off: sm.cap.off, ratio: sm.ratio, hole: sm.cap.hole, eq, exp: exp.length, got: got.length, bIn, bExp, specSet: exp.direct, engineSpecSet: sm.cap.directN });
+    }
+    const log = testLog.filter((r) => r.drag); testLog = null;
+    // latence logique (comme UC-M1 c) : chaque frame de drag rend l'offset de la dernière position injectée avant elle
+    let lag = 0, j = 0;
+    for (const r of log) {
+      if (r.f <= inj[0].f) continue;   // frames antérieures au premier événement de la trajectoire
+      while (j + 1 < inj.length && inj[j + 1].f < r.f) j++;
+      const p = inj[j].p, e = expOff(p, pa);
+      if (r.ptr[0] !== p[0] || r.ptr[1] !== p[1] || r.off[0] !== e[0] || r.off[1] !== e[1]) lag++;
+    }
+    const fo = samples[samples.length - 1].off;
+    const ovx = Math.min(A.x + fo[0] + A.lay[2], B.x + B.lay[2]) - Math.max(A.x + fo[0], B.x), ovy = Math.min(A.y + fo[1] + A.lay[3], B.y + B.lay[3]) - Math.max(A.y + fo[1], B.y);
+    const overlap = Math.max(0, ovx) * Math.max(0, ovy);
+    inject("pointerup", last[0], last[1]); await settleL0();
+    const lastS = samples[samples.length - 1], maxR = Math.max(...samples.map((x) => x.ratio));
+    return { test: "M2", checks: [
+      chk("a", "image = référence (B reste au-dessus de A)", selOk && samples.length >= 4 && samples.every(imgOk) && overlap > 0,
+        `${samples.filter(imgOk).length}/${samples.length} frames conformes, écart max ${pct(maxR)}, recouvrement final A∩B ${Math.round(overlap)} px²`),
+      chk("b", "nœuds redessinés au-dessus = oracle par force brute", samples.every((x) => x.eq) && lastS.bExp > 0 && lastS.bIn === lastS.bExp,
+        `${samples.filter((x) => x.eq).length}/${samples.length} frames égales ; dernière : ${lastS.got} dessinés / ${lastS.exp} attendus (intersection de l'emprise, gating en profondeur), ${lastS.bIn}/${lastS.bExp} nœuds de B`),
+      chk("c", "offset rendu = dernière position injectée (0 frame de retard)", lag === 0 && log.length >= F, `${lag} frame(s) en retard sur ${log.length}`),
+    ], changed: drag.last ? drag.last.nodes : 0, rastered: drag.last ? drag.last.lift_tiles : 0, actMs: drag.last ? drag.last.cpu50 : NaN, settleMs: NaN, oracle: maxR,
+    target: "", extra: { A: ia, B: ib, samples, overlap, frames: log.length, lagFrames: lag } };
+  },
+
+  // UC-M3 : Maj+clic, drag puis drop, drag puis Échap, undo
+  async M3() {
+    let cols = 0;
+    await prepareTest(() => { cols = Math.ceil(Math.sqrt(doc.instances.length / N_ARTBOARDS)); const a = doc.instances[0], [cw, ch] = doc.cell; viewRect(a.x - 0.3 * cw, a.y - 0.3 * ch, a.x + 3.3 * cw, a.y + 2.6 * ch, 1); });
+    const i1 = 1, i2 = 2, i3 = 1 + cols, [cw, ch] = doc.cell;
+    const p1 = pointOn(i1), p2 = pointOn(i2), p3 = pointOn(i3); if (!p1 || !p2 || !p3) throw new Error("instances non touchables");
+    const click = (p, shift) => { inject("pointerdown", p[0], p[1], { shiftKey: shift }); inject("pointerup", p[0], p[1], { shiftKey: shift }); };
+    click(p1, false); click(p2, true); click(p3, true); click(p2, true); const removed = !sel.has(i2) && sel.size === 2; click(p2, true);
+    await nextFrame();
+    const selOk = removed && sel.size === 3 && [i1, i2, i3].every((i) => sel.has(i));
+    const moveTo = async (p, n, fx, fy) => {   // trajectoire de n frames depuis p
+      const ox = fx * cw * doc.k * cam.S / cam.dpr, oy = fy * ch * doc.k * cam.S / cam.dpr; let last = p;
+      for (let i = 1; i <= n; i++) { const t = i / n; last = [p[0] + ox * t, p[1] + oy * t + 0.2 * oy * Math.sin(Math.PI * t)]; inject("pointermove", last[0], last[1]); await nextFrame(); }
+      return last;
+    };
+    // (1) drag puis drop
+    const pos0 = doc.instances.map((i) => [i.x, i.y]), h0 = docHash(doc), s0 = sceneHash();
+    await startDrag(p1);
+    const last = await moveTo(p1, 30, 0.45, 0.6);
+    const smPre = await sampleFrame();                         // dernière frame du drag
+    const offExp = expOff(last, p1), before = scene.data.slice(), hist0 = history.length, com0 = stats.commits;
+    traceStart(); testLog = [];
+    inject("pointerup", last[0], last[1]);
+    const com1 = stats.commits;
+    const smDrop = await sampleFrame();                        // première frame après le drop : plus de passe directe
+    await settleL0(); trace.on = false;
+    const logDrop = testLog; testLog = null;
+    let posBad = 0;
+    doc.instances.forEach((inst, ii) => { const s = sel.has(ii); if (inst.x !== pos0[ii][0] + (s ? offExp[0] : 0) || inst.y !== pos0[ii][1] + (s ? offExp[1] : 0)) posBad++; });
+    const cmp = compareScene(oracleScene(doc)), dd = diffScene(before), cl = [];
+    for (const id of dd.ids) { const o = id * 12, d = scene.data; cl.push({ x0: before[o], y0: before[o + 1], x1: before[o + 2], y1: before[o + 3] }, { x0: d[o], y0: d[o + 1], x1: d[o + 2], y1: d[o + 3] }); }
+    const invOut = [...trace.inval].filter((key) => { const [o, tx, ty] = key.split(":").map(Number); return !cl.some((m) => tileIntersects(o, tx, ty, m)); }).length;
+    const rastOut = tilesOutside(cl), holeFrames = logDrop.filter((r) => r.hole > 0 || r.fallback > 0).length;
+    const img1 = await runOracle();
+    const ok1 = com1 - com0 === 1 && stats.commits === com1 && history.length === hist0 + 1 && posBad === 0 && cmp.posMis === 0 && (offExp[0] || offExp[1])
+      && invOut === 0 && rastOut === 0 && trace.inval.size > 0 && imgOk({ ratio: smPre.ratio, hole: smPre.cap.hole }) && imgOk({ ratio: smDrop.ratio, hole: smDrop.cap.hole }) && smDrop.cap.fallback === 0 && holeFrames === 0 && img1.pass;
+    // (2) drag puis Échap : le modèle doit rester identique bit à bit
+    const h1 = docHash(doc), s1 = sceneHash(), snap = cloneDoc(doc), q1 = pointOn(i1); if (!q1) throw new Error("instance déplacée non touchable");
+    await startDrag(q1);
+    const lastE = await moveTo(q1, 20, -0.3, 0.35);
+    pressKey("Escape");
+    const esc = await captureNext(), cEsc = cmpImg(esc, await renderData(refData(snap)));
+    inject("pointerup", lastE[0], lastE[1]);
+    await settleL0();
+    const h2 = docHash(doc), s2 = sceneHash(), img2 = await runOracle();
+    const ok2 = !drag.active && h2 === h1 && s2 === s1 && cEsc.ratio < 0.005 && esc.hole === 0 && img2.pass;
+    // (3) undo après le drop : positions d'avant le drop, bit à bit
+    pressKey("z", { ctrlKey: true }); await settleL0();
+    let undoBad = 0; doc.instances.forEach((inst, ii) => { if (inst.x !== pos0[ii][0] || inst.y !== pos0[ii][1]) undoBad++; });
+    const h3 = docHash(doc), s3 = sceneHash(), img3 = await runOracle();
+    const ok3 = undoBad === 0 && h3 === h0 && s3 === s0 && img3.pass;
+    return { test: "M3", checks: [
+      chk("s", "Maj+clic ajoute et retire", selOk, `${sel.size} instances après 1 clic et 4 Maj+clics (retrait vérifié : ${removed ? "oui" : "non"})`),
+      chk("1", "drop : une transaction, positions = initiale + offset, tuiles ⊆ fermeture, 0 frame de trou", ok1,
+        `${com1 - com0} transaction(s), offset ${offExp.join(", ")} px, ${posBad} instances mal placées, ${cmp.posMis} nœuds ≠ oracle, ${trace.inval.size} tuiles invalidées (${invOut} hors fermeture), ${trace.tiles.size} re-rastérisées (${rastOut} hors), frames avant/après drop ${pct(smPre.ratio)} / ${pct(smDrop.ratio)}, ${holeFrames} frame(s) avec trou ou repli, image finale ${pct(img1.ratio)}`),
+      chk("2", "Échap : modèle identique bit à bit, image = référence", ok2,
+        `hash document ${h2 === h1 ? "identique" : "DIFFÉRENT"}, hash scène ${s2 === s1 ? "identique" : "DIFFÉRENT"}, frame après Échap ${pct(cEsc.ratio)}, image finale ${pct(img2.ratio)}`),
+      chk("3", "undo : positions d'avant le drop, bit à bit", ok3, `${undoBad} instances différentes, hash document ${h3 === h0 ? "identique" : "DIFFÉRENT"}, hash scène ${s3 === s0 ? "identique" : "DIFFÉRENT"}, image ${pct(img3.ratio)}`),
+    ], changed: dd.ids.length, rastered: trace.tiles.size, actMs: NaN, settleMs: NaN, oracle: Math.max(smPre.ratio, smDrop.ratio, cEsc.ratio, img1.ratio, img2.ratio, img3.ratio),
+    target: "", extra: { offExp, posBad, invalidated: trace.inval.size, invOut, rastOut, holeFrames, framesAroundDrop: logDrop.length } };
+  },
+};
+const ALL_TESTS = ["D1", "D2", "D3", "M1", "M2", "M3"];
+async function runTest(name) {
+  setRunButtons(true); testBusy = true;
+  const t0 = performance.now();
+  try {
+    const res = await TESTS[name]();
+    res.bug = bugs[name] || (name === "D2" && bugs.D2pos) || (name === "D3" && (bugs.bilinOct || bugs.panfrac)); res.tier = scene.tier; res.pass = res.checks.every((c) => c.pass); res.totalMs = performance.now() - t0;
+    showTest(res); return res;
+  } catch (e) {
+    const res = { test: name, bug: bugs[name], pass: false, error: String(e && e.message || e), checks: [] };
+    showTest(res); return res;
+  } finally { setRunButtons(false); testBusy = false; testLog = null; drag.keepUpper = false; }
+}
+function showTest(r) {
+  const el = $("v" + r.test);
+  el.className = "verdict " + (r.pass ? "ok" : "bad");
+  const target = r.error ? "" : r.target !== undefined ? r.target : ` Cibles à calibrer : action ${fmtMs(r.actMs)} ms CPU (≤ 16), retour en L0 ${fmtMs(r.settleMs)} ms (≤ 150).`;
+  el.innerHTML = `<b>UC-${r.test} ${r.pass ? "conforme" : "non conforme"}</b>${r.bug ? " (défaut injecté)" : ""}. ` +
+    (r.error ? `Erreur : ${r.error}` : r.checks.map((c) => `(${c.id}) ${c.pass ? "✓" : "✗"} ${c.label} : ${c.detail}.`).join(" ")) + target;
+  const tr = document.createElement("tr");
+  tr.innerHTML = [`UC-${r.test}`, r.bug ? "oui" : "non", r.pass ? "conforme" : "non conforme", r.checks.map((c) => c.id + (c.pass ? "✓" : "✗")).join(" "),
+    r.changed ?? "—", r.rastered ?? "—", fmtMs(r.actMs) + " ms", fmtMs(r.settleMs) + " ms", Number.isFinite(r.oracle) ? (r.oracle * 100).toFixed(3) + " %" : "—"].map((x) => `<td>${x}</td>`).join("");
+  $("testTable").tBodies[0].appendChild(tr);
+}
+
+// ============================================================ panneaux
+function updatePanels() {
+  const r = tele.last; if (!r) return;
+  const chips = [`<b>${MODE_LABEL[mode]}</b>`, `zoom ×${(cam.S / homeScale()).toFixed(2)}`, `${Math.round(1000 / Math.max(1, avgDt()))} ips`, `visibles ${r.visible.toLocaleString("fr-FR")}`];
+  $("hudChips").innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join("");
+  const bars = [["--ok", r.aL0], ["--warn", r.aLproto], ["--fallback", r.aFallback], ["--bad", r.aHole]];
+  $("areaBar").innerHTML = bars.map(([v, a]) => `<span style="width:${(a * 100).toFixed(2)}%;background:var(${v})"></span>`).join("");
+  const T = 1000 / hzEst;
+  const kv = [
+    ["CPU critique", `${fmtMs(r.cpuMs)} ms · cible ${(0.75 * T).toFixed(2)}`],
+    ["GPU (timestamps)", hasTS ? `${fmtMs(r.gpuMs)} ms` : "not_measured"],
+    ["Octave L0 · tuile", mode === "direct" ? "—" : `o${Math.max(1, Math.ceil(Math.log2(cam.S / INNER) - 1e-9))} · ${SLOT} texels`],
+    ["Aire L0 / L_proto / repli / trou", `${fmtPct(r.aL0)} / ${fmtPct(r.aLproto)} / ${fmtPct(r.aFallback)} / ${fmtPct(r.aHole)}`],
+    ["Aire en tuiles exactes · niveaux", `${fmtPct(r.aExact)} · ${stats.exactLevels} créés · ${stats.exactRastered.toLocaleString("fr-FR")} tuiles exactes, ${stats.octRastered.toLocaleString("fr-FR")} d'octave`],
+    ["Pan pur : frames · calées · fins calées", `${stats.panFrames.toLocaleString("fr-FR")} · ${stats.panSnapped.toLocaleString("fr-FR")} · ${stats.panEndSnaps}${r.pan ? " (en cours)" : ""}`],
+    ["Tuiles rastérisées (frame)", `${r.tilesRaster} · ${r.instRaster.toLocaleString("fr-FR")} instances`],
+    ["File · en vol", `${r.queue} · ${r.inflight} / ${MAX_INFLIGHT}`],
+    ["Slots atlas utilisés", `${cache.size} / ${G.slots} · ${(cache.size * SLOT * SLOT * 4 / 1048576).toFixed(0)} Mio`],
+    ["Nœuds visibles/contributifs", r.visible.toLocaleString("fr-FR")],
+  ];
+  $("tele").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const lm = stats.lastMut;
+  const iv = [
+    ["Révision du modèle", revision],
+    ["Dernière mutation", lm ? `${lm.n.toLocaleString("fr-FR")} nœuds · ${lm.inv} tuiles invalidées · refit ${lm.refitSteps.toLocaleString("fr-FR")} nœuds BVH` : "aucune"],
+    ["Re-raster même frame", lm ? `${lm.urgent} tuiles affichées` : "—"],
+    ["Publications rejetées (obsolètes)", stats.stale],
+    ["Résultats supplantés", stats.superseded],
+    ["Jobs concurrents même clé", stats.dupKeys],
+    ["Demandes annulées", stats.cancelled.toLocaleString("fr-FR")],
+    ["Évictions LRU · atlas plein", `${stats.evicted.toLocaleString("fr-FR")} · ${stats.atlasFull}`],
+    ["Max file · max en vol", `${stats.queueMax} · ${stats.inflightMax}`],
+    ["work.layout_calls · layout_nodes", `${work.layout_calls} · ${work.layout_nodes.toLocaleString("fr-FR")}`],
+    ["work.transform_nodes · nodes_written", `${work.transform_nodes.toLocaleString("fr-FR")} · ${work.nodes_written.toLocaleString("fr-FR")}`],
+    ["Dernier diagnostic", stats.diag ? stats.diag.code : "aucun"],
+  ];
+  $("inval").innerHTML = iv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  updateDragInfo();
+  $("sceneInfo").textContent = `${scene.N.toLocaleString("fr-FR")} nœuds · ${scene.buildMs.toFixed(0)} ms`;
+}
+// panneau Document : inventaire mesuré du modèle, tokens
+function updateDocInfo() {
+  if (!doc) return;
+  let ovC = 0, ovT = 0; for (const i of doc.instances) for (const o of i.ov.values()) { if (o.color) ovC++; if (o.text !== undefined) ovT++; }
+  const nested = doc.masters.filter((m) => m.nodes.some((n) => n.kind === "inst")).length;
+  const kv = [
+    ["Maîtres · imbriquant un atome", `${doc.masters.length} · ${nested}`],
+    ["Instances · artboards", `${doc.instances.length.toLocaleString("fr-FR")} · ${doc.artboards.length}`],
+    ["Nœuds de scène", scene.N.toLocaleString("fr-FR")],
+    ["Overrides couleur · texte", `${ovC.toLocaleString("fr-FR")} · ${ovT.toLocaleString("fr-FR")}`],
+    [`Instances du maître ${D3_MASTER} (UC-D3)`, eng.instOf[D3_MASTER].length],
+  ];
+  $("docInfo").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("swatches").innerHTML = doc.tokens.map((c, i) => `<i class="${i === T_PRIMARY ? "on" : ""}" title="${TOKEN_NAMES[i]}" style="background:rgb(${c.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})"></i>`).join("");
+  $("sceneInfo").textContent = `${scene.N.toLocaleString("fr-FR")} nœuds · ${scene.buildMs.toFixed(0)} ms`;
+  updateSelection();
+}
+function updateSelection() {
+  $("btnUndo").disabled = !history.length;
+  $("selCount").textContent = sel.size.toLocaleString("fr-FR");
+  if (!sel.size || !doc) { $("selInfo").innerHTML = "<dt>Instances</dt><dd>aucune</dd>"; return; }
+  let nodes = 0; for (const ii of sel) nodes += eng.tpl[doc.instances[ii].m].count;
+  const kv = [["Instances · nœuds", `${sel.size.toLocaleString("fr-FR")} · ${nodes.toLocaleString("fr-FR")}`],
+    ["Affichage", sel.size <= SEL_OUTLINE_MAX ? "cadre, poignées, contours" : "cadre, poignées, compteur"]];
+  const ii = sel.size === 1 ? [...sel][0] : selPrimary;
+  if (ii >= 0 && doc.instances[ii]) {
+    const inst = doc.instances[ii], tpl = eng.tpl[inst.m];
+    const ov = [...inst.ov].map(([f, o]) => `${flatNode(doc, tpl, f).name}${o.color ? " (couleur)" : ""}${o.text !== undefined ? " (texte)" : ""}`).join(", ") || "aucun";
+    kv.push(["Instance", `#${ii} · ${doc.masters[inst.m].name}`], ["Position · taille (hug)", `${inst.x}, ${inst.y} · ${inst.lay[2]} × ${inst.lay[3]} px`], ["Overrides", ov]);
+  }
+  $("selInfo").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd title="${v}">${v}</dd>`).join("");
+}
+function updateDragInfo() {
+  const L = drag.active ? { lift_tiles: drag.lift_tiles, during: drag.tile_rasters_during_drag, frames: drag.frames, nodes: drag.liftIds.length, cpu50: quant(drag.cpu, 0.5), cpu99: quant(drag.cpu, 0.99), off: drag.off } : drag.last;
+  const kv = [["État", drag.active ? `drag en cours (${drag.phase === "lift" ? "lift" : "déplacement"})` : "repos"],
+    ["Mode", L && L.nodes > DRAG_BITMAP_NODES ? `passe directe (au-delà de ${DRAG_BITMAP_NODES.toLocaleString("fr-FR")} nœuds : bitmap non implémenté)` : "tuiles + passe directe"]];
+  if (L) kv.push(["Nœuds soulevés · offset", `${L.nodes.toLocaleString("fr-FR")} · ${L.off[0]}, ${L.off[1]} px`],
+    ["drag.lift_tiles · rasters pendant", `${L.lift_tiles} · ${L.during}`],
+    ["Frames · CPU p50 / p99 (à calibrer)", `${L.frames} · ${fmtMs(L.cpu50)} / ${fmtMs(L.cpu99)} ms`]);
+  if (drag.active) kv.push(["Passe directe (soulevés + au-dessus)", `${drag.lastLiftN.toLocaleString("fr-FR")} + ${drag.lastUpperN.toLocaleString("fr-FR")}`]);
+  kv.push(["Drops · annulations · undo dispo", `${drag.drops} · ${drag.cancels} · ${history.length}`]);
+  $("dragInfo").innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd title="${v}">${v}</dd>`).join("");
+}
+const dtHist = []; function avgDt() { return dtHist.length ? dtHist.reduce((a, b) => a + b, 0) / dtHist.length : 16.7; }
+setInterval(() => { if (tele.last) { dtHist.push(tele.last.dt); if (dtHist.length > 30) dtHist.shift(); } }, 100);
+
+const MODE_NOTES = {
+  l0: "Chaque cellule visible est servie par une tuile de l'octave dont la densité est au moins la densité requise. Une tuile absente est remplacée par une tuile valide d'une autre octave, sinon comptée comme trou.",
+  lproto: "Pendant le geste, les nouvelles tuiles sont demandées à l'octave inférieure (0,5× la densité de la tuile évitée). Les tuiles L0 déjà présentes ne sont jamais dégradées. 50 ms après le dernier événement, retour en L0.",
+  direct: "Pas de cache : tous les nœuds qui touchent le viewport sont redessinés à chaque frame. Sert de référence pour l'oracle et de comparaison de coût.",
+};
+function setMode(m) {
+  mode = m; for (const b of $("modeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("modeNote").textContent = MODE_NOTES[m];
+}
+
+// ============================================================ redimensionnement et entrée
+function resize() {
+  const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  const keepZoom = cam.W > 1 ? cam.S / homeScale() : 1;
+  cam.dpr = dpr; cam.W = W; cam.H = H;
+  for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
+  cam.S = homeScale() * keepZoom;
+}
+// Gestes : "pan" (vue), "press" (instance sélectionnée, devient "drag" au-delà de 3 px), "marquee" (vide), "cancelled" (Échap).
+// Les mêmes fonctions sont enregistrées comme listeners et appelées par les tests (événements synthétiques).
+const HANDLERS = {};
+function bindInput() {
+  const el = $("gpu");
+  const onDown = (e) => {
+    if (run.active || (testBusy && !e.synthetic)) return;
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointeur synthétique */ }
+    if (tool.kind === "drag") return;                       // second pointeur pendant un drag : ignoré
+    if (tool.kind === "press" || tool.kind === "marquee") tool.kind = "pan";
+    input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); input.dragging = true; tool.kind = "pan"; return; }
+    input.px = e.clientX; input.py = e.clientY; input.moved = false;
+    const ii = instAt(e.clientX, e.clientY);
+    Object.assign(tool, { ii, p0: [e.clientX, e.clientY], p1: [e.clientX, e.clientY], moved: false, shift: !!e.shiftKey });
+    if (e.button === 1 || spaceDown || (e.pointerType === "touch" && ii < 0)) { tool.kind = "pan"; input.dragging = true; input.lastEvent = performance.now(); return; }
+    if (ii >= 0) {
+      if (e.shiftKey) { const n = new Set(sel); if (n.has(ii)) n.delete(ii); else n.add(ii); setSel([...n], n.has(ii) ? ii : -1); tool.kind = sel.has(ii) ? "press" : "none"; }
+      else { if (!sel.has(ii)) setSel([ii], ii); else { selPrimary = ii; updateSelection(); } tool.kind = "press"; }
+    } else tool.kind = "marquee";
+  };
+  const onMove = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    const evs = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+    const last = evs && evs.length ? evs[evs.length - 1] : e, cx = last.clientX, cy = last.clientY;   // dernière position connue
+    const prev = input.pointers.get(e.pointerId); input.pointers.set(e.pointerId, [cx, cy]);
+    if (tool.kind === "pan" || input.pointers.size > 1) {
+      input.lastEvent = performance.now();
+      if (input.pointers.size === 2) {
+        const [a, b] = [...input.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const rc = el.getBoundingClientRect(), mx = ((a[0] + b[0]) / 2 - rc.left) * cam.dpr, my = ((a[1] + b[1]) / 2 - rc.top) * cam.dpr;
+        if (input.pinchDist > 0) zoomAt(d / input.pinchDist, mx, my); input.pinchDist = d; input.moved = true; return;
+      }
+      if (Math.abs(cx - input.px) + Math.abs(cy - input.py) > 3) input.moved = true;
+      cam.cx -= (cx - prev[0]) * cam.dpr / cam.S; cam.cy -= (cy - prev[1]) * cam.dpr / cam.S;
+      return;
+    }
+    tool.p1 = [cx, cy];
+    if (Math.abs(cx - tool.p0[0]) + Math.abs(cy - tool.p0[1]) > 3) tool.moved = true;
+    if (tool.kind === "press" && tool.moved && sel.size) { beginDrag(tool.p0); tool.kind = "drag"; }
+    if (tool.kind === "drag") drag.ptr = [cx, cy];
+  };
+  const onUp = (e) => {
+    if (!input.pointers.has(e.pointerId)) return;
+    input.pointers.delete(e.pointerId);
+    if (tool.kind === "pan") { input.lastEvent = performance.now(); if (!input.pointers.size) { input.dragging = false; tool.kind = "none"; } return; }
+    if (input.pointers.size) return;
+    const cx = Number.isFinite(e.clientX) ? e.clientX : tool.p1[0], cy = Number.isFinite(e.clientY) ? e.clientY : tool.p1[1];
+    if (tool.kind === "drag" && drag.active) { drag.ptr = [cx, cy]; if (e.type === "pointercancel") cancelDrag(); else dropDrag(); }
+    else if (tool.kind === "marquee") { tool.p1 = [cx, cy]; if (tool.moved) marqueeSelect(tool.p0, tool.p1, tool.shift); else if (!tool.shift) setSel([], -1); }
+    tool.kind = "none"; input.dragging = false;
+  };
+  const onKey = (e) => {
+    if (testBusy && !e.synthetic) return;
+    if (e.key === " ") { spaceDown = true; return; }
+    if (e.key === "Escape") {
+      if (drag.active) { cancelDrag(); tool.kind = "cancelled"; }
+      else if (tool.kind === "marquee") tool.kind = "cancelled";
+      else if (sel.size) setSel([], -1);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")) { if (e.preventDefault) e.preventDefault(); undo(); }
+  };
+  const onKeyUp = (e) => { if (e.key === " ") spaceDown = false; };
+  Object.assign(HANDLERS, { pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp, keydown: onKey, keyup: onKeyUp });
+  for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) el.addEventListener(t, HANDLERS[t]);
+  if (typeof window.addEventListener === "function") { window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKeyUp); }
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (run.active || drag.active) return;   // pas de zoom pendant un drag (0 raster de tuile)
+    const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
+    const k = e.ctrlKey ? 0.012 : 0.0022; zoomAt(Math.exp(-e.deltaY * k), sx, sy); input.lastEvent = performance.now();
+  }, { passive: false });
+  new ResizeObserver(resize).observe($("stage"));
+}
+function bindUI() {
+  for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!run.active) setMode(b.dataset.mode); });
+  for (const b of $("tierSeg").children) b.addEventListener("click", () => {
+    if (run.active || b.dataset.tier === scene.tier) return;
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x === b));
+    $("sceneInfo").textContent = "génération…";
+    setTimeout(() => { rebuildAll(b.dataset.tier); updateDocInfo(); }, 20);
+  });
+  $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
+  for (const t of ALL_TESTS) {
+    $("bug" + t).addEventListener("change", (e) => { bugs[t] = e.target.checked; });
+    if (t === "D2") $("bugD2pos").addEventListener("change", (e) => { bugs.D2pos = e.target.checked; });
+    $("btn" + t).addEventListener("click", () => runTest(t).then(updateDocInfo));
+  }
+  for (const b of ["bilinOct", "panfrac"]) $("bug" + b).addEventListener("change", (e) => { bugs[b] = e.target.checked; resetCache(); });
+  $("btnAll").addEventListener("click", async () => { for (const t of ALL_TESTS) await runTest(t); updateDocInfo(); });
+  $("btnUndo").addEventListener("click", () => undo());
+  $("btnDeselect").addEventListener("click", () => { if (!drag.active) setSel([], -1); });
+  $("btnClear").addEventListener("click", () => resetCache());
+  $("btnHome").addEventListener("click", () => { cam.cx = FOCUS[0]; cam.cy = FOCUS[1]; cam.S = homeScale(); });
+  const runs = () => +$("runCount").value, cacheState = () => $("runCache").value;
+  $("btnRun").addEventListener("click", () => {
+    const list = Array.from({ length: runs() }, () => ({ mode, cache: cacheState() }));
+    run.onDone = (rs) => { const s = summarize(rs); $("runVerdict").className = "verdict " + s.cls; $("runVerdict").innerHTML = s.html; };
+    run.start(list);
+  });
+  $("btnRunAll").addEventListener("click", () => {
+    const list = []; for (const m of ["l0", "lproto", "direct"]) for (let i = 0; i < runs(); i++) list.push({ mode: m, cache: cacheState() });
+    run.onDone = (rs) => { const s = summarize(rs); $("runVerdict").className = "verdict " + s.cls; $("runVerdict").innerHTML = s.html; };
+    run.start(list);
+  });
+  $("btnOracle").addEventListener("click", async () => { setRunButtons(true); try { showOracle(await runOracle(), $("oracleVerdict")); } finally { setRunButtons(false); } });
+}
+
+// ============================================================ perte de device : le document survit, les ressources sont recréées
+function onDeviceLost(info) {
+  stopped = true;
+  $("fatalTitle").textContent = "Device GPU perdu";
+  $("fatalMsg").innerHTML = `Raison : ${info.reason || "inconnue"} ${info.message ? "— " + info.message : ""}. Le modèle de scène est intact (${scene.N.toLocaleString("fr-FR")} nœuds, révision ${revision}). <br><br><button class="btn primary" id="btnRestore" type="button">Recréer les ressources GPU</button>`;
+  $("fatal").hidden = false;
+  $("btnRestore").addEventListener("click", async () => {
+    const t0 = performance.now();
+    try { await initGPU(); } catch (e) { $("fatalMsg").textContent = e.message; return; }
+    $("fatal").hidden = true; stopped = false; lastNow = 0; requestAnimationFrame(frame);
+    $("oracleVerdict").textContent = `Ressources recréées en ${(performance.now() - t0).toFixed(0)} ms depuis le modèle.`;
+  });
+}
+
+// ============================================================ démarrage
+async function estimateHz() {
+  const ts = []; let prev = 0;
+  await new Promise((res) => { const f = (t) => { if (prev) ts.push(t - prev); prev = t; ts.length < 40 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  ts.sort((a, b) => a - b); const med = ts[Math.floor(ts.length / 2)] || 16.7;
+  const cands = [60, 75, 90, 100, 120, 144, 165, 240]; hzEst = cands.reduce((b, c) => Math.abs(1000 / c - med) < Math.abs(1000 / b - med) ? c : b, 60);
+  $("hzInfo").textContent = `écran ≈ ${hzEst} Hz (rAF) · T = ${(1000 / hzEst).toFixed(2)} ms`;
+}
+(async function main() {
+  setMode("l0"); bindUI();
+  try {
+    // palier initial : 5 000 instances (fixture), ou 500 avec #500 dans l'URL
+    buildModel(typeof location !== "undefined" && location.hash === "#500" ? "500" : "5000");
+    for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === scene.tier));
+    updateDocInfo();
+    await initGPU();
+  } catch (e) {
+    $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setRunButtons(true); return;
+  }
+  resize(); bindInput();
+  cam.cx = FOCUS[0]; cam.cy = FOCUS[1]; cam.S = homeScale();
+  await estimateHz();
+  requestAnimationFrame(frame);
+})();
+</script>
+<nav id="hubBar" aria-label="Menu des démos"><a id="hubBack" href="../">← Menu</a><span id="hubName">Canvas GPU Design</span></nav><style>#hubBar{position:fixed;z-index:2147483000;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 34px);padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));box-sizing:border-box;display:flex;align-items:center;gap:12px;background:#1b1e25;color:#c9ccd3;font:500 12.5px/1 "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.02em}#hubBack{color:#f6f7f4;text-decoration:none;padding:6px 10px;margin-left:-10px;border-radius:6px}#hubBack:hover{background:#2a43e0}#hubBack:focus-visible{outline:2px solid #8b9bff;outline-offset:1px}#hubName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><script>document.getElementById("hubBack").addEventListener("click",function(e){try{if(history.length>1&&document.referrer){e.preventDefault();history.back();}}catch(_){}});</script></body></html>

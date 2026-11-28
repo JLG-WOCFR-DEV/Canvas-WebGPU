@@ -1,0 +1,53 @@
+- region "Calendrier, version accessible":
+  - grid "Semaine du 30 novembre au 6 décembre 2026":
+    - row "lundi 30 novembre mardi 1 décembre mercredi 2 décembre jeudi 3 décembre vendredi 4 décembre samedi 5 décembre dimanche 6 décembre":
+      - columnheader "lundi 30 novembre"
+      - columnheader "mardi 1 décembre"
+      - columnheader "mercredi 2 décembre"
+      - columnheader "jeudi 3 décembre"
+      - columnheader "vendredi 4 décembre"
+      - columnheader "samedi 5 décembre"
+      - columnheader "dimanche 6 décembre"
+    - row:
+      - gridcell "Hebdo direction, lundi 30 novembre, 09:00 – 09:30, Salle Garamond, calendrier Travail Stand-up, lundi 30 novembre, 09:30 – 09:45, Atelier, calendrier Travail Préparer la présentation, lundi 30 novembre, 12:00 – 13:30, Salle Jenson, calendrier Travail Yoga, lundi 30 novembre, 19:30 – 20:30, Studio Bastille, calendrier Sport":
+        - button "Hebdo direction, lundi 30 novembre, 09:00 – 09:30, Salle Garamond, calendrier Travail"
+        - button "Stand-up, lundi 30 novembre, 09:30 – 09:45, Atelier, calendrier Travail"
+        - button "Préparer la présentation, lundi 30 novembre, 12:00 – 13:30, Salle Jenson, calendrier Travail"
+        - button "Yoga, lundi 30 novembre, 19:30 – 20:30, Studio Bastille, calendrier Sport"
+      - gridcell "Stand-up, mardi 1 décembre, 09:30 – 09:45, Atelier, calendrier Travail Revue des icônes, mardi 1 décembre, 09:45 – 10:30, Visio, calendrier Travail Revue produit, mardi 1 décembre, 14:00 – 15:30, Salle Didot, calendrier Travail Récupérer Jules, mardi 1 décembre, 16:30 – 17:00, École Voltaire, calendrier Famille Danse de Léa, mardi 1 décembre, 18:00 – 19:15, Studio Harmonie, calendrier Famille":
+        - button "Stand-up, mardi 1 décembre, 09:30 – 09:45, Atelier, calendrier Travail"
+        - button "Revue des icônes, mardi 1 décembre, 09:45 – 10:30, Visio, calendrier Travail"
+        - button "Revue produit, mardi 1 décembre, 14:00 – 15:30, Salle Didot, calendrier Travail"
+        - button "Récupérer Jules, mardi 1 décembre, 16:30 – 17:00, École Voltaire, calendrier Famille"
+        - button "Danse de Léa, mardi 1 décembre, 18:00 – 19:15, Studio Harmonie, calendrier Famille"
+      - gridcell "Lecture de spécifications, mercredi 2 décembre, 09:15 – 09:45, Visio, calendrier Travail Stand-up, mercredi 2 décembre, 09:30 – 09:45, Atelier, calendrier Travail Solfège, mercredi 2 décembre, 14:00 – 15:00, Conservatoire, calendrier Famille Atelier design, mercredi 2 décembre, 15:00 – 17:00, Atelier, calendrier Travail Judo de Jules, mercredi 2 décembre, 17:00 – 18:00, Dojo Ménilmontant, calendrier Famille Cours de piano, mercredi 2 décembre, 19:00 – 20:00, Conservatoire, calendrier Perso":
+        - button "Lecture de spécifications, mercredi 2 décembre, 09:15 – 09:45, Visio, calendrier Travail"
+        - button "Stand-up, mercredi 2 décembre, 09:30 – 09:45, Atelier, calendrier Travail"
+        - button "Solfège, mercredi 2 décembre, 14:00 – 15:00, Conservatoire, calendrier Famille"
+        - button "Atelier design, mercredi 2 décembre, 15:00 – 17:00, Atelier, calendrier Travail"
+        - button "Judo de Jules, mercredi 2 décembre, 17:00 – 18:00, Dojo Ménilmontant, calendrier Famille"
+        - button "Cours de piano, mercredi 2 décembre, 19:00 – 20:00, Conservatoire, calendrier Perso"
+      - gridcell:
+        - button "Course à pied, jeudi 3 décembre, 07:00 – 07:45, Coulée verte, calendrier Sport"
+        - button "Stand-up, jeudi 3 décembre, 09:30 – 09:45, Atelier, calendrier Travail"
+        - button "Synchro design et dev, jeudi 3 décembre, 10:15 – 10:45, Chez le client, calendrier Travail"
+        - button "Atelier typographie, jeudi 3 décembre, 11:00 – 11:30, Salle Garamond, calendrier Travail"
+        - button "+2, 2 autres événements repliés, jeudi 3 décembre, 11:00 – 11:45"
+        - button "Tête-à-tête avec Camille, jeudi 3 décembre, 11:00 – 11:30, Café Pernette, calendrier Travail, replié sous +N"
+        - button "Préparation démo, jeudi 3 décembre, 11:15 – 11:45, Salle Didot, calendrier Travail, replié sous +N"
+        - button "Bilan trimestriel, jeudi 3 décembre, 12:00 – 13:00, Visio, calendrier Travail"
+        - button "Appel recrutement, jeudi 3 décembre, 13:00 – 13:30, Salle Jenson, calendrier Travail"
+        - button "Préparer la présentation, jeudi 3 décembre, 13:45 – 14:15, Visio, calendrier Travail"
+        - button "Comité éditorial, jeudi 3 décembre, 15:15 – 15:45, Salle Garamond, calendrier Travail"
+        - button "Comité de pilotage, jeudi 3 décembre, 16:00 – 17:00, Salle Garamond, calendrier Travail"
+      - gridcell "Stand-up, vendredi 4 décembre, 09:30 – 09:45, Atelier, calendrier Travail Récupérer Jules, vendredi 4 décembre, 16:30 – 17:00, École Voltaire, calendrier Famille Dîner avec Antoine, vendredi 4 décembre, 20:15 – 22:45, Le Baratin, calendrier Perso":
+        - button "Stand-up, vendredi 4 décembre, 09:30 – 09:45, Atelier, calendrier Travail"
+        - button "Récupérer Jules, vendredi 4 décembre, 16:30 – 17:00, École Voltaire, calendrier Famille"
+        - button "Dîner avec Antoine, vendredi 4 décembre, 20:15 – 22:45, Le Baratin, calendrier Perso"
+      - gridcell "Anniversaire de Nora, samedi 5 décembre, toute la journée, calendrier Famille Marché, samedi 5 décembre, 10:00 – 11:00, Marché d'Aligre, calendrier Perso Dîner avec Sofia, samedi 5 décembre, 20:15 – 22:45, Le Baratin, calendrier Perso":
+        - button "Anniversaire de Nora, samedi 5 décembre, toute la journée, calendrier Famille"
+        - button "Marché, samedi 5 décembre, 10:00 – 11:00, Marché d'Aligre, calendrier Perso"
+        - button "Dîner avec Sofia, samedi 5 décembre, 20:15 – 22:45, Le Baratin, calendrier Perso"
+      - gridcell "Sortie longue, dimanche 6 décembre, 09:30 – 11:00, Bois de Vincennes, calendrier Sport Appel à Maman, dimanche 6 décembre, 18:00 – 18:30, calendrier Perso":
+        - button "Sortie longue, dimanche 6 décembre, 09:30 – 11:00, Bois de Vincennes, calendrier Sport"
+        - button "Appel à Maman, dimanche 6 décembre, 18:00 – 18:30, calendrier Perso"
