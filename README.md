@@ -17,7 +17,30 @@ python3 -m http.server 8000      # depuis la racine du dépôt
 | Démo | Fichier |
 |---|---|
 | Calendrier continu (dernière version) | `demos/calendar.html` |
-| Autres démos du menu (CAO, design, graphe, grille, incidents, Oxy, perf, plan, timeline) | `demos/*.html` |
+| Tableur · Suivre une formule | `demos/grid.html#formule` |
+| Studio de perforation et OXYPANEL | `demos/perfo.html` et `demos/oxy.html` |
+| Comparateur de plans | `demos/compare.html` |
+| Autres démos du menu (CAO, design, graphe, incidents, plan, timeline) | `demos/*.html` |
+
+### Essayer le tableur
+
+Depuis l’accueil, choisissez **Suivre une formule**. Cliquez sur la cellule encadrée ou activez le bouton **Modifier** au clavier. Un trait bleu apparaît sur les formules recalculées. Cochez **Rejouer avec le défaut** pour refaire la même édition en limitant le calcul aux voisins directs. Le bouton **Recadrer** rend la vue d’ensemble.
+
+Le banc du tableur utilise Chrome installé et le module Node `playwright` accessible depuis `grid/` ou via `NODE_PATH`. Depuis la racine, exécuter successivement `node grid/bench_chromium.cjs` et `node grid/bench_chromium.cjs --now reel`. Les résultats et les quatre captures à dpr 2 se trouvent dans `grid/`.
+
+### Inspecter un panneau perforé
+
+Dans le **Studio de perforation**, choisissez un panneau dans la liste ou cliquez sur la façade. **Inspecter ce panneau** ouvre son motif dans un nouvel onglet OXYPANEL, avec les dimensions, la marge de bord et les agrandissements manuels. Sur téléphone, touchez **Analyse** pour afficher les ponts et les violations. Les seuils de classification d’OXYPANEL suivent l’épaisseur de tôle sélectionnée.
+
+La passerelle se vérifie dans Chrome avec `node perfo/bench_chromium.cjs` puis `node perfo/bench_chromium.cjs --now reel`. Le banc utilise le module `playwright`. Les résultats et les captures à dpr 2 se trouvent dans `perfo/`.
+
+### Comparer deux plans
+
+Ouvrez **Comparateur de plans** depuis le menu. Déplacez le séparateur en le glissant, ou avec les flèches lorsqu’il a le focus. **Avant** et **Après** affichent la révision entière. Dans **Modifications**, choisissez la cloison du bureau, la porte du séjour ou la baie pour cadrer les deux positions. **Recadrer** rend la vue d’ensemble.
+
+Pour comparer vos fichiers, ouvrez **Importer deux SVG**, choisissez le plan **avant** puis le plan **après**, et cliquez sur **Comparer les SVG**. Exportez les fichiers avec la même origine et les mêmes unités. Le comparateur aligne leurs coordonnées et cadre l’ensemble des deux plans. Les fichiers restent dans le navigateur. Les ressources d’un plan doivent être intégrées au SVG.
+
+Le banc local se lance avec `node comparaison/bench_chromium.cjs` puis `node comparaison/bench_chromium.cjs --now reel`, avec Chrome et le module `playwright`. Les rapports et les captures à dpr 2 se trouvent dans `comparaison/`.
 
 ## Structure
 

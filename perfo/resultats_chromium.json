@@ -1,0 +1,119 @@
+{
+  "figee": {
+    "date": "2026-11-30T09:00:00Z",
+    "reference": "9a9a247ed0ce02c6ea07a3c30c11bf180cc1164c",
+    "parcours": {
+      "bureau": {
+        "fentes": 6806,
+        "marge": 9,
+        "divergences": 0,
+        "defaut": 1,
+        "pont": {
+          "attendu": -2.1258399149167237,
+          "mesure": -2.1258399149167237
+        },
+        "rayonInitial": 4.955777431953001,
+        "rayonTransfere": 9.155777431953,
+        "pixels": {
+          "vide": [
+            166,
+            47,
+            208,
+            255
+          ],
+          "acier": [
+            170,
+            176,
+            182,
+            255
+          ]
+        },
+        "panneauVide": true,
+        "actualisation": true
+      },
+      "telephone": {
+        "cercles": 4237,
+        "divergences": 0
+      }
+    },
+    "historique": {
+      "avant": {
+        "p1": {
+          "conforme": true,
+          "echecs": []
+        },
+        "p2": {
+          "conforme": true,
+          "echecs": []
+        },
+        "p3": {
+          "conforme": true,
+          "echecs": []
+        },
+        "O5": {
+          "conforme": false,
+          "echecs": [
+            "c"
+          ]
+        },
+        "O8": {
+          "conforme": false,
+          "echecs": [
+            "c"
+          ]
+        }
+      },
+      "apres": {
+        "p1": {
+          "conforme": true,
+          "echecs": []
+        },
+        "p2": {
+          "conforme": true,
+          "echecs": []
+        },
+        "p3": {
+          "conforme": true,
+          "echecs": []
+        },
+        "O5": {
+          "conforme": false,
+          "echecs": [
+            "c"
+          ]
+        },
+        "O8": {
+          "conforme": false,
+          "echecs": [
+            "c"
+          ]
+        }
+      }
+    }
+  },
+  "reelle": {
+    "date": null,
+    "reference": "9a9a247ed0ce02c6ea07a3c30c11bf180cc1164c",
+    "parcours": {
+      "bureau": {
+        "fentes": 6806,
+        "marge": 9,
+        "divergences": 0,
+        "defaut": 1,
+        "pont": {
+          "attendu": -2.1258399149167237,
+          "mesure": -2.1258399149167237
+        },
+        "rayonInitial": 4.955777431953001,
+        "rayonTransfere": 9.155777431953,
+        "panneauVide": true,
+        "actualisation": true
+      },
+      "telephone": {
+        "cercles": 4237,
+        "divergences": 0
+      }
+    },
+    "historique": {}
+  }
+}

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Canvas GPU Grille</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Canvas GPU Grille</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,6 +76,11 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
 .tcase h3{margin:0;font-size:12.5px;font-weight:600}
 .tcase select{max-width:100%;min-width:0;flex:1 1 140px}
 .verdict small{color:var(--muted);font-size:11.5px}
+.guide .btn{align-self:flex-start;padding:8px 12px}
+.guide h1{font-size:21px}
+#guideStatus{font-variant-numeric:tabular-nums}
+#guideReplay{margin-top:4px}
+.stage.guided .stage-hud,.stage.guided .stage-hint{display:none}
 </style>
 
 <div class="app">
@@ -88,9 +93,11 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
   </div>
 
   <aside class="side" aria-label="Contrôles, télémétrie et tests">
-    <div class="title">
-      <h1>Feuille de calcul-canvas</h1>
-      <p>Grille de cellules sur le moteur P_VEC : formules en DAG, mise en forme conditionnelle, texte par atlas de glyphes à la taille exacte. Tout est mesuré dans votre navigateur ; aucun chiffre n'est pré-calculé.</p>
+    <div class="title guide">
+      <h1>Suivre une formule</h1>
+      <p id="guideStatus" role="status">Modifiez une cellule source pour voir quelles formules en dépendent.</p>
+      <button class="btn primary" id="guideAction" type="button" disabled>Repérer la source</button>
+      <label class="chk" id="guideReplay" hidden><input id="bugGuideDirect" type="checkbox"> Rejouer avec le défaut · voisins directs seuls</label>
     </div>
 
     <section class="sec">
@@ -807,19 +814,19 @@ function invalidateRects(rects, big = []) {
 
 // ============================================================ mutations du modèle
 // Édition d'une cellule constante : recalcul des dépendants transitifs (ordre ligne par ligne = ordre topologique)
-function dependentsOf(i0) {
+function dependentsOf(i0, directOnly) {
   const { N, C, op } = grid, seen = new Uint8Array(N), out = [];
   const push = (j) => { if (!seen[j]) { seen[j] = 1; out.push(j); } };
   const next = (i) => { const c = i % C; if (c < C - 1 && op[i + 1]) push(i + 1); if (i + C < N && op[i + C]) push(i + C); };
   next(i0);
-  if (bug !== "direct") for (let h = 0; h < out.length; h++) next(out[h]);   // défaut injectable : dépendants directs seulement
+  if (!directOnly) for (let h = 0; h < out.length; h++) next(out[h]);   // défaut injectable : dépendants directs seulement
   return Int32Array.from(out).sort();
 }
-function editCell(i, v) {
+function editCell(i, v, directOnly = bug === "direct") {
   if (grid.op[i]) return null;
   const t0 = performance.now();
   grid.vals[i] = v; grid.dirty = true;
-  const deps = dependentsOf(i);
+  const deps = dependentsOf(i, directOnly);
   for (let q = 0; q < deps.length; q++) evalCell(deps[q]);
   work.recalc_cells += deps.length;
   const tRecalc = performance.now() - t0;
@@ -1191,6 +1198,81 @@ function encodeDirect(enc, view, fmt, live) {
 
 // ============================================================ couche outils (chrome) : canvas 2D séparé
 const toolsCv = $("chrome"), c2 = toolsCv.getContext("2d");
+// Le parcours rejoue une édition réelle depuis la même valeur de départ.
+let guide = null;
+function frameGuideSource() {
+  const row = Math.floor(grid.source / grid.C), col = grid.source % grid.C;
+  viewCell(row, col, Math.min(28 * cam.dpr, cam.W / 15));
+  cam.cx += 0.20 * cam.W / cam.S;
+  cam.cy += 0.14 * cam.H / cam.S;
+}
+function startGuide() {
+  guide = { before: grid.vals[grid.source], recalc: null, faulty: false };
+  $("stage").classList.add("guided");
+  $("guideStatus").textContent = `Cliquez sur la cellule encadrée ${cellName(grid.source)} pour doubler sa valeur et ajouter 1.`;
+  $("guideAction").textContent = `Modifier ${cellName(grid.source)}`;
+  frameGuideSource();
+}
+function leaveGuide() {
+  if (!guide) return;
+  // Rétablit les formules indirectes avant de rendre la main au tableur.
+  if (guide.faulty) editCell(grid.source, grid.vals[grid.source], false);
+  guide = null;
+  $("stage").classList.remove("guided");
+  $("guideReplay").hidden = true;
+  $("bugGuideDirect").checked = false;
+  $("guideAction").textContent = "Repérer la source";
+  $("guideStatus").textContent = "Modifiez une cellule source pour voir quelles formules en dépendent.";
+}
+function playGuide() {
+  const s = grid.source;
+  if (guide.recalc) editCell(s, guide.before, false);
+  const after = round2(guide.before * 2 + 1);
+  guide.faulty = $("bugGuideDirect").checked;
+  guide.recalc = editCell(s, after, guide.faulty).recalc;
+  guide.until = performance.now() + 2400;
+  guide.path = null;
+  frameGuideSource();
+  const n = guide.recalc.length, missing = grid.srcDeps - n;
+  const count = n === 1 ? "1 formule recalculée" : `${fr(n)} formules recalculées`;
+  const detail = missing ? ` · ${fr(missing)} ignorées` : "";
+  $("guideStatus").textContent = `${cellName(s)} passe de ${fmtValue(guide.before)} à ${fmtValue(after)}. ${count}${detail}. Un trait bleu marque brièvement chaque formule recalculée.`;
+  $("guideAction").textContent = "Rejouer";
+  $("guideReplay").hidden = false;
+}
+function drawGuide(wx, wy, scale) {
+  const d = cam.dpr, s = grid.source;
+  const [left, top, right, bottom] = cellRectWorld(s);
+  const x = (left - wx) * scale, y = (top - wy) * scale;
+  if (guide.recalc && performance.now() < guide.until) {
+    // Conserve uniquement les rectangles visibles et réutilise le tracé tant que la caméra reste fixe.
+    if (!guide.path || guide.wx !== wx || guide.wy !== wy || guide.scale !== scale) {
+      const path = new Path2D(), bars = new Path2D(), unit = scale / grid.wscale;
+      for (const i of guide.recalc) {
+        const row = Math.floor(i / grid.C), py = row * ROW_H * unit - wy * scale;
+        if (py >= cam.H) break;
+        if (py + ROW_H * unit < 0) continue;
+        const col = i % grid.C, px = grid.colX[col] * unit - wx * scale, w = (grid.colW[col] - GAP) * unit;
+        if (px < cam.W && px + w > 0) {
+          const h = (ROW_H - GAP) * unit;
+          path.rect(px, py, w, h);
+          bars.rect(px, py, Math.min(w, 3 * d), h);
+        }
+      }
+      Object.assign(guide, { path, bars, wx, wy, scale });
+    }
+    c2.fillStyle = "rgba(32, 95, 226, .20)";
+    c2.fill(guide.path);
+    c2.fillStyle = "#184ab3"; c2.fill(guide.bars);
+  }
+  c2.strokeStyle = "#172e81"; c2.lineWidth = 3 * d;
+  c2.strokeRect(x, y, (right - left) * scale, (bottom - top) * scale);
+  const label = `Source · ${cellName(s)}`;
+  c2.font = `600 ${12 * d}px system-ui`;
+  const w = c2.measureText(label).width + 12 * d;
+  c2.fillStyle = "#172e81"; c2.fillRect(x - 1.5 * d, y - 23 * d, w, 23 * d);
+  c2.fillStyle = "white"; c2.fillText(label, x + 4 * d, y - 7 * d);
+}
 const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad", "--accent"];
 function drawChrome(info) {
   const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
@@ -1206,7 +1288,8 @@ function drawChrome(info) {
     }
     c2.globalAlpha = 1;
   }
-  if (highlight && performance.now() - highlight.t < 1600) {   // zone touchée par la dernière invalidation
+  if (guide) drawGuide(wx0, wy0, S);
+  else if (highlight && performance.now() - highlight.t < 1600) {   // zone touchée par la dernière invalidation
     const r = highlight.rect, x = (r[0] - wx0) * S, y = (r[1] - wy0) * S, w = Math.max(2, (r[2] - r[0]) * S), h = Math.max(2, (r[3] - r[1]) * S);
     c2.strokeStyle = "#1747d6"; c2.lineWidth = 2 * dpr; c2.setLineDash([4 * dpr, 3 * dpr]); c2.strokeRect(x - 3 * dpr, y - 3 * dpr, w + 6 * dpr, h + 6 * dpr); c2.setLineDash([]);
   }
@@ -1534,6 +1617,7 @@ async function settle(max = 900) {   // renvoie le nombre de frames jusqu'au ret
   return -1;
 }
 async function resetFixture() {   // chaque test part de la fixture générée (graine fixe) et d'un cache vide
+  leaveGuide();
   // le cache est toujours vidé : des tuiles rastérisées sous un défaut injecté survivraient sinon au test suivant (bug trouvé par le banc)
   if (grid.dirty) { buildGrid(scene.tier); uploadScene(); }
   resetCache(); revision++;
@@ -1745,7 +1829,7 @@ async function shotZoom(defect = "", cellPxT = 143) {
     return { img, sharp, st };
   } finally { if (bug === "inTile") resetCache(); bug = ""; testBusy = false; }
 }
-function setTestButtons(busy) { for (const id of ["btnS1", "btnS2", "btnS3", "btnOracle", "btnFilets"]) $(id).disabled = busy; }
+function setTestButtons(busy) { for (const id of ["btnS1", "btnS2", "btnS3", "btnOracle", "btnFilets", "guideAction", "bugGuideDirect"]) $(id).disabled = busy; }
 
 // ============================================================ panneaux
 const fmtMs = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
@@ -1815,10 +1899,12 @@ function setMode(m) {
 function resize() {
   const st = $("stage"), r = st.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (W === cam.W && H === cam.H && dpr === cam.dpr) return;
   const keepZoom = cam.W > 1 ? cam.S / homeScale() : 1;
   cam.dpr = dpr; cam.W = W; cam.H = H;
   for (const c of [$("gpu"), toolsCv]) { c.width = W; c.height = H; }
   cam.S = homeScale() * keepZoom;
+  if (guide) { frameGuideSource(); guide.path = null; }
 }
 function cellAt(wx, wy) {   // cellule sous un point monde (layout direct, sans BVH)
   const ws = grid.wscale, x = wx * ws, y = wy * ws;
@@ -1854,7 +1940,8 @@ function bindInput() {
       if (!input.moved && e.type === "pointerup" && !testBusy) {
         const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
         const [wx0, wy0] = worldRect(), i = cellAt(wx0 + sx / cam.S, wy0 + sy / cam.S);
-        if (i >= 0 && !grid.op[i]) editCell(i, round2(grid.vals[i] * 2 + 1));
+        if (guide && i === grid.source) playGuide();
+        else if (i >= 0 && !grid.op[i]) { leaveGuide(); editCell(i, round2(grid.vals[i] * 2 + 1)); }
         else if (i >= 0) $("hint").textContent = `${cellName(i)} est une formule : cliquer une cellule constante (sans formule) pour la modifier.`;
       }
     }
@@ -1868,16 +1955,19 @@ function bindInput() {
   new ResizeObserver(resize).observe($("stage"));
 }
 function bindUI() {
+  $("guideAction").addEventListener("click", () => guide ? playGuide() : startGuide());
+  $("bugGuideDirect").addEventListener("change", playGuide);
   for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!testBusy) setMode(b.dataset.mode); });
   for (const b of $("tierSeg").children) b.addEventListener("click", () => {
     if (testBusy || b.dataset.tier === scene.tier || !device) return;
     for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x === b));
     $("sceneInfo").textContent = "génération…";
-    setTimeout(() => { buildGrid(b.dataset.tier); uploadScene(); resetCache(); revision++; goHome(); showRules(); }, 20);
+    leaveGuide();
+    buildGrid(b.dataset.tier); uploadScene(); resetCache(); revision++; goHome(); showRules();
   });
   $("optOverlay").addEventListener("change", (e) => { overlay = e.target.checked; });
   $("btnClear").addEventListener("click", () => resetCache());
-  $("btnHome").addEventListener("click", () => goHome());
+  $("btnHome").addEventListener("click", () => { if (!testBusy) { leaveGuide(); goHome(); } });
   for (const id of ["S1", "S2", "S3"]) $("btn" + id).addEventListener("click", () => runTest(id));
   $("btnFilets").addEventListener("click", async () => { $("filetOut").innerHTML = '<p class="note">Mesure en cours…</p>'; const b = await filetBench(); if (b) showFiletBench(b); });
   $("btnOracle").addEventListener("click", async () => { setTestButtons(true); try { showOracle(await runOracle(), $("oracleVerdict")); } finally { setTestButtons(false); } });
@@ -1918,8 +2008,9 @@ async function estimateHz() {
     $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
   }
   resize(); bindInput();
-  goHome();
+  if (location.hash === "#formule") startGuide(); else goHome();
   await estimateHz();
+  $("guideAction").disabled = false;
   requestAnimationFrame(frame);
 })();
 </script>

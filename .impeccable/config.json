@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-29T23:50:52.988Z",
+        "reason": "Revue du CSS : le gris #9aa0ab est limité au thème sombre, sur #16181d ou #1e2128 au survol. Le fond blanc du signalement ne se présente pas."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-29T23:54:51.318Z",
+        "reason": "Mesure dans Chrome : le titre principal vaut 36 px à 360 px de large et 64 px à 1440 px, pour une introduction à 16 px. Le détecteur statique attribue 16 px au titre défini par clamp()."
+      }
+    ]
+  }
+}

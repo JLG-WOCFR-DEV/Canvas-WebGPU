@@ -29,8 +29,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:1
 .stage-hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#3d4148;background:rgba(246,244,240,.85);padding:4px 8px;border-radius:3px;pointer-events:none}
 .side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;min-height:0}
 .sec{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-.sec h2{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:11px}
+.sec h2{margin:0;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 span{letter-spacing:0;text-transform:none;font-weight:400;font-family:var(--font-data);font-size:12px}
 .title{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .title h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em;text-wrap:balance}
 .title p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
@@ -55,9 +55,9 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;cursor:pointe
 .verdict{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:4px;background:var(--panel-2);border-left:3px solid var(--muted)}
 .verdict.ok{border-left-color:var(--ok)} .verdict.bad{border-left-color:var(--bad)} .verdict.warn{border-left-color:var(--warn)}
 .tbl{overflow-x:auto}
-table{border-collapse:collapse;font-family:var(--font-data);font-size:11px;font-variant-numeric:tabular-nums;width:100%}
+table{border-collapse:collapse;font-family:var(--font-data);font-size:12px;font-variant-numeric:tabular-nums;width:100%}
 th,td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:11px}
+th{color:var(--muted);font-weight:500;font-family:var(--font-ui);font-size:12px}
 th:first-child,td:first-child{text-align:left}
 select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel-2);color:var(--fg)}
 .fatal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
@@ -77,6 +77,7 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
 .prm output{font-family:var(--font-data);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .thumbrow{display:flex;gap:12px;align-items:flex-start}
 #thumb{width:96px;height:96px;flex:none;border:1px solid var(--line);border-radius:3px;image-rendering:pixelated;background:var(--panel-2)}
+.inspect select,.inspect .btn{min-height:32px;box-sizing:border-box}
 .verdict .note{display:block;margin-top:4px}
 </style>
 
@@ -85,7 +86,7 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
     <canvas id="gpu" aria-label="Viewport WebGPU : façade de panneaux Corten perforés"></canvas>
     <canvas id="chrome" aria-hidden="true"></canvas>
     <div class="stage-hud" id="hudChips"></div>
-    <div class="stage-hint" id="hint">Glisser : déplacer · molette ou pincement : zoom · clic sur un trou : l'agrandir</div>
+    <div class="stage-hint" id="hint">Glisser pour déplacer · molette ou pincement pour zoomer · cliquer pour choisir un panneau ou agrandir un trou</div>
     <div class="fatal" id="fatal" hidden><div><h2 id="fatalTitle">WebGPU indisponible</h2><p id="fatalMsg"></p></div></div>
   </div>
 
@@ -101,6 +102,13 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
         <button type="button" data-tier="facade" aria-pressed="true">Façade 10 × 8</button>
         <button type="button" data-tier="panel">1 panneau</button>
       </div>
+      <div class="row inspect">
+        <label for="inspectPanel">Panneau</label>
+        <select id="inspectPanel" disabled></select>
+        <button type="button" class="btn primary" id="inspectPanelBtn" aria-describedby="inspectNote" disabled>Inspecter ce panneau</button>
+      </div>
+      <p class="note" id="inspectNote">Ouvre l’analyse des ponts dans un nouvel onglet OXYPANEL.</p>
+      <p class="note" id="inspectStatus" role="status" hidden></p>
       <div class="thumbrow">
         <canvas id="thumb" width="256" height="256" aria-label="Image source procédurale 256 × 256 en niveaux de gris"></canvas>
         <p class="note">Image procédurale seedée (dégradés, bandes, disques, un rectangle), 256 × 256 niveaux de gris, étalée sur toute la façade. Panneaux de 1 500 × 1 000 mm, joints de 20 mm. Trous ronds ; un panneau sur cinq en fentes (rect arrondi). Chaque panneau occupe une plage d'ids stable dans la scène.</p>
@@ -162,6 +170,7 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
           <option value="p1d">P1 · couleur de densité non recalculée</option>
           <option value="p2r">P2 · growHole écrit r × 1,05</option>
         </select></div>
+      <label class="chk"><input type="checkbox" id="bugInspectRadius"> Passerelle · perdre les agrandissements manuels</label>
       <p class="note">Défauts principaux : P1, publication des tuiles sans vérifier la révision ; P2, voisins non ré-évalués ; P3, lasso qui ignore les trous partiellement couverts. Défauts de modèle : le moteur corrompt sa propre scène ; un oracle qui comparerait le moteur à lui-même les laisserait passer. Chaque test réinitialise la fixture (paramètres par défaut, cache froid) sur le palier choisi.</p>
       <div class="verdict" id="vP1">UC-P1 anime le seuil de 0,3 à 0,7 en 2 s sur tous les panneaux, piste L_proto pendant le geste. Vérifie qu'aucune frame n'affiche deux révisions de paramètres, qu'aucune publication obsolète n'est appliquée, puis l'image tuilée et chaque nœud (rayon, drapeau de violation, couleur de densité) contre une scène reconstruite hors moteur depuis generatePanel, rendue sans le BVH.</div>
       <div class="verdict" id="vP2">UC-P2 passe le pont minimal de 2 à 4 mm puis agrandit 50 trous. Vérifie l'ensemble des violations contre une force brute par grille sur la géométrie attendue (générateur + rayons de consigne), l'image incrémentale et chaque nœud contre cette scène reconstruite hors moteur, rendue sans le BVH, et que les tuiles re-rastérisées restent dans la fermeture trous ∪ voisins touchés.</div>
@@ -265,6 +274,7 @@ function generatePanel(params, seed) {
 const scene = { N: 0, Nb: 0, P: 0, data: null, fd: null, tier: "facade", buildMs: 0, ext: [0, 0, 1, 1] };
 let panels = [], globalParams = { ...DEFAULTS };
 let paramRev = 0, snapPrm = 0, dispPrm = 0, pendingParams = null;   // révision du modèle, du snapshot GPU, de la génération affichée
+let inspectedPanel = 0;
 function buildScene(tierKey, prm) {
   const t0 = performance.now(), T = TIERS[tierKey], P = T.cols * T.rows;
   const FW = T.cols * (PANEL_W + JOINT) - JOINT, FH = T.rows * (PANEL_H + JOINT) - JOINT;
@@ -329,6 +339,41 @@ function writeDensity(pnl) {
 }
 function panelOf(id) { let lo = 0, hi = panels.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (panels[m].base <= id) lo = m; else hi = m - 1; } return panels[lo]; }
 const totalHoles = () => panels.reduce((s, p) => s + p.holes, 0);
+
+const INSPECTION_KEY = "canvas-webgpu:perforation:v1";
+function panelLabel(index) {
+  const cols = TIERS[scene.tier].cols;
+  return `L${Math.floor(index / cols) + 1} · C${index % cols + 1}`;
+}
+function configureInspection() {
+  inspectedPanel = 0;
+  const select = $("inspectPanel");
+  select.replaceChildren(...panels.map((panel) => new Option(panelLabel(panel.idx), panel.idx)));
+  select.disabled = panels.length === 1;
+  $("inspectPanelBtn").disabled = false;
+}
+function inspectPanel() {
+  if (uc.active) return;
+  const status = $("inspectStatus");
+  status.hidden = true;
+  try {
+    applyPendingParams();
+    const p = panels[inspectedPanel];
+    const radii = $("bugInspectRadius").checked ? generatePanel(p.params, IMG_SEED).r : p.r;
+    const cuts = [];
+    for (let k = 0; k < p.n; k++) if (radii[k] > 0) cuts.push([p.cx[k] - p.x0, p.cy[k] - p.y0, radii[k]]);
+    const snapshot = { panel: panelLabel(p.idx), width: p.w, height: p.h, halfLength: p.hl, margin: p.params.margeBord,
+      bridgeMin: p.params.pontMin, cuts };
+    // Le nouvel onglet reçoit sa propre copie du stockage de session au moment de son ouverture.
+    sessionStorage.setItem(INSPECTION_KEY, JSON.stringify(snapshot));
+    try {
+      if (!window.open("oxy.html#perforation", "_blank")) throw new Error("Autorisez l’ouverture d’un nouvel onglet pour inspecter le panneau.");
+    } finally { sessionStorage.removeItem(INSPECTION_KEY); }
+  } catch (error) {
+    status.hidden = false;
+    status.textContent = `Impossible d’ouvrir OXYPANEL. ${error.message}`;
+  }
+}
 
 // ============================================================ DFM moteur : voisinage par la trame du panneau
 function borderGap(pnl, k) { const r = pnl.r[k], hl = pnl.hl; return Math.min(pnl.cx[k] - hl - r - pnl.x0, pnl.x0 + pnl.w - (pnl.cx[k] + hl + r), pnl.cy[k] - r - pnl.y0, pnl.y0 + pnl.h - (pnl.cy[k] + r)); }
@@ -938,6 +983,13 @@ const STATE_VAR = ["--ok", "--warn", "--fallback", "--bad"];
 function drawChrome(info) {
   const dpr = cam.dpr; c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, toolsCv.width, toolsCv.height);
   const [wx0, wy0] = worldRect(), S = cam.S;
+  const panel = panels[inspectedPanel];
+  if (panel && !uc.active && scene.P > 1) {
+    const x = (panel.x0 * MM - wx0) * S, y = (panel.y0 * MM - wy0) * S;
+    const w = panel.w * MM * S, h = panel.h * MM * S;
+    c2.strokeStyle = "#fff"; c2.lineWidth = 4 * dpr; c2.strokeRect(x, y, w, h);
+    c2.strokeStyle = "#1747d6"; c2.lineWidth = 2 * dpr; c2.strokeRect(x, y, w, h);
+  }
   if (overlay && info.cells) {
     const cs = getComputedStyle(document.documentElement);
     c2.lineWidth = Math.max(1, dpr);
@@ -1427,7 +1479,7 @@ function drawThumb() {   // vignette de l'image source avec la découpe en panne
 }
 function setTier(t) {
   for (const x of $("tierSeg").children) x.setAttribute("aria-pressed", String(x.dataset.tier === t));
-  buildScene(t, globalParams); uploadScene(); resetCache(); home(); drawThumb(); updatePanels();
+  buildScene(t, globalParams); uploadScene(); resetCache(); home(); drawThumb(); updatePanels(); configureInspection();
 }
 
 // ============================================================ redimensionnement et entrée
@@ -1466,7 +1518,10 @@ function bindInput() {
       input.dragging = false;
       if (!input.moved && e.type === "pointerup" && !uc.active) {   // clic : agrandir le trou (mutation locale, voisins ré-évalués)
         const rc = el.getBoundingClientRect(), sx = (e.clientX - rc.left) * cam.dpr, sy = (e.clientY - rc.top) * cam.dpr;
-        const [wx0, wy0] = worldRect(), id = hitTest(wx0 + sx / cam.S, wy0 + sy / cam.S);
+        const [wx0, wy0] = worldRect(), wx = wx0 + sx / cam.S, wy = wy0 + sy / cam.S;
+        const x = wx / MM, y = wy / MM, id = hitTest(wx, wy);
+        const target = id ? panelOf(id) : panels.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h);
+        if (target) { inspectedPanel = target.idx; $("inspectPanel").value = String(inspectedPanel); }
         if (id) { const pnl = panelOf(id); growHole(id, pnl.r[id - pnl.base] + 0.35 * pnl.params.pas); }
       }
     }
@@ -1480,6 +1535,8 @@ function bindInput() {
   new ResizeObserver(resize).observe($("stage"));
 }
 function bindUI() {
+  $("inspectPanel").addEventListener("change", (event) => { inspectedPanel = Number(event.target.value); });
+  $("inspectPanelBtn").addEventListener("click", inspectPanel);
   for (const b of $("modeSeg").children) b.addEventListener("click", () => { if (!uc.active) setMode(b.dataset.mode); });
   for (const b of $("tierSeg").children) b.addEventListener("click", () => {
     if (uc.active || !device || b.dataset.tier === scene.tier) return;
@@ -1534,7 +1591,7 @@ async function estimateHz() {
   } catch (e) {
     $("fatalMsg").textContent = e.message; $("fatal").hidden = false; setTestButtons(true); return;
   }
-  resize(); bindInput(); home();
+  resize(); bindInput(); home(); configureInspection();
   await estimateHz();
   requestAnimationFrame(frame);
 })();

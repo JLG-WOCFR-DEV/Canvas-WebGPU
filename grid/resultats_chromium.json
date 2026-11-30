@@ -1,0 +1,207 @@
+{
+  "figee": {
+    "date": "2026-11-30T09:00:00Z",
+    "reference": "9a9a247ed0ce02c6ea07a3c30c11bf180cc1164c",
+    "moteur": {
+      "avant": {
+        "S1": {
+          "conforme": true,
+          "echecs": []
+        },
+        "S1-direct": {
+          "conforme": false,
+          "echecs": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "S2": {
+          "conforme": true,
+          "echecs": []
+        },
+        "S3": {
+          "conforme": true,
+          "echecs": []
+        }
+      },
+      "apres": {
+        "S1": {
+          "conforme": true,
+          "echecs": []
+        },
+        "S1-direct": {
+          "conforme": false,
+          "echecs": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "S2": {
+          "conforme": true,
+          "echecs": []
+        },
+        "S3": {
+          "conforme": true,
+          "echecs": []
+        }
+      }
+    },
+    "parcours": {
+      "bureau": {
+        "complet": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 64,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "defaut": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 50614,
+          "cellulesBleuesVisibles": 2,
+          "surlignagesManquants": 62,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 2 formules recalculées · 50 614 ignorées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "reprise": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 64,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "petitPalier": 509
+      },
+      "telephone": {
+        "complet": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 19,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "defaut": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 50614,
+          "cellulesBleuesVisibles": 2,
+          "surlignagesManquants": 17,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 2 formules recalculées · 50 614 ignorées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "reprise": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 19,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "petitPalier": 509
+      }
+    },
+    "execution": "2026-11-29T23:53:03.350Z"
+  },
+  "reelle": {
+    "date": null,
+    "reference": "9a9a247ed0ce02c6ea07a3c30c11bf180cc1164c",
+    "moteur": {},
+    "parcours": {
+      "bureau": {
+        "complet": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 64,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "defaut": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 50614,
+          "cellulesBleuesVisibles": 2,
+          "surlignagesManquants": 62,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 2 formules recalculées · 50 614 ignorées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "reprise": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 64,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "petitPalier": 509
+      },
+      "telephone": {
+        "complet": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 19,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "defaut": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 50614,
+          "cellulesBleuesVisibles": 2,
+          "surlignagesManquants": 17,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 2 formules recalculées · 50 614 ignorées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "reprise": {
+          "source": 188.64,
+          "total": 50616,
+          "valeursDivergentes": 0,
+          "cellulesBleuesVisibles": 19,
+          "surlignagesManquants": 0,
+          "surlignagesEnTrop": 0,
+          "traitsIncoherents": 0,
+          "sourceEncadree": true,
+          "bilan": "L577C116 passe de 93,82 à 188,64. 50 616 formules recalculées. Un trait bleu marque brièvement chaque formule recalculée."
+        },
+        "petitPalier": 509
+      }
+    },
+    "execution": "2026-11-29T23:53:15.089Z"
+  }
+}

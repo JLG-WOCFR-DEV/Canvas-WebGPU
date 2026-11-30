@@ -90,3 +90,19 @@ node bench_chromium.mjs tests --label apres --only C17,C18,C19 --bugs outlineOve
 node bench_chromium.mjs tests --label apres_reel --now reel                     # date réelle
 node bench_chromium.mjs captures --steps captures14.steps.mjs                  # captures passe 14 (dpr 2)
 ```
+
+## Passe 15 — Tableur
+
+L’entrée « Suivre une formule » ouvre le tableur sur la cellule source. Le parcours permet de comparer le recalcul complet et l’arrêt aux voisins directs. Le banc du tableur, ses résultats et ses captures se trouvent dans `grid/`. [Notes de la passe 15](../grid/NOTES_passe15.md)
+
+## Passe 16 — Studio de perforation et OXYPANEL
+
+Le bouton « Inspecter ce panneau » transmet les découpes du panneau sélectionné à OXYPANEL et ouvre l’analyse des ponts. Le banc, les résultats et les captures de la passerelle se trouvent dans `perfo/`. [Notes de la passe 16](../perfo/NOTES_passe16.md)
+
+## Passe 17 — Comparateur de plans
+
+Le menu ouvre deux révisions du même rez-de-chaussée, superposées par un séparateur. Chaque modification a son propre cadrage. Le banc, les résultats et les captures se trouvent dans `comparaison/`. [Notes de la passe 17](../comparaison/NOTES_passe17.md)
+
+## Passe 18 — Import de deux plans SVG
+
+Le comparateur accepte deux fichiers SVG locaux et compose les plans dans leur repère d’export. Le plan d’exemple reste accessible. [Notes de la passe 18](../comparaison/NOTES_passe18.md)

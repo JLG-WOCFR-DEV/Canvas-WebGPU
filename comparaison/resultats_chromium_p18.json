@@ -1,0 +1,414 @@
+{
+  "figee": {
+    "date": "2026-11-30T09:00:00Z",
+    "contextes": {
+      "bureau": {
+        "normal": {
+          "divergencesHorsZones": 0,
+          "pixelsModifies": [
+            15504,
+            8160,
+            5862
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": []
+        },
+        "defaut": {
+          "divergencesHorsZones": 177596,
+          "pixelsModifies": [
+            15489,
+            7772,
+            8343
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": [
+            {
+              "x": 0.18058287144640417,
+              "y": 42.535311997139274,
+              "before": [
+                222,
+                223,
+                212,
+                255
+              ],
+              "after": [
+                246,
+                245,
+                237,
+                255
+              ]
+            },
+            {
+              "x": 8.1190774182013,
+              "y": 42.535311997139274,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 25.48453423922757,
+              "y": 42.535311997139274,
+              "before": [
+                222,
+                223,
+                212,
+                255
+              ],
+              "after": [
+                246,
+                245,
+                237,
+                255
+              ]
+            },
+            {
+              "x": 33.42302878598247,
+              "y": 42.535311997139274,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            }
+          ]
+        },
+        "zonesCadrees": 3,
+        "clavier": true,
+        "glissement": true,
+        "importSvg": {
+          "echantillonsConformes": 9,
+          "divergencesAvecDefaut": 3,
+          "dernierImportPrioritaire": true,
+          "erreurSansPerte": true,
+          "dimensionsAbsolues": true,
+          "reseau": 0
+        }
+      },
+      "telephone": {
+        "normal": {
+          "divergencesHorsZones": 0,
+          "pixelsModifies": [
+            2182,
+            1346,
+            986
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": []
+        },
+        "defaut": {
+          "divergencesHorsZones": 79146,
+          "pixelsModifies": [
+            2205,
+            1172,
+            1556
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": [
+            {
+              "x": 1.637854609929036,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 3.0489066193852636,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 4.459958628841548,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 5.871010638297832,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            }
+          ]
+        },
+        "zonesCadrees": 3,
+        "clavier": true,
+        "glissement": true,
+        "importSvg": {
+          "echantillonsConformes": 9,
+          "divergencesAvecDefaut": 3,
+          "dernierImportPrioritaire": true,
+          "erreurSansPerte": true,
+          "dimensionsAbsolues": true,
+          "reseau": 0
+        }
+      }
+    },
+    "execution": "2026-11-30T00:53:00.201Z"
+  },
+  "reelle": {
+    "date": null,
+    "contextes": {
+      "bureau": {
+        "normal": {
+          "divergencesHorsZones": 0,
+          "pixelsModifies": [
+            15504,
+            8160,
+            5862
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": []
+        },
+        "defaut": {
+          "divergencesHorsZones": 177596,
+          "pixelsModifies": [
+            15489,
+            7772,
+            8343
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": [
+            {
+              "x": 0.18058287144640417,
+              "y": 42.535311997139274,
+              "before": [
+                222,
+                223,
+                212,
+                255
+              ],
+              "after": [
+                246,
+                245,
+                237,
+                255
+              ]
+            },
+            {
+              "x": 8.1190774182013,
+              "y": 42.535311997139274,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 25.48453423922757,
+              "y": 42.535311997139274,
+              "before": [
+                222,
+                223,
+                212,
+                255
+              ],
+              "after": [
+                246,
+                245,
+                237,
+                255
+              ]
+            },
+            {
+              "x": 33.42302878598247,
+              "y": 42.535311997139274,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            }
+          ]
+        },
+        "zonesCadrees": 3,
+        "clavier": true,
+        "glissement": true,
+        "importSvg": {
+          "echantillonsConformes": 9,
+          "divergencesAvecDefaut": 3,
+          "dernierImportPrioritaire": true,
+          "erreurSansPerte": true,
+          "dimensionsAbsolues": true,
+          "reseau": 0
+        }
+      },
+      "telephone": {
+        "normal": {
+          "divergencesHorsZones": 0,
+          "pixelsModifies": [
+            2182,
+            1346,
+            986
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": []
+        },
+        "defaut": {
+          "divergencesHorsZones": 79146,
+          "pixelsModifies": [
+            2205,
+            1172,
+            1556
+          ],
+          "erreursDeComposite": 0,
+          "rerasterisations": 0,
+          "samples": [
+            {
+              "x": 1.637854609929036,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 3.0489066193852636,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 4.459958628841548,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            },
+            {
+              "x": 5.871010638297832,
+              "y": -158.48478132387714,
+              "before": [
+                246,
+                245,
+                237,
+                255
+              ],
+              "after": [
+                222,
+                223,
+                212,
+                255
+              ]
+            }
+          ]
+        },
+        "zonesCadrees": 3,
+        "clavier": true,
+        "glissement": true,
+        "importSvg": {
+          "echantillonsConformes": 9,
+          "divergencesAvecDefaut": 3,
+          "dernierImportPrioritaire": true,
+          "erreurSansPerte": true,
+          "dimensionsAbsolues": true,
+          "reseau": 0
+        }
+      }
+    },
+    "execution": "2026-11-30T00:53:54.496Z"
+  }
+}

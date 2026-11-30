@@ -57,7 +57,7 @@ a.demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .genre { font: 500 12px/1.3 var(--mono); letter-spacing: .04em; color: var(--muted); }
 .what { min-width: 0; display: grid; gap: 3px; }
 .name { font: 600 21px/1.15 var(--display); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.tag { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); padding: 4px 6px 3px; border-radius: 3px; }
+.tag { font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); padding: 4px 6px 3px; border-radius: 3px; }
 .desc { color: var(--muted); }
 .proof { font: 400 12.5px/1.45 var(--mono); color: var(--fg); }
 .size { font: 400 12px/1 var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
@@ -77,9 +77,9 @@ footer { color: var(--muted); font-size: 13px; max-width: 70ch; }
 
 <div class="wrap">
   <header>
-    <div class="eyebrow">Canvas GPU fluide · 10 démos</div>
-    <h1>Un moteur, dix applications.</h1>
-    <p class="lede">Le même moteur WebGPU, essayé sur dix genres d'applications. Tuiles exactes à l'arrêt, texte net hors tuiles, invalidation limitée à ce qui change, et chaque résultat comparé à une référence calculée hors du moteur. Choisissez une démo ; la barre du haut ramène ici.</p>
+    <div class="eyebrow">Canvas GPU fluide · 11 démos</div>
+    <h1>Onze applications WebGPU.</h1>
+    <p class="lede">Explorez le rendu WebGPU à travers onze applications. Les démos mettent à l’épreuve la netteté à l’arrêt, le texte, le redessin localisé ou la comparaison de deux révisions au pixel près. La barre du haut ramène ici.</p>
     <p class="req">Navigateur avec WebGPU requis (Chrome ou Edge récents).</p>
   </header>
 
@@ -104,12 +104,12 @@ footer { color: var(--muted); font-size: 13px; max-width: 70ch; }
           <span class="desc">Agents en lignes, jours en colonnes. Déplacement des créneaux par lift, violations signalées en direct.</span></span>
         <span class="proof">UC-T1…T3 · annulation au bit près</span>
         <span class="size">207 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
-      <li><a class="demo" href="demos/grid.html">
+      <li><a class="demo" href="demos/grid.html#formule">
         <span class="genre">Tableur</span>
-        <span class="what"><span class="name">Canvas GPU Grille</span>
-          <span class="desc">Une feuille de calcul sur canvas : propagation des formules, heatmap quand les cellules passent sous le pixel.</span></span>
+        <span class="what"><span class="name">Suivre une formule</span>
+          <span class="desc">Modifiez une cellule, suivez le recalcul dans la feuille, puis rejouez en limitant la propagation aux voisins directs.</span></span>
         <span class="proof">UC-S1…S3 · filets calés au pixel</span>
-        <span class="size">139 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
+        <span class="size">145 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
     </ol>
   </section>
 
@@ -138,8 +138,14 @@ footer { color: var(--muted); font-size: 13px; max-width: 70ch; }
   </section>
 
   <section aria-labelledby="g3">
-    <h2 id="g3">Ingénierie <span>3 démos</span></h2>
+    <h2 id="g3">Ingénierie <span>4 démos</span></h2>
     <ol>
+      <li><a class="demo" href="demos/compare.html">
+        <span class="genre">Révision de plans</span>
+        <span class="what"><span class="name">Comparateur de plans</span>
+          <span class="desc">Importez deux plans SVG ou essayez les deux révisions d’un rez-de-chaussée. Déplacez le séparateur pour les comparer.</span></span>
+        <span class="proof">Identité pixel à pixel hors des modifications</span>
+        <span class="size">35 Ko</span><span class="go" aria-hidden="true">→</span></a></li>
       <li><a class="demo" href="demos/oxy.html">
         <span class="genre">Découpe laser</span>
         <span class="what"><span class="name">OXYPANEL Geometry Inspector</span>
