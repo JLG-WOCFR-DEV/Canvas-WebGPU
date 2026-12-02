@@ -117,6 +117,7 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
     <section class="sec">
       <h2>Tests <span>UC-L1 · L2 · L3</span></h2>
       <div class="utest">
+        <label class="chk"><input type="checkbox" id="bugSpaceControl"> Défaut : intercepter Espace sur les commandes</label>
         <div class="row"><button type="button" class="btn primary" id="btnL1">UC-L1 Lecture qui défile</button><label class="chk"><input type="checkbox" id="bugL1"> Défaut : invalider la vue à chaque frame</label><label class="chk"><input type="checkbox" id="bugL1bilinOct"> Défaut : composition bilinéaire de l'octave</label><label class="chk"><input type="checkbox" id="bugL1panfrac"> Défaut : pan non calé</label></div>
         <div class="verdict" id="vL1">La vue suit la tête de lecture pendant 4 s. (a) 0 trou de couverture non déclaré, frames échantillonnées = rendu direct ; (b) tuiles rastérisées = exactement les colonnes qui entrent dans la vue (et la colonne d'avance), chacune une fois ; (c) tête de lecture dans la couche outils à temps × échelle ± 0,5 px ; (d) la lecture qui défile est un pan pur calé au pixel : 0 frame en octave, seules les colonnes exactes entrantes (et celle d'avance) sont rastérisées, niveau gardé et caméra calée à l'arrêt ; (e) netteté à l'arrêt (vue de 8 s puis zoom ×2,3) : bords des clips sans pixel partiel de plus que la référence calée hors moteur.</div>
       </div>
@@ -2070,6 +2071,8 @@ function bindInput() {
   };
   const onKey = (e) => {
     if (testBusy && !e.synthetic) return;
+    if (e.key === " " && !$("bugSpaceControl").checked &&
+        (e.defaultPrevented || e.target?.isContentEditable || e.target?.closest?.("button,input,select,textarea,summary,a[href]"))) return;
     if (e.key === " ") { if (e.preventDefault) e.preventDefault(); if (transport.playing) pause(); else play(); return; }
     if (e.key === "Escape") { if (drag.active) { cancelDrag(); tool.kind = "none"; } else if (sel.size) setSel([], 0); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")) { if (e.preventDefault) e.preventDefault(); undo(); }

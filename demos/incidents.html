@@ -157,7 +157,7 @@ details.sec[open]>summary::after{content:"−"}
         <button type="button" data-v="3600" aria-pressed="false">×3600</button>
       </div>
       <div class="row"><button type="button" class="btn primary" id="btnPlay">Pause</button><button type="button" class="btn" id="btnPrev">Incident précédent</button><button type="button" class="btn" id="btnNext">Suivant</button></div>
-      <div id="scrubWrap" hidden><input type="range" id="scrub" min="0" max="10080" step="1" value="0" aria-label="Position de relecture"></div>
+      <div id="scrubWrap" hidden><label class="chk"><input type="checkbox" id="bugReplaySkip"> Défaut : sauter une minute entre alertes</label><input type="range" id="scrub" min="0" max="10080" step="1" value="0" aria-label="Position de relecture"></div>
     </header>
 
     <section class="sec">
@@ -2505,10 +2505,18 @@ function jumpTo(t) { clock.t = Math.max(0, Math.min(world.END, t)); if (clock.fo
 function stepIncident(dir) {
   const Q = world.inc, t = clock.t;
   if (clock.mode === "replay") {
-    let i = -1;
-    if (dir > 0) { for (let q = 0; q < Q.n; q++) if (Q.t0[q] > t + 0.02 && passInc(q)) { i = q; break; } }
-    else for (let q = Q.n - 1; q >= 0; q--) if (Q.t0[q] < t - 1.05 && passInc(q)) { i = q; break; }
-    if (i >= 0) { jumpTo(Q.t0[i] + 1); $("scrub").value = String(Math.round(clock.t)); simAdvance(clock.t); selectIncident(i, false); if (!clock.follow) cam.cx = Q.t0[i] + 0.2 * cam.W / cam.S; }
+    const skip = $("bugReplaySkip").checked;
+    // À début égal, le numéro départage les alertes dans l’ordre du fil.
+    let i;
+    if (!skip && sel >= 0 && Q.t0[sel] === t) {
+      i = sel + dir;
+    } else {
+      i = dir > 0 ? 0 : Q.n - 1;
+      const borne = skip ? t + (dir > 0 ? 0.02 : -1.05) : t;
+      while (i >= 0 && i < Q.n && (dir > 0 ? Q.t0[i] < borne : Q.t0[i] > borne)) i += dir;
+    }
+    while (i >= 0 && i < Q.n && !passInc(i)) i += dir;
+    if (i >= 0 && i < Q.n) { jumpTo(Q.t0[i] + (skip ? 1 : 0)); $("scrub").value = String(Math.round(clock.t)); simAdvance(clock.t); selectIncident(i, false); if (!clock.follow) cam.cx = Q.t0[i] + 0.2 * cam.W / cam.S; }
   } else {
     let i = sel < 0 ? sim.nextInc : sel; i += dir;
     while (i >= 0 && i < sim.nextInc && !passInc(i)) i += dir;

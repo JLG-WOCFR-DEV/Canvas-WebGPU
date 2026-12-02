@@ -1,0 +1,106 @@
+{
+  "bureau": {
+    "incidents": {
+      "verdict": "Conforme : 0.016 % des pixels au-delà de 48/255, écart moyen 0.12/255, trous 0.0 %.",
+      "erreurs": [],
+      "relecture": [
+        "n° 256",
+        "n° 257",
+        "n° 256"
+      ]
+    },
+    "timeline": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": [],
+      "espaceSurPiano": {
+        "pianoActif": "true",
+        "transport": "Lecture"
+      }
+    },
+    "plan": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "graph": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "design": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "cad": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.02/255, max 2/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "incidents-defaut": {
+      "verdict": "Conforme : 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, trous 0.0 %.",
+      "erreurs": [],
+      "relecture": [
+        "n° 256",
+        "n° 259",
+        "n° 258"
+      ]
+    },
+    "timeline-defaut": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": [],
+      "espaceSurPiano": {
+        "pianoActif": null,
+        "transport": "Pause"
+      }
+    }
+  },
+  "telephone": {
+    "incidents": {
+      "verdict": "Conforme : 0.026 % des pixels au-delà de 48/255, écart moyen 0.16/255, trous 0.0 %.",
+      "erreurs": [],
+      "relecture": [
+        "n° 256",
+        "n° 257",
+        "n° 256"
+      ]
+    },
+    "timeline": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": [],
+      "espaceSurPiano": {
+        "pianoActif": "true",
+        "transport": "Lecture"
+      }
+    },
+    "plan": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "graph": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "design": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "cad": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.04/255, max 2/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": []
+    },
+    "incidents-defaut": {
+      "verdict": "Conforme : 0.024 % des pixels au-delà de 48/255, écart moyen 0.15/255, trous 0.0 %.",
+      "erreurs": [],
+      "relecture": [
+        "n° 256",
+        "n° 259",
+        "n° 258"
+      ]
+    },
+    "timeline-defaut": {
+      "verdict": "Conforme à la tolérance provisoire. 0.000 % des pixels au-delà de 48/255, écart moyen 0.00/255, aire en L0 100.0 %, trous 0.0 %.",
+      "erreurs": [],
+      "espaceSurPiano": {
+        "pianoActif": null,
+        "transport": "Pause"
+      }
+    }
+  }
+}

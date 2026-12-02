@@ -106,3 +106,7 @@ Le menu ouvre deux révisions du même rez-de-chaussée, superposées par un sé
 ## Passe 18 — Import de deux plans SVG
 
 Le comparateur accepte deux fichiers SVG locaux et compose les plans dans leur repère d’export. Le plan d’exemple reste accessible. [Notes de la passe 18](../comparaison/NOTES_passe18.md)
+
+## Passe 19 — Relecture des incidents et clavier de Timeline
+
+La relecture parcourt chaque alerte filtrée dans l’ordre chronologique. Dans Timeline, Espace active la commande qui a le focus. [Notes et vérifications](../exploration/NOTES_passe19.md)

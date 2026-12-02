@@ -1,0 +1,620 @@
+{
+ "2026-11-30T10:00": {
+  "tests": {
+   "clean": [
+    {
+     "test": "C1",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓ h✓ i✓ f✓ g✓ k✓ j✓",
+     "failed": [],
+     "details": {
+      "a": "271 frames de zoom (22 en transition Année ↔ Mois, 32 en interpolation puces → blocs, 64 avec des +N) : 0 frames avec une cellule ou un élément ≠ oracle (écart max 0.000 px), 0 avec des +N ≠ oracle ; paliers : Année 386 cellules et 0 éléments =, Mois 0 cellules et 165 éléments =, Semaine 0 cellules et 32 éléments =, Jour 0 cellules et 10 éléments =",
+      "b": "0 frame(s) avec trou sur 271 (repli direct sur 100.000 % de l'aire au plus) ; 0 frame(s) vide(s) ou sans les cellules et éléments attendus",
+      "c": "Année (couche mois (fond)) : 0.000 %, écart max 0/255, glyphes 859/859, exacte 100.000 %, 808 bords : partiels moy. 0.00 / max 0 (réf. 0.00 / 0) ; Mois (couche mois (fond)) : 0.000 %, écart max 1/255, glyphes 2077/2077, exacte 100.000 %, 254 bords : partiels moy. 0.00 / max 0 (réf. 0.00 / 0) ; Semaine (couche semaine (fond + blocs)) : 0.000 %, écart max 0/255, glyphes 748/748, exacte 100.000 %, 70 bords : partiels moy. 0.77 / max 2 (réf. 0.77 / 2) ; Jour (couche semaine (fond + blocs)) : 0.000 %, écart max 0/255, glyphes 141/141, exacte 100.000 %",
+      "d": "lun. 30 nov. → jeu. 4 nov. (« Comité de pilotage », 48 semaines) : 52 frames (820 ms), H minimale 21.1 px (départ 1409), déplacement max par frame 7.0 % de la hauteur de vue (≤ 50 %), arrivée : occurrence visible et sélectionnée",
+      "e": "31 frames de transition : 0 paire(s) de glyphes de mois différents qui se recouvrent dans l'image du moteur (0 frame(s)), 0 dans celle de l'oracle ; 0 frame(s) où le nombre de glyphes visibles diffère de l'oracle ; jusqu'à 987 glyphes visibles par frame",
+      "h": "144 frames capturées sur 270 (75 de transition, une sur trois ailleurs, bornes des paliers) : 0 avec des pixels de scène dans l'en-tête ou la gouttière de l'oracle, 0 pixels au total",
+      "i": "271 frames : 0 où le rect de scène du moteur ≠ oracle, 0 non monotones, 0 sauts ; Année au repos : en-tête × gouttière 0 × 0 px (oracle 0×0), marges de la grille 43.0 / 43.0 px, centre vertical 423.5 (canevas 423.5), origine 43 (oracle 43)",
+      "f": "48 frames de pan (48 en pan pur) sur 12 semaines : 12 mises en page de semaine pour 12 semaines entrantes, 0 frame(s) où elles diffèrent, 0 frame(s) ≠ oracle",
+      "g": "Année 2026 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 20 tuiles rastérisées ; Jour 2027-12-22 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 430 tuiles rastérisées ; Année 2027 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 284 tuiles rastérisées ; Jour 2026-06-10 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 414 tuiles rastérisées ; Jour 2027-12-22 (retour) : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 679 tuiles rastérisées ; 110 frames de vol, 0 avec trou, 1807 évictions",
+      "k": "Semaine dpr 1 : 46 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.37 (seuil 1.00), plancher Canvas 2D 16/0.36, énergie moy. 0.992 (plancher 0.991, min 0.862), 0 sous plancher − 0,03 ; Mois dpr 1 : 35 libellés (1 vues), écart max 2/255 (seuil 8), moyen 0.09 (seuil 1.00), plancher Canvas 2D 2/0.09, énergie moy. 1.002 (plancher 1.003, min 0.997), 0 sous plancher − 0,03 ; Jour dpr 1 : 34 libellés (8 vues), écart max 16/255 (seuil 18), moyen 0.68 (seuil 1.00), plancher Canvas 2D 16/0.66, énergie moy. 0.973 (plancher 0.973, min 0.867), 0 sous plancher − 0,03 ; Semaine, zoom arrêté (H × 0,83, S × 0,91) dpr 1 : 42 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.49 (seuil 1.00), plancher Canvas 2D 16/0.48, énergie moy. 0.984 (plancher 0.984, min 0.861), 0 sous plancher − 0,03",
+      "j": "vue du banc Année (mini-cellules 27 px) : 365/365 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Mois : 30/30 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Semaine : 0/0 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Jour : 0/0 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; 1386 × 1000 dpr 2 : non joué (hors banc) ; 1520 × 1100 dpr 1 : non joué (hors banc) ; 390 × 736 dpr 3 : non joué (hors banc)"
+     },
+     "ms": 10185,
+     "ctx": "desk"
+    },
+    {
+     "test": "C2",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "minuit : segments 22.5–24 (veille) et 0–1.5 (lendemain) = oracle oui, image 0.000 %, toucher la suite → sélection 797:s (2 segments soulignés), lift : deux segments retirés, 7 tuiles dont 0 hors des deux colonnes (2/2 colonnes) = attendu ; même heure, cascade : « +2 » sur 3:1800 (oracle « +2 » sur 3:1800), hôte 10:00–11:30 étendu à 11:45, clic → liste de 2 événement(s), en-tête « 2 autres · 10:00–11:45 » (attendu « 2 autres · 10:00–11:45 »), trait réduit à la plage réelle = oracle, image 0.000 % ; vue Année au repos : ven. 2 janv. → lun. 5 janv., 1 tuiles d'année re-rastérisées, 0 hors des cellules des deux jours, 0 tuiles de rangées, image 0.000 % ; mar. 12 janv. → jeu. 21 janv. 8:00 : ré-empaquetés mar. 12 janv., jeu. 21 janv. (attendu mar. 12 janv., jeu. 21 janv.), 0 jour(s) visibles ≠ oracle, 13 tuiles rastérisées dont 0 hors fermeture ; redimensionner +45 min : ré-empaquetés jeu. 21 janv. (attendu jeu. 21 janv.), 0 jour(s) visibles ≠ oracle, 12 tuiles rastérisées dont 0 hors fermeture ; vue Mois : jour + 8 : ré-empaquetés jeu. 29 oct., ven. 6 nov. (attendu jeu. 29 oct., ven. 6 nov.), 0 jour(s) visibles ≠ oracle, 0 tuiles rastérisées dont 0 hors fermeture ; « Revue produit » : cette occurrence → lendemain 10:00 : ré-empaquetés mar. 8 déc., mer. 9 déc. (attendu mar. 8 déc., mer. 9 déc.), 0 jour(s) visibles ≠ oracle, 36 tuiles rastérisées dont 0 hors fermeture ; minuit : la suite glissée d'un jour : ré-empaquetés dim. 20 déc., lun. 21 déc., mar. 22 déc. (attendu dim. 20 déc., lun. 21 déc., mar. 22 déc.), 0 jour(s) visibles ≠ oracle, 17 tuiles rastérisées dont 0 hors fermeture",
+      "b": "mar. 12 janv. → jeu. 21 janv. 8:00 : modèle = attendu, image 0.000 % (écart max 0/255) ; redimensionner +45 min : modèle = attendu, image 0.000 % (écart max 0/255) ; vue Mois : jour + 8 : modèle = attendu, image 0.000 % (écart max 1/255) ; « Revue produit » : cette occurrence → lendemain 10:00 : modèle = attendu, image 0.000 % (écart max 0/255) ; minuit : la suite glissée d'un jour : modèle = attendu, image 0.000 % (écart max 0/255)",
+      "d": "source et destination = {\"id\":\"421:s\",\"src\":1835,\"dst\":1844,\"min\":480} ; puce de la vue Mois = \"326:s\" ; occurrence récurrente = {\"id\":\"3:1800\",\"sid\":3,\"orig\":1800,\"day\":1800,\"dur\":90,\"min\":600} ; événement de la vue Année = {\"id\":\"41:s\",\"day\":1460} ; dimanche de minuit = 1812",
+      "c": "4 annulations : modèle identique à l'initial (7ae246d4), image 0.000 % ; 4 rétablissements : identique à l'état final (dc1f0882), image 0.000 %"
+     },
+     "ms": 2920,
+     "ctx": "desk"
+    },
+    {
+     "test": "C3",
+     "pass": true,
+     "checks": "e✓ d✓ a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "e": "clair : 23 glyphes de week-end, contraste min 13.62:1, fond week-end / semaine 1.101:1 ; sombre : 23 glyphes de week-end, contraste min 12.31:1, fond week-end / semaine 1.136:1",
+      "d": "semaine du lun. 9 mars 2026 (écart 5 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 11 mars 20:00 (oracle mer. 11 mars 20:00) ✓ ; semaine du lun. 26 oct. 2026 (écart 5 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 28 oct. 20:00 (oracle mer. 28 oct. 20:00) ✓ ; semaine du lun. 16 nov. 2026 (écart 6 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 18 nov. 21:00 (oracle mer. 18 nov. 21:00) ✓",
+      "a": "23 mars 2026 + 7 j : 26 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 19 oct. 2026 + 7 j : 33 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 1 juin 2026 + 14 j : 48 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 1 janv. 2027 + 31 j : 107 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 25 oct. 2027 + 7 j : 36 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure",
+      "b": "lun. 23 mars : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 30 mars : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 19 oct. : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 26 oct. : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; dim. 25 oct. : 25 h (Intl 25 h), rangée de 24 créneaux, « Nuit des étoiles filantes » 0:00 + 7 h réelles = 6 créneaux (fin murale 6 h) ; image de la nuit 0.000 % (écart max 0/255)",
+      "c": "Revue produit du mar. 19 mai → mer. 20 mai 10:00 ✓, Revue produit du mar. 27 oct. → mer. 28 oct. 10:00 ✓, Récupérer Jules du ven. 16 janv. → ven. 16 janv. 17:00 ✓, Récupérer Jules du ven. 13 févr. → ven. 13 févr. 17:00 ✓, Récupérer Jules du ven. 20 mars → ven. 20 mars 17:00 ✓, Stand-up exclu le jeu. 1 janv. ✓, Stand-up exclu le lun. 16 févr. ✓, Stand-up exclu le mar. 17 févr. ✓, Stand-up exclu le mer. 18 févr. ✓"
+     },
+     "ms": 584,
+     "ctx": "desk"
+    },
+    {
+     "test": "C5",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ e✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "50 phrases (39 event, 3 goto, 3 level, 3 filter, 2 search), maintenant = jeudi 12 novembre 2026 10:00 : 50 identiques, 0 différentes",
+      "b": "« atelier typo 26 janvier 2027 14h 2h » → mar. 26 janv. 14:00–16:00 (jour choisi par l'oracle, chevauchement) : palette ouverte par ⌘K, 1 fantôme(s), empaqueté avec les événements du jour, écart au bloc de l'oracle 0.000 px, image 0.000 %, dans la vue ; Entrée : modèle = attendu, image 0.000 % ; Échap : fantôme posé, image identique au bit près, modèle CHANGÉ",
+      "c": "aller au 3 mars 2027 ✓, vue mois ✓, seulement sport ✓, masquer famille ✓, « comite de pilotage » → jeu. 3 déc. ouvert et visible ✓",
+      "e": "lun. 28 déc. : Semaine — fantôme visible, hôte de « +1 » (oracle : hôte visible), 0 élément(s) ≠ oracle ; Mois — puce du fantôme visible, cellule « +6 » (oracle : visible), 0 écart(s)",
+      "d": "non joué (hors banc)"
+     },
+     "ms": 3896,
+     "ctx": "desk"
+    },
+    {
+     "test": "C6",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "groupe 432:s, 433:s, 434:s, 435:s, 436:s (mer. 27 janv. → ven. 29 janv.) = règle de l'oracle ; Maj-clic : 5 sélectionnés ✓ ; lift + 1 jour : 1 transaction(s) au total, ré-empaquetés mer. 27 janv., jeu. 28 janv., ven. 29 janv., sam. 30 janv. (attendu mer. 27 janv., jeu. 28 janv., ven. 29 janv., sam. 30 janv.), 0 jour(s) visibles ≠ oracle, 18 tuiles tracées (831 rastérisées) dont 0 hors fermeture, image 0.000 %",
+      "b": "1 annulation : modèle identique à l'initial (7ae246d4), image 0.000 % ; 1 rétablissement : identique (f0a5d099), image 0.000 %",
+      "c": "8 flèches : 8/8 = oracle (385:1851 → 433:s → 395:1852 → 434:s → 435:s → 382:1852 → 434:s → 435:s) ; ⌥↓ + ⌥→ : modèle = attendu (2 transactions), annulées ✓",
+      "d": "lasso : 6 sélectionnés / 6 attendus ✓ ; coller : ✓ ; dupliquer : ✓",
+      "e": "panneau initial = oracle (5 sélectionnés, jeu. 28 janv. 9:45 → sam. 30 janv. 22:45) ; actions : d+1 ✓, d-1 ✓, m+15 ✓, m-15 ✓, cal2 ✓, del ✓"
+     },
+     "ms": 4245,
+     "ctx": "desk"
+    },
+    {
+     "test": "C7",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ e✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "mar. 1 déc. 2026 : = oracle (4 créneau(x) libres) ; lun. 9 mars 2026 : = oracle (2 créneau(x) libres) ; dim. 29 mars 2026 : = oracle (0 créneau(x) libres) ; lun. 26 oct. 2026 : = oracle (3 créneau(x) libres) ; lun. 2 nov. 2026 : = oracle (3 créneau(x) libres) — Camille (Paris) + Nora (New York), 9:00–18:00, ≥ 30 min, heures UTC",
+      "b": "Camille : 20 tuiles à elle, 0 autres ; Nora : 20 à elle, 0 autres ; image (deux couches + créneaux) 0.000 % ; retirer Camille : 20 tuile(s) (20 de Nora, qui change de rang) ; la remettre : 0 (cache)",
+      "d": "16 bandes, 14 créneaux communs, image 0.000 % ; 764 glyphes d'événements : 0 sur une bande, 0 sur un créneau commun (31 d'événements « libre », admis) ; 11 libellés « libre », 0 ≠",
+      "e": "14 créneaux dessinés / 14 attendus (sur 18 libres, 3 jour(s) à plus de 3) = oracle ; 16 segments de bande (oracle, interrompus sur 31 blocs) ; 0 pixel(s) de la capture ≠ référence au bord droit des blocs",
+      "c": "pan de 3 unités de rangée en 20 frames : 10 tuiles de personne rastérisées (bandes entrantes), repos atteint, image 0.000 %"
+     },
+     "ms": 739,
+     "ctx": "desk"
+    },
+    {
+     "test": "C8",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "798 séries, 265507 octets, 814 VEVENT dont 16 exceptions : identique bit à bit ; import annulé ✓",
+      "b": "4 séries importées, 8 occurrences / 8 attendues, 0 manquantes, 0 en trop",
+      "d": "4 VEVENT ; exception du mar. 5 janv. : « Revue produit (client Halde) », Famille, 20270105T150000–20270105T160000 = oracle ; EXDATE du mar. 12 janv. ✓ ; réimport = série ; annuler ✓",
+      "c": "« lun. 14 déc., 9:00–10:00 (Paris) ; jeu. 17 déc., 14:00–15:30 ; ven. 18 déc., 14:00–15:30 » = ; « lun. 14 déc., 3:00–4:00 (New York) ; jeu. 17 déc., 8:00–9:30 ; ven. 18 déc., 8:00–9:30 » ="
+     },
+     "ms": 389,
+     "ctx": "desk"
+    },
+    {
+     "test": "C9",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓ f✓ g✓ h✓ i✓ k✓ l✓ j'✓",
+     "failed": [],
+     "details": {
+      "a": "132 frames (N de 2.65 à 31.00, 132 en bande ; JS par frame p50 0.2 / p95 0.4 / max 0.5 ms) : 0 frame(s) avec un élément ≠ oracle, 0 avec des +N ≠",
+      "b": "0 frame(s) avec trou, 0 vide(s) sur 132",
+      "c": "lun. 14 déc. : écart max 0/255, 0.000 % au-delà de 48, repos atteint",
+      "d": "écart max 0.000 px (frame 1485 (N 2.65) : 0.00 px)",
+      "e": "34 mises en page pour 34 jours entrants, 0 frame(s) où elles diffèrent",
+      "f": "N = 9 : image 0.000 % (max 0/255), 30 libellés, écart max 3/255 (seuil 8), moyen 0.17 (seuil 1.00), 0 sous l'énergie plancher ; N = 14 : image 0.000 % (max 0/255), 31 libellés, écart max 2/255 (seuil 8), moyen 0.17 (seuil 1.00), 0 sous l'énergie plancher",
+      "g": "non joué (hors banc)",
+      "h": "66 frames (5.4 à 24.0 h) : 0 frame(s) avec un élément ≠ oracle, 0 pas de gouttière ≠, 0 niveaux de détail ≠ sur 2508 (barre 603, titre 260, titre + horaire 624, complet 1021)",
+      "i": "écart max 0.000 px, 4 frame(s) bornée(s) (frame 1625 (6.0 h) : 0.00 px)",
+      "k": "6 bandes (dim. 29 mars, dim. 25 oct.), 213 blocs dont 7 à 9 h 30 et 3 en seconde occurrence le jour même : 0 bloc(s) ≠ heure murale, 0 absent(s), 0/138 libellé(s) de gouttière ≠, 0/98 bloc(s) décalé(s) de leur libellé, 0 superposition(s), 0 hachure(s) ≠",
+      "l": "24 blocs en barre seule ; souris ✓, doigt ✓",
+      "j'": "23 libellés d'heure, écart min 31.5 px CSS (≥ 13), pastille à — (≥ 15) ; 372 glyphes de blocs, 0 hors de leur bloc"
+     },
+     "ms": 5235,
+     "ctx": "desk"
+    },
+    {
+     "test": "C10",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "Année ✓ 365 éléments ; Mois ✓ 49 éléments ; Semaine ✓ 26 éléments dont 1 « +N » ; Jour ✓ 12 éléments ; bande de 9 jours ✓ 36 éléments dont 2 « +N » (« Semaine du 7 au 13 décembre 2026 »)",
+      "b": "Tab ✓, 11 flèches : 0 écart(s) d'ordre, 0 anneau(x) désynchronisé(s), 0 hors vue ; Entrée ✓, Échap ✓, clic sur 2:1799 : sélection 2:1799, focus 2:1799 ✓",
+      "c": "ouverture ✓, combobox/listbox ✓, aria-activedescendant ✓, piège Tab/Maj+Tab ✓, Échap → bouton + ✓",
+      "d": "48 frames : 0 avec écriture (compteur), 0 mutation(s) observée(s) ; 1 rafraîchissement(s) après le geste ; arbre = oracle (« Semaine du 28 décembre 2026 au 3 janvier 2027 »)"
+     },
+     "ms": 3627,
+     "ctx": "desk"
+    },
+    {
+     "test": "C12",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "N = 3, ancre mer. 9 déc. (mer.) : après 20 crans, colonnes sam. 12 déc., dim. 13 déc., lun. 14 déc. (attendu sam. 12 déc., dim. 13 déc., lun. 14 déc.), caméra = oracle (0.0000, 0.0000 px), 0 élément(s) ≠, image 0.000 %",
+      "b": "2 page(s) visibles, 0 élément(s) ≠ oracle",
+      "c": "0 octet différent",
+      "d": "x0 3.000 jour(s) plus loin (attendu 3), y0 0.0e+0 de l'oracle, axe borné"
+     },
+     "ms": 3009,
+     "ctx": "desk"
+    },
+    {
+     "test": "C13",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "« Revue produit » mar. 19 janv. 2027 → Perso : choix proposé ✓ ✓ ✓",
+      "b": "= oracle, même nombre de séries",
+      "c": "modifier = (2 séries), déplacer d'un jour =, supprimer = oracle",
+      "d": "= oracle",
+      "e": "une modèle =, image = ; suivantes modèle =, image = ; toutes modèle =, image = ; déplacer modèle =, image = ; supprimer modèle =, image ="
+     },
+     "ms": 701,
+     "ctx": "desk"
+    },
+    {
+     "test": "C14",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "« comite » frappé lettre à lettre : 0 frappe(s) ≠ oracle ; 50 résultats dont des titres accentués ✓ ; compteur « 50 résultats · 39 semaines » = 50 · 39 semaines",
+      "b": "365 cellules examinées, 24 allumées pour 24 attendues, 0 écart(s)",
+      "c": "0 tuile(s) re-rastérisée(s) sur 6 frappes ; JS de la frappe : 2e lettre 1.70 ms (1re requête : expansion du palier), suivantes p50 0.90 / max 1.20 ms ; JS de la frame suivante max 0.40 ms",
+      "d": "« revue produit » → mar. 1 déc. 2026 : 42 frames de vol, 0 saut(s), visible, sélection ✓, focus dans l'arbre ✓, annonce « Revue produit, 43 sur 91 » ✓",
+      "e": "0 octet différent, recherche effacée"
+     },
+     "ms": 1391,
+     "ctx": "desk"
+    },
+    {
+     "test": "C15",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓ f✓ g✓ h✓ j✓ i✓",
+     "failed": [],
+     "details": {
+      "a": "semaine du lun. 7 déc., 1 h : 0 début(s) ≠ oracle, 0 segment(s) posé(s) ≠ ; 141 segments, 8 débuts où tous sont libres",
+      "b": "ArrowRight → 1 h 15 (attendu 1 h 15, aria « 1 h 15 ») : 0 ≠, 0 posé(s) ≠, 0.40 ms ; ArrowRight → 1 h 30 (attendu 1 h 30, aria « 1 h 30 ») : 0 ≠, 0 posé(s) ≠, 0.40 ms ; End → 3 h (attendu 3 h, aria « 3 h ») : 0 ≠, 0 posé(s) ≠, 0.20 ms ; Home → 15 min (attendu 15 min, aria « 15 min ») : 0 ≠, 0 posé(s) ≠, 0.10 ms ; PageUp → 1 h 15 (attendu 1 h 15, aria « 1 h 15 ») : 0 ≠, 0 posé(s) ≠, 0.30 ms",
+      "c": "moteur lun. 7 déc. 15:00 (12), ven. 11 déc. 15:00 (12), lun. 14 déc. 15:00 (12) / oracle lun. 7 déc. 15:00 (12), ven. 11 déc. 15:00 (12), lun. 14 déc. 15:00 (12)",
+      "d": "0.40 / 0.20 / 0.30 / 0.10 / 0.30 / 0.30 ms (médiane 0.30, max 0.40)",
+      "e": "fantôme = suggestion (11 invités), Échap image identique, Entrée série créée, annuler =",
+      "f": "clair : 203 débuts lus, 0 ≠ oracle (par niveau 126/53/16/8), L* médians 97.1 / 89.0 / 79.9 / 71.0, ΔL* fond→1 8.1, 1→2 9.1, 2→3 8.9 — sombre : 203 débuts lus, 0 ≠ oracle (par niveau 126/53/16/8), L* médians 8.2 / 20.0 / 30.9 / 42.0, ΔL* fond→1 11.8, 1→2 10.9, 2→3 11.1",
+      "g": "clair : 2 zone(s) contrôlée(s), 0 ≠, 2 pastille(s), 0 écartée(s) (bloc) ; sombre : 2, 0 ≠, 2 pastille(s)",
+      "h": "ΔE clair 0.00 / 0.00 / 0.00, sombre 0.00 / 0.00 / 0.00",
+      "j": "arbre [Suggestion 1, lundi 7 décembre, 15:00 – 16:15, tous libres ; Suggestion 2, vendredi 11 décembre, 15:00 – 16:15, tous libres] / oracle [Suggestion 1, lundi 7 décembre, 15:00 – 16:15, tous libres ; Suggestion 2, vendredi 11 décembre, 15:00 – 16:15, tous libres]",
+      "i": "3 réunion(s) d'1 h sans chevauchement : lun. 7 déc. 15:00–17:00, ven. 11 déc. 15:00–16:30"
+     },
+     "ms": 1266,
+     "ctx": "desk"
+    },
+    {
+     "test": "C16",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ f✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "10.0 px CSS au plus (18944 pixels changés hors créneaux communs, le plus à gauche en x 344, y 115)",
+      "b": "52 segments lus, 0 ≠, niveaux vus 1, 2, image 0.000 %",
+      "c": "segment lun. 7 déc. 14:00–14:30 (2 occupés) : popover ouvert « 2 personnes occupées sur 11, 14:00 – 14:30 » [Lucas Moreau, Sofia Marquez] = oracle ; info-bulle « 2 personnes occupées sur 11, 14:00 – 14:30 » + 2 nom(s) = oracle",
+      "d": "85 intervalles sur 5 jours ouvrés, 0 jour(s) ≠, activation ✓",
+      "f": "11 créneaux sur 5 jours ouvrés, 0 jour(s) ≠ ; créneau jeu. 10 déc. 17:30 (non dessiné au repos) : libellé au survol « libre·30min » / oracle « libre · 30 min »",
+      "e": "36 segments individuels, 19.0 px CSS au plus, image 0.000 %"
+     },
+     "ms": 844,
+     "ctx": "desk"
+    },
+    {
+     "test": "C4",
+     "pass": true,
+     "checks": "a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "pincement vertical : H 1143 → 2286 px (attendu 2286), 7.00 jours visibles (attendu 7) ; pincement horizontal : 3.50 jours (attendu 3.50), H 2286 px ; inertie : v₀ -3.00 px/ms, 98 frames, arrêt à 0.36 px de l'oracle ; double tap : 1.00 jour, colonne mar. (attendu mar.) ; création + déplacement : modèle 9a1fbefe (attendu 9a1fbefe) ; Mois en barres sans texte oui, toucher le mar. 8 déc. : agenda de 5 événements = oracle (rangée à 44–165 px CSS) ; vue Jour mar. 1 déc. : balayage → mer. 2 déc. (haut de vue 15.659 → 15.659 h), dépassement bas → jeu. 3 déc. à 0 h (écart 0.001 px), dépassement haut → mer. 2 déc. en fin de journée (écart 0.006 px) = oracle",
+      "b": "0 frame(s) avec trou sur 253 ; fin d'inertie : caméra calée 8 fois, phase 1.7e-11 px, aire exacte 100.000 %",
+      "c": "0.000 % des pixels au-delà de 48/255, écart max 0/255, 1170 × 2040 px (dpr 3)"
+     },
+     "ms": 6449,
+     "ctx": "phone"
+    },
+    {
+     "test": "C11",
+     "pass": true,
+     "checks": "a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "lun. 21 déc., téléphone, vue Jour : 8 blocs (8 en cascade), 24 recouvrements de calendriers différents, 2286595 px examinés dont 229200 d'encre : 0 de l'encre du bloc inférieur",
+      "b": "388 glyphes des blocs de la fixture, 0 sous un bloc placé au-dessus",
+      "c": "0.000 % au-delà de 48, écart max 1/255 (1170 × 2040, dpr 3)"
+     },
+     "ms": 283,
+     "ctx": "phone"
+    }
+   ],
+   "bugs": [],
+   "console": [],
+   "pageErrors": [],
+   "gpuErrors": [],
+   "dpr": 1,
+   "contextes": {
+    "desk": [
+     "C1",
+     "C2",
+     "C3",
+     "C5",
+     "C6",
+     "C7",
+     "C8",
+     "C9",
+     "C10",
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16"
+    ],
+    "phone": [
+     "C4",
+     "C11"
+    ]
+   },
+   "tests": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9",
+    "C10",
+    "C11",
+    "C12",
+    "C13",
+    "C14",
+    "C15",
+    "C16"
+   ],
+   "now": "2026-11-30T09:00:00.000Z",
+   "bugsSansTest": [],
+   "dureeS": 58
+  },
+  "fichier": "canvas-gpu-calendar.v20.html",
+  "date": "2026-12-02T05:49:27.914Z",
+  "maintenant": "2026-11-30T09:00:00.000Z"
+ },
+ "reel": {
+  "tests": {
+   "clean": [
+    {
+     "test": "C1",
+     "pass": false,
+     "checks": "a✓ b✓ c✓ d✓ e✓ h✓ i✓ f✓ g✓ k✗ j✓",
+     "failed": [
+      "(k) netteté du texte au repos : rendu GPU = Canvas 2D fillText à l'origine calée de l'oracle (écart ≤ plancher Canvas 2D + marge, énergie ≥ plancher − 0,03) : Semaine dpr 1 : 46 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.37 (seuil 1.00), plancher Canvas 2D 16/0.36, énergie moy. 0.992 (plancher 0.991, min 0.862), 0 sous plancher − 0,03 ; Mois dpr 1 : 34 libellés (1 vues), écart max 12/255 (seuil 8), moyen 0.09 (seuil 1.00), plancher Canvas 2D 2/0.09, énergie moy. 1.003 (plancher 1.003, min 1.001), 0 sous plancher − 0,03 ✗ ; pire : « 1 » (num) 12/255 ; Jour dpr 1 : 40 libellés (8 vues), écart max 16/255 (seuil 18), moyen 0.72 (seuil 1.00), plancher Canvas 2D 16/0.71, énergie moy. 0.972 (plancher 0.971, min 0.867), 0 sous plancher − 0,03 ; Semaine, zoom arrêté (H × 0,83, S × 0,91) dpr 1 : 42 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.49 (seuil 1.00), plancher Canvas 2D 16/0.48, énergie moy. 0.984 (plancher 0.984, min 0.861), 0 sous plancher − 0,03"
+     ],
+     "details": {
+      "a": "270 frames de zoom (22 en transition Année ↔ Mois, 32 en interpolation puces → blocs, 64 avec des +N) : 0 frames avec une cellule ou un élément ≠ oracle (écart max 0.000 px), 0 avec des +N ≠ oracle ; paliers : Année 386 cellules et 0 éléments =, Mois 0 cellules et 128 éléments =, Semaine 0 cellules et 32 éléments =, Jour 0 cellules et 23 éléments =",
+      "b": "0 frame(s) avec trou sur 270 (repli direct sur 100.000 % de l'aire au plus) ; 0 frame(s) vide(s) ou sans les cellules et éléments attendus",
+      "c": "Année (couche mois (fond)) : 0.000 %, écart max 0/255, glyphes 859/859, exacte 100.000 %, 810 bords : partiels moy. 0.00 / max 0 (réf. 0.00 / 0) ; Mois (couche mois (fond)) : 0.000 %, écart max 1/255, glyphes 1499/1499, exacte 100.000 %, 179 bords : partiels moy. 0.00 / max 0 (réf. 0.00 / 0) ; Semaine (couche semaine (fond + blocs)) : 0.000 %, écart max 0/255, glyphes 748/748, exacte 100.000 %, 70 bords : partiels moy. 0.77 / max 2 (réf. 0.77 / 2) ; Jour (couche semaine (fond + blocs)) : 0.000 %, écart max 0/255, glyphes 220/220, exacte 100.000 %, 11 bords : partiels moy. 1.09 / max 2 (réf. 1.09 / 2)",
+      "d": "mer. 2 déc. → jeu. 4 nov. (« Comité de pilotage », 48 semaines) : 52 frames (820 ms), H minimale 21.1 px (départ 1409), déplacement max par frame 7.0 % de la hauteur de vue (≤ 50 %), arrivée : occurrence visible et sélectionnée",
+      "e": "31 frames de transition : 0 paire(s) de glyphes de mois différents qui se recouvrent dans l'image du moteur (0 frame(s)), 0 dans celle de l'oracle ; 0 frame(s) où le nombre de glyphes visibles diffère de l'oracle ; jusqu'à 987 glyphes visibles par frame",
+      "h": "144 frames capturées sur 270 (75 de transition, une sur trois ailleurs, bornes des paliers) : 0 avec des pixels de scène dans l'en-tête ou la gouttière de l'oracle, 0 pixels au total",
+      "i": "270 frames : 0 où le rect de scène du moteur ≠ oracle, 0 non monotones, 0 sauts ; Année au repos : en-tête × gouttière 0 × 0 px (oracle 0×0), marges de la grille 43.0 / 43.0 px, centre vertical 423.5 (canevas 423.5), origine 43 (oracle 43)",
+      "f": "48 frames de pan (48 en pan pur) sur 12 semaines : 12 mises en page de semaine pour 12 semaines entrantes, 0 frame(s) où elles diffèrent, 0 frame(s) ≠ oracle",
+      "g": "Année 2026 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 20 tuiles rastérisées ; Jour 2027-12-22 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 430 tuiles rastérisées ; Année 2027 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 284 tuiles rastérisées ; Jour 2026-06-10 : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 414 tuiles rastérisées ; Jour 2027-12-22 (retour) : repos atteint, image 0.000 %, exacte 100.000 %, repli direct 0.000 %, 256 emplacements occupés, 679 tuiles rastérisées ; 110 frames de vol, 0 avec trou, 1807 évictions",
+      "k": "Semaine dpr 1 : 46 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.37 (seuil 1.00), plancher Canvas 2D 16/0.36, énergie moy. 0.992 (plancher 0.991, min 0.862), 0 sous plancher − 0,03 ; Mois dpr 1 : 34 libellés (1 vues), écart max 12/255 (seuil 8), moyen 0.09 (seuil 1.00), plancher Canvas 2D 2/0.09, énergie moy. 1.003 (plancher 1.003, min 1.001), 0 sous plancher − 0,03 ✗ ; pire : « 1 » (num) 12/255 ; Jour dpr 1 : 40 libellés (8 vues), écart max 16/255 (seuil 18), moyen 0.72 (seuil 1.00), plancher Canvas 2D 16/0.71, énergie moy. 0.972 (plancher 0.971, min 0.867), 0 sous plancher − 0,03 ; Semaine, zoom arrêté (H × 0,83, S × 0,91) dpr 1 : 42 libellés (2 vues), écart max 16/255 (seuil 18), moyen 0.49 (seuil 1.00), plancher Canvas 2D 16/0.48, énergie moy. 0.984 (plancher 0.984, min 0.861), 0 sous plancher − 0,03",
+      "j": "vue du banc Année (mini-cellules 27 px) : 365/365 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Mois : 30/30 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Semaine : 0/0 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; vue du banc Jour : 0/0 une fois, 0 doublon(s), 0 d'un autre niveau, 0 absent(s) ; 1386 × 1000 dpr 2 : non joué (hors banc) ; 1520 × 1100 dpr 1 : non joué (hors banc) ; 390 × 736 dpr 3 : non joué (hors banc)"
+     },
+     "ms": 10137,
+     "ctx": "desk"
+    },
+    {
+     "test": "C2",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "minuit : segments 22.5–24 (veille) et 0–1.5 (lendemain) = oracle oui, image 0.000 %, toucher la suite → sélection 797:s (2 segments soulignés), lift : deux segments retirés, 7 tuiles dont 0 hors des deux colonnes (2/2 colonnes) = attendu ; même heure, cascade : « +3 » sur 3:1807 (oracle « +3 » sur 3:1807), hôte 10:00–11:30 étendu à 11:45, clic → liste de 3 événement(s), en-tête « 3 autres · 10:00–11:45 » (attendu « 3 autres · 10:00–11:45 »), trait réduit à la plage réelle = oracle, image 0.000 % ; vue Année au repos : ven. 2 janv. → lun. 5 janv., 1 tuiles d'année re-rastérisées, 0 hors des cellules des deux jours, 0 tuiles de rangées, image 0.000 % ; mar. 12 janv. → jeu. 21 janv. 8:00 : ré-empaquetés mar. 12 janv., jeu. 21 janv. (attendu mar. 12 janv., jeu. 21 janv.), 0 jour(s) visibles ≠ oracle, 13 tuiles rastérisées dont 0 hors fermeture ; redimensionner +45 min : ré-empaquetés jeu. 21 janv. (attendu jeu. 21 janv.), 0 jour(s) visibles ≠ oracle, 12 tuiles rastérisées dont 0 hors fermeture ; vue Mois : jour + 8 : ré-empaquetés lun. 30 nov., mar. 8 déc. (attendu lun. 30 nov., mar. 8 déc.), 0 jour(s) visibles ≠ oracle, 0 tuiles rastérisées dont 0 hors fermeture ; « Revue produit » : cette occurrence → lendemain 10:00 : ré-empaquetés mar. 15 déc., mer. 16 déc. (attendu mar. 15 déc., mer. 16 déc.), 0 jour(s) visibles ≠ oracle, 36 tuiles rastérisées dont 0 hors fermeture ; minuit : la suite glissée d'un jour : ré-empaquetés dim. 20 déc., lun. 21 déc., mar. 22 déc. (attendu dim. 20 déc., lun. 21 déc., mar. 22 déc.), 0 jour(s) visibles ≠ oracle, 17 tuiles rastérisées dont 0 hors fermeture",
+      "b": "mar. 12 janv. → jeu. 21 janv. 8:00 : modèle = attendu, image 0.000 % (écart max 0/255) ; redimensionner +45 min : modèle = attendu, image 0.000 % (écart max 0/255) ; vue Mois : jour + 8 : modèle = attendu, image 0.000 % (écart max 1/255) ; « Revue produit » : cette occurrence → lendemain 10:00 : modèle = attendu, image 0.000 % (écart max 0/255) ; minuit : la suite glissée d'un jour : modèle = attendu, image 0.000 % (écart max 0/255)",
+      "d": "source et destination = {\"id\":\"421:s\",\"src\":1835,\"dst\":1844,\"min\":480} ; puce de la vue Mois = \"350:s\" ; occurrence récurrente = {\"id\":\"3:1807\",\"sid\":3,\"orig\":1807,\"day\":1807,\"dur\":90,\"min\":600} ; événement de la vue Année = {\"id\":\"41:s\",\"day\":1460} ; dimanche de minuit = 1812",
+      "c": "4 annulations : modèle identique à l'initial (7ae246d4), image 0.000 % ; 4 rétablissements : identique à l'état final (e8e4a448), image 0.000 %"
+     },
+     "ms": 2912,
+     "ctx": "desk"
+    },
+    {
+     "test": "C3",
+     "pass": true,
+     "checks": "e✓ d✓ a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "e": "clair : 23 glyphes de week-end, contraste min 13.62:1, fond week-end / semaine 1.101:1 ; sombre : 23 glyphes de week-end, contraste min 12.31:1, fond week-end / semaine 1.136:1",
+      "d": "semaine du lun. 9 mars 2026 (écart 5 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 11 mars 20:00 (oracle mer. 11 mars 20:00) ✓ ; semaine du lun. 26 oct. 2026 (écart 5 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 28 oct. 20:00 (oracle mer. 28 oct. 20:00) ✓ ; semaine du lun. 16 nov. 2026 (écart 6 h) : 23/23 libellés = oracle, « 15h heure de New York » → mer. 18 nov. 21:00 (oracle mer. 18 nov. 21:00) ✓",
+      "a": "23 mars 2026 + 7 j : 26 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 19 oct. 2026 + 7 j : 33 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 1 juin 2026 + 14 j : 48 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 1 janv. 2027 + 31 j : 107 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure ; 25 oct. 2027 + 7 j : 36 attendues, 0 manquantes, 0 en trop, 0 à la mauvaise heure",
+      "b": "lun. 23 mars : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 30 mars : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 19 oct. : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; lun. 26 oct. : 9:00, créneau 9 (attendu 9, libellé « 09:00 ») ; dim. 25 oct. : 25 h (Intl 25 h), rangée de 24 créneaux, « Nuit des étoiles filantes » 0:00 + 7 h réelles = 6 créneaux (fin murale 6 h) ; image de la nuit 0.000 % (écart max 0/255)",
+      "c": "Revue produit du mar. 19 mai → mer. 20 mai 10:00 ✓, Revue produit du mar. 27 oct. → mer. 28 oct. 10:00 ✓, Récupérer Jules du ven. 16 janv. → ven. 16 janv. 17:00 ✓, Récupérer Jules du ven. 13 févr. → ven. 13 févr. 17:00 ✓, Récupérer Jules du ven. 20 mars → ven. 20 mars 17:00 ✓, Stand-up exclu le jeu. 1 janv. ✓, Stand-up exclu le lun. 16 févr. ✓, Stand-up exclu le mar. 17 févr. ✓, Stand-up exclu le mer. 18 févr. ✓"
+     },
+     "ms": 572,
+     "ctx": "desk"
+    },
+    {
+     "test": "C5",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ e✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "50 phrases (39 event, 3 goto, 3 level, 3 filter, 2 search), maintenant = jeudi 12 novembre 2026 10:00 : 50 identiques, 0 différentes",
+      "b": "« atelier typo 2 février 2027 14h 2h » → mar. 2 févr. 14:00–16:00 (jour choisi par l'oracle, chevauchement) : palette ouverte par ⌘K, 1 fantôme(s), empaqueté avec les événements du jour (cascade), écart au bloc de l'oracle 0.000 px, image 0.004 %, dans la vue ; Entrée : modèle = attendu, image 0.000 % ; Échap : fantôme posé, image identique au bit près, modèle CHANGÉ",
+      "c": "aller au 3 mars 2027 ✓, vue mois ✓, seulement sport ✓, masquer famille ✓, « comite de pilotage » → jeu. 3 déc. ouvert et visible ✓",
+      "e": "mer. 30 déc. : Semaine — fantôme visible, hôte de « +1 » (oracle : hôte visible), 0 élément(s) ≠ oracle ; Mois — puce du fantôme visible, cellule « +5 » (oracle : visible), 0 écart(s)",
+      "d": "non joué (hors banc)"
+     },
+     "ms": 3896,
+     "ctx": "desk"
+    },
+    {
+     "test": "C6",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "groupe 432:s, 433:s, 434:s, 435:s, 436:s (mer. 27 janv. → ven. 29 janv.) = règle de l'oracle ; Maj-clic : 5 sélectionnés ✓ ; lift + 1 jour : 1 transaction(s) au total, ré-empaquetés mer. 27 janv., jeu. 28 janv., ven. 29 janv., sam. 30 janv. (attendu mer. 27 janv., jeu. 28 janv., ven. 29 janv., sam. 30 janv.), 0 jour(s) visibles ≠ oracle, 18 tuiles tracées (831 rastérisées) dont 0 hors fermeture, image 0.000 %",
+      "b": "1 annulation : modèle identique à l'initial (7ae246d4), image 0.000 % ; 1 rétablissement : identique (f0a5d099), image 0.000 %",
+      "c": "8 flèches : 8/8 = oracle (385:1851 → 433:s → 395:1852 → 434:s → 435:s → 382:1852 → 434:s → 435:s) ; ⌥↓ + ⌥→ : modèle = attendu (2 transactions), annulées ✓",
+      "d": "lasso : 6 sélectionnés / 6 attendus ✓ ; coller : ✓ ; dupliquer : ✓",
+      "e": "panneau initial = oracle (5 sélectionnés, jeu. 28 janv. 9:45 → sam. 30 janv. 22:45) ; actions : d+1 ✓, d-1 ✓, m+15 ✓, m-15 ✓, cal2 ✓, del ✓"
+     },
+     "ms": 4247,
+     "ctx": "desk"
+    },
+    {
+     "test": "C7",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ e✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "mar. 8 déc. 2026 : = oracle (4 créneau(x) libres) ; lun. 9 mars 2026 : = oracle (2 créneau(x) libres) ; dim. 29 mars 2026 : = oracle (0 créneau(x) libres) ; lun. 26 oct. 2026 : = oracle (3 créneau(x) libres) ; lun. 2 nov. 2026 : = oracle (3 créneau(x) libres) — Camille (Paris) + Nora (New York), 9:00–18:00, ≥ 30 min, heures UTC",
+      "b": "Camille : 20 tuiles à elle, 0 autres ; Nora : 20 à elle, 0 autres ; image (deux couches + créneaux) 0.000 % ; retirer Camille : 20 tuile(s) (20 de Nora, qui change de rang) ; la remettre : 0 (cache)",
+      "d": "21 bandes, 14 créneaux communs, image 0.000 % ; 547 glyphes d'événements : 0 sur une bande, 0 sur un créneau commun (0 d'événements « libre », admis) ; 14 libellés « libre », 0 ≠",
+      "e": "14 créneaux dessinés / 14 attendus (sur 16 libres, 2 jour(s) à plus de 3) = oracle ; 21 segments de bande (oracle, interrompus sur 24 blocs) ; 0 pixel(s) de la capture ≠ référence au bord droit des blocs",
+      "c": "pan de 3 unités de rangée en 20 frames : 10 tuiles de personne rastérisées (bandes entrantes), repos atteint, image 0.000 %"
+     },
+     "ms": 740,
+     "ctx": "desk"
+    },
+    {
+     "test": "C8",
+     "pass": true,
+     "checks": "a✓ b✓ d✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "798 séries, 265507 octets, 814 VEVENT dont 16 exceptions : identique bit à bit ; import annulé ✓",
+      "b": "4 séries importées, 8 occurrences / 8 attendues, 0 manquantes, 0 en trop",
+      "d": "4 VEVENT ; exception du mar. 5 janv. : « Revue produit (client Halde) », Famille, 20270105T150000–20270105T160000 = oracle ; EXDATE du mar. 12 janv. ✓ ; réimport = série ; annuler ✓",
+      "c": "« lun. 14 déc., 9:00–10:00 (Paris) ; jeu. 17 déc., 14:00–15:30 ; ven. 18 déc., 14:00–15:30 » = ; « lun. 14 déc., 3:00–4:00 (New York) ; jeu. 17 déc., 8:00–9:30 ; ven. 18 déc., 8:00–9:30 » ="
+     },
+     "ms": 400,
+     "ctx": "desk"
+    },
+    {
+     "test": "C9",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓ f✓ g✓ h✓ i✓ k✓ l✓ j'✓",
+     "failed": [],
+     "details": {
+      "a": "132 frames (N de 2.65 à 31.00, 132 en bande ; JS par frame p50 0.2 / p95 0.4 / max 0.6 ms) : 0 frame(s) avec un élément ≠ oracle, 0 avec des +N ≠",
+      "b": "0 frame(s) avec trou, 0 vide(s) sur 132",
+      "c": "lun. 28 déc. : écart max 0/255, 0.000 % au-delà de 48, repos atteint",
+      "d": "écart max 0.000 px (frame 1483 (N 2.65) : 0.00 px)",
+      "e": "34 mises en page pour 34 jours entrants, 0 frame(s) où elles diffèrent",
+      "f": "N = 9 : image 0.000 % (max 0/255), 38 libellés, écart max 3/255 (seuil 8), moyen 0.17 (seuil 1.00), 0 sous l'énergie plancher ; N = 14 : image 0.000 % (max 0/255), 32 libellés, écart max 2/255 (seuil 8), moyen 0.17 (seuil 1.00), 0 sous l'énergie plancher",
+      "g": "non joué (hors banc)",
+      "h": "66 frames (5.4 à 24.0 h) : 0 frame(s) avec un élément ≠ oracle, 0 pas de gouttière ≠, 0 niveaux de détail ≠ sur 3234 (barre 738, titre 249, titre + horaire 752, complet 1495)",
+      "i": "écart max 0.000 px, 4 frame(s) bornée(s) (frame 1623 (6.0 h) : 0.00 px)",
+      "k": "6 bandes (dim. 29 mars, dim. 25 oct.), 213 blocs dont 7 à 9 h 30 et 3 en seconde occurrence le jour même : 0 bloc(s) ≠ heure murale, 0 absent(s), 0/138 libellé(s) de gouttière ≠, 0/98 bloc(s) décalé(s) de leur libellé, 0 superposition(s), 0 hachure(s) ≠",
+      "l": "20 blocs en barre seule ; souris ✓, doigt ✓",
+      "j'": "23 libellés d'heure, écart min 31.5 px CSS (≥ 13), pastille à — (≥ 15) ; 427 glyphes de blocs, 0 hors de leur bloc"
+     },
+     "ms": 5272,
+     "ctx": "desk"
+    },
+    {
+     "test": "C10",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "Année ✓ 365 éléments ; Mois ✓ 49 éléments ; Semaine ✓ 26 éléments dont 1 « +N » ; Jour ✓ 10 éléments ; bande de 9 jours ✓ 36 éléments dont 2 « +N » (« Semaine du 7 au 13 décembre 2026 »)",
+      "b": "Tab ✓, 11 flèches : 0 écart(s) d'ordre, 0 anneau(x) désynchronisé(s), 0 hors vue ; Entrée ✓, Échap ✓, clic sur 2:1799 : sélection 2:1799, focus 2:1799 ✓",
+      "c": "ouverture ✓, combobox/listbox ✓, aria-activedescendant ✓, piège Tab/Maj+Tab ✓, Échap → bouton + ✓",
+      "d": "48 frames : 0 avec écriture (compteur), 0 mutation(s) observée(s) ; 1 rafraîchissement(s) après le geste ; arbre = oracle (« Semaine du 28 décembre 2026 au 3 janvier 2027 »)"
+     },
+     "ms": 3625,
+     "ctx": "desk"
+    },
+    {
+     "test": "C12",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓",
+     "failed": [],
+     "details": {
+      "a": "N = 3, ancre mer. 9 déc. (mer.) : après 20 crans, colonnes sam. 12 déc., dim. 13 déc., lun. 14 déc. (attendu sam. 12 déc., dim. 13 déc., lun. 14 déc.), caméra = oracle (0.0000, 0.0000 px), 0 élément(s) ≠, image 0.000 %",
+      "b": "2 page(s) visibles, 0 élément(s) ≠ oracle",
+      "c": "0 octet différent",
+      "d": "x0 3.000 jour(s) plus loin (attendu 3), y0 0.0e+0 de l'oracle, axe borné"
+     },
+     "ms": 3017,
+     "ctx": "desk"
+    },
+    {
+     "test": "C13",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "« Revue produit » mar. 19 janv. 2027 → Perso : choix proposé ✓ ✓ ✓",
+      "b": "= oracle, même nombre de séries",
+      "c": "modifier = (2 séries), déplacer d'un jour =, supprimer = oracle",
+      "d": "= oracle",
+      "e": "une modèle =, image = ; suivantes modèle =, image = ; toutes modèle =, image = ; déplacer modèle =, image = ; supprimer modèle =, image ="
+     },
+     "ms": 702,
+     "ctx": "desk"
+    },
+    {
+     "test": "C14",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "« comite » frappé lettre à lettre : 0 frappe(s) ≠ oracle ; 50 résultats dont des titres accentués ✓ ; compteur « 50 résultats · 39 semaines » = 50 · 39 semaines",
+      "b": "365 cellules examinées, 24 allumées pour 24 attendues, 0 écart(s)",
+      "c": "0 tuile(s) re-rastérisée(s) sur 6 frappes ; JS de la frappe : 2e lettre 4.30 ms (1re requête : expansion du palier), suivantes p50 1.70 / max 1.90 ms ; JS de la frame suivante max 0.50 ms",
+      "d": "« revue produit » → mar. 8 déc. 2026 : 42 frames de vol, 0 saut(s), visible, sélection ✓, focus dans l'arbre ✓, annonce « Revue produit, 44 sur 91 » ✓",
+      "e": "0 octet différent, recherche effacée"
+     },
+     "ms": 1391,
+     "ctx": "desk"
+    },
+    {
+     "test": "C15",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ e✓ f✓ g✓ h✓ j✓ i✓",
+     "failed": [],
+     "details": {
+      "a": "semaine du lun. 7 déc., 1 h : 0 début(s) ≠ oracle, 0 segment(s) posé(s) ≠ ; 141 segments, 8 débuts où tous sont libres",
+      "b": "ArrowRight → 1 h 15 (attendu 1 h 15, aria « 1 h 15 ») : 0 ≠, 0 posé(s) ≠, 0.40 ms ; ArrowRight → 1 h 30 (attendu 1 h 30, aria « 1 h 30 ») : 0 ≠, 0 posé(s) ≠, 0.40 ms ; End → 3 h (attendu 3 h, aria « 3 h ») : 0 ≠, 0 posé(s) ≠, 0.10 ms ; Home → 15 min (attendu 15 min, aria « 15 min ») : 0 ≠, 0 posé(s) ≠, 0.10 ms ; PageUp → 1 h 15 (attendu 1 h 15, aria « 1 h 15 ») : 0 ≠, 0 posé(s) ≠, 0.20 ms",
+      "c": "moteur lun. 7 déc. 15:00 (12), ven. 11 déc. 15:00 (12), lun. 14 déc. 15:00 (12) / oracle lun. 7 déc. 15:00 (12), ven. 11 déc. 15:00 (12), lun. 14 déc. 15:00 (12)",
+      "d": "0.20 / 0.20 / 0.40 / 0.20 / 0.30 / 0.10 ms (médiane 0.20, max 0.40)",
+      "e": "fantôme = suggestion (11 invités), Échap image identique, Entrée série créée, annuler =",
+      "f": "clair : 203 débuts lus, 0 ≠ oracle (par niveau 126/53/16/8), L* médians 97.1 / 89.0 / 79.9 / 71.0, ΔL* fond→1 8.1, 1→2 9.1, 2→3 8.9 — sombre : 203 débuts lus, 0 ≠ oracle (par niveau 126/53/16/8), L* médians 8.2 / 20.0 / 30.9 / 42.0, ΔL* fond→1 11.8, 1→2 10.9, 2→3 11.1",
+      "g": "clair : 2 zone(s) contrôlée(s), 0 ≠, 2 pastille(s), 0 écartée(s) (bloc) ; sombre : 2, 0 ≠, 2 pastille(s)",
+      "h": "ΔE clair 0.00 / 0.00 / 0.00, sombre 0.00 / 0.00 / 0.00",
+      "j": "arbre [Suggestion 1, lundi 7 décembre, 15:00 – 16:15, tous libres ; Suggestion 2, vendredi 11 décembre, 15:00 – 16:15, tous libres] / oracle [Suggestion 1, lundi 7 décembre, 15:00 – 16:15, tous libres ; Suggestion 2, vendredi 11 décembre, 15:00 – 16:15, tous libres]",
+      "i": "3 réunion(s) d'1 h sans chevauchement : lun. 7 déc. 15:00–17:00, ven. 11 déc. 15:00–16:30"
+     },
+     "ms": 1391,
+     "ctx": "desk"
+    },
+    {
+     "test": "C16",
+     "pass": true,
+     "checks": "a✓ b✓ c✓ d✓ f✓ e✓",
+     "failed": [],
+     "details": {
+      "a": "10.0 px CSS au plus (18944 pixels changés hors créneaux communs, le plus à gauche en x 344, y 115)",
+      "b": "52 segments lus, 0 ≠, niveaux vus 1, 2, image 0.000 %",
+      "c": "segment lun. 7 déc. 14:00–14:30 (2 occupés) : popover ouvert « 2 personnes occupées sur 11, 14:00 – 14:30 » [Lucas Moreau, Sofia Marquez] = oracle ; info-bulle « 2 personnes occupées sur 11, 14:00 – 14:30 » + 2 nom(s) = oracle",
+      "d": "85 intervalles sur 5 jours ouvrés, 0 jour(s) ≠, activation ✓",
+      "f": "11 créneaux sur 5 jours ouvrés, 0 jour(s) ≠ ; créneau jeu. 10 déc. 17:30 (non dessiné au repos) : libellé au survol « libre·30min » / oracle « libre · 30 min »",
+      "e": "36 segments individuels, 19.0 px CSS au plus, image 0.000 %"
+     },
+     "ms": 833,
+     "ctx": "desk"
+    },
+    {
+     "test": "C4",
+     "pass": true,
+     "checks": "a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "pincement vertical : H 1143 → 2286 px (attendu 2286), 7.00 jours visibles (attendu 7) ; pincement horizontal : 3.50 jours (attendu 3.50), H 2286 px ; inertie : v₀ -3.00 px/ms, 98 frames, arrêt à 0.36 px de l'oracle ; double tap : 1.00 jour, colonne jeu. (attendu jeu.) ; création + déplacement : modèle cf229202 (attendu cf229202) ; Mois en barres sans texte oui, toucher le jeu. 10 déc. : agenda de 3 événements = oracle (rangée à 44–165 px CSS) ; vue Jour jeu. 3 déc. : balayage → ven. 4 déc. (haut de vue 15.659 → 15.659 h), dépassement bas → sam. 5 déc. à 0 h (écart 0.001 px), dépassement haut → ven. 4 déc. en fin de journée (écart 0.006 px) = oracle",
+      "b": "0 frame(s) avec trou sur 253 ; fin d'inertie : caméra calée 8 fois, phase 1.7e-11 px, aire exacte 100.000 %",
+      "c": "0.000 % des pixels au-delà de 48/255, écart max 0/255, 1170 × 2040 px (dpr 3)"
+     },
+     "ms": 6389,
+     "ctx": "phone"
+    },
+    {
+     "test": "C11",
+     "pass": true,
+     "checks": "a✓ b✓ c✓",
+     "failed": [],
+     "details": {
+      "a": "mer. 23 déc., téléphone, vue Jour : 8 blocs (8 en cascade), 24 recouvrements de calendriers différents, 2286595 px examinés dont 229909 d'encre : 0 de l'encre du bloc inférieur",
+      "b": "389 glyphes des blocs de la fixture, 0 sous un bloc placé au-dessus",
+      "c": "0.000 % au-delà de 48, écart max 1/255 (1170 × 2040, dpr 3)"
+     },
+     "ms": 282,
+     "ctx": "phone"
+    }
+   ],
+   "bugs": [],
+   "console": [],
+   "pageErrors": [],
+   "gpuErrors": [],
+   "dpr": 1,
+   "contextes": {
+    "desk": [
+     "C1",
+     "C2",
+     "C3",
+     "C5",
+     "C6",
+     "C7",
+     "C8",
+     "C9",
+     "C10",
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16"
+    ],
+    "phone": [
+     "C4",
+     "C11"
+    ]
+   },
+   "tests": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9",
+    "C10",
+    "C11",
+    "C12",
+    "C13",
+    "C14",
+    "C15",
+    "C16"
+   ],
+   "now": "réelle",
+   "bugsSansTest": [],
+   "dureeS": 56
+  },
+  "fichier": "canvas-gpu-calendar.v20.html",
+  "date": "2026-12-02T05:50:24.434Z",
+  "maintenant": "réelle"
+ }
+}
