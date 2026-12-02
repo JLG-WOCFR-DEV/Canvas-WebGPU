@@ -126,6 +126,7 @@ select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line
     <section class="sec">
       <h2>Sélection, déplacement, connexion <span id="selCount">0</span></h2>
       <dl class="kv" id="selInfo"><dt>Nœuds</dt><dd>aucun</dd></dl>
+      <label class="chk"><input type="checkbox" id="bugCancelSelection"> Défaut : valider une sélection interrompue</label>
       <div class="row"><button type="button" class="btn" id="btnUndo" disabled>Annuler (Ctrl+Z)</button><button type="button" class="btn" id="btnDeselect">Désélectionner (Échap)</button></div>
       <dl class="kv" id="dragInfo"></dl>
       <div class="verdict" id="connInfo">Aucune connexion tentée. Glissez d'un port de sortie (côté droit d'un nœud) vers un port d'entrée (côté gauche).</div>
@@ -2162,10 +2163,16 @@ function bindInput() {
     wire.p1 = [cx, cy]; wire.hover = hp && hp.side === 0 ? hp : null;
     wire.check = wire.hover ? checkConnect(wire.from.n, wire.from.i, wire.hover.n, wire.hover.i) : null;
   };
+  let selectionInitiale = null, principaleInitiale = -1;
   const onDown = (e) => {
     if (run.active || (testBusy && !e.synthetic)) return;
     try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointeur synthétique */ }
     if (tool.kind === "drag" || tool.kind === "wire") return;   // second pointeur pendant un geste : ignoré
+    if (!input.pointers.size) {
+      // setSel remplace toujours l’ensemble, même lors d’une sélection multiple.
+      selectionInitiale = sel;
+      principaleInitiale = selPrimary;
+    }
     if (tool.kind === "press" || tool.kind === "marquee") tool.kind = "pan";
     input.pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (input.pointers.size === 2) { const [a, b] = [...input.pointers.values()]; input.pinchDist = Math.hypot(a[0] - b[0], a[1] - b[1]); input.dragging = true; tool.kind = "pan"; return; }
@@ -2206,6 +2213,11 @@ function bindInput() {
   const onUp = (e) => {
     if (!input.pointers.has(e.pointerId)) return;
     input.pointers.delete(e.pointerId);
+    const annule = e.type === "pointercancel" && !$("bugCancelSelection").checked;
+    if (annule && selectionInitiale && (sel !== selectionInitiale || selPrimary !== principaleInitiale)) {
+      setSel([...selectionInitiale], principaleInitiale);
+    }
+    if (!input.pointers.size) selectionInitiale = null;
     if (tool.kind === "pan") { input.lastEvent = performance.now(); if (!input.pointers.size) { input.dragging = false; tool.kind = "none"; } return; }
     if (input.pointers.size) return;
     const cx = Number.isFinite(e.clientX) ? e.clientX : tool.p1[0], cy = Number.isFinite(e.clientY) ? e.clientY : tool.p1[1];
@@ -2214,7 +2226,7 @@ function bindInput() {
       if (h && e.type !== "pointercancel") connect(from.n, from.i, h.n, h.i);
     }
     else if (tool.kind === "drag" && drag.active) { drag.ptr = [cx, cy]; if (e.type === "pointercancel") cancelDrag(); else dropDrag(); }
-    else if (tool.kind === "marquee") { tool.p1 = [cx, cy]; if (tool.moved) marqueeSelect(tool.p0, tool.p1, tool.shift); else if (!tool.shift) setSel([], -1); }
+    else if (tool.kind === "marquee" && !annule) { tool.p1 = [cx, cy]; if (tool.moved) marqueeSelect(tool.p0, tool.p1, tool.shift); else if (!tool.shift) setSel([], -1); }
     tool.kind = "none"; input.dragging = false;
   };
   const onKey = (e) => {

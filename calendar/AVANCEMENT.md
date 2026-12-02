@@ -110,3 +110,7 @@ Le comparateur accepte deux fichiers SVG locaux et compose les plans dans leur r
 ## Passe 19 — Relecture des incidents et clavier de Timeline
 
 La relecture parcourt chaque alerte filtrée dans l’ordre chronologique. Dans Timeline, Espace active la commande qui a le focus. [Notes et vérifications](../exploration/NOTES_passe19.md)
+
+## Passe 20 — Sélection après interruption
+
+Graphe, Design et Planning restaurent la sélection au début du geste lors d’une interruption tactile. [Notes et banc de la passe 20](../exploration/NOTES_passe20.md)

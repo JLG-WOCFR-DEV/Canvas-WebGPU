@@ -1,0 +1,104 @@
+{
+  "bureau-graph": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  },
+  "bureau-design": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  },
+  "bureau-plan": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  },
+  "telephone-graph": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  },
+  "telephone-design": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  },
+  "telephone-plan": {
+    "resultats": [
+      {
+        "defaut": false,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      },
+      {
+        "defaut": true,
+        "interruptionAppui": true,
+        "interruptionDeplacement": true,
+        "tapSuivant": true
+      }
+    ],
+    "ficheIdentiqueEnPixels": true
+  }
+}
